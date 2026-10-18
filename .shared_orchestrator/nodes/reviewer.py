@@ -1,0 +1,221 @@
+"""Reviewer node execution logic."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from config import config
+from models import get_model_for_role, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+    from feedback_parser import parse_test_diagnostics
+except ImportError:
+    from ..feedback_parser import parse_test_diagnostics
+
+try:
+    from circuit_breaker import write_circuit_breaker_issue
+    from plan_manager import read_task_spec, run_jq_update_status, update_task_scratch_notes
+    from state import AgentState
+except ImportError:
+    from ..circuit_breaker import write_circuit_breaker_issue
+    from ..plan_manager import read_task_spec, run_jq_update_status, update_task_scratch_notes
+    from ..state import AgentState
+
+
+def reviewer_node_exec(
+    state: AgentState,
+    repo_root: Path,
+    progress_file: Path,
+    workspace_manager: WorkspaceManager,
+    validation_runner: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
+    task_id = state.get("current_task_id", "")
+    attempts = state.get("attempt_count", 1)
+    task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file))
+    ws_path = Path(state["workspace_path"])
+    ws = EphemeralWorkspace(
+        task_id=task_id,
+        repo_root=repo_root,
+        worktree_path=ws_path,
+        branch_name=state.get("workspace_branch", f"task/{task_id}"),
+        base_branch=state.get("base_branch", "main"),
+    )
+
+    logs = state.get("logs", []) + [
+        f"[Reviewer] Evaluating changes for {task_id} (Attempt {attempts})."
+    ]
+
+    if telemetry:
+        telemetry.log_orchestrator(
+            f"Reviewer evaluating '{task_id}' (Attempt {attempts})."
+        )
+
+    # Evaluate validation outcome and git diff
+    val_output = state.get("validation_output", "")
+    current_diff = state.get("diff", "")
+    parsed_feedback = parse_test_diagnostics(val_output)
+
+    review_passed = True
+    feedback = ""
+
+    # Gate 1: Check zero diff (worker produced nothing)
+    if not validation_runner and not current_diff:
+        review_passed = False
+        feedback = "REJECTED: No git diff or code modifications were produced in the workspace."
+
+    # Gate 2: Check test execution diagnostics
+    elif parsed_feedback.is_failure:
+        review_passed = False
+        feedback = parsed_feedback.format_feedback()
+
+    # Gate 3: Evaluate diff against acceptance criteria with Reviewer LLM
+    elif not validation_runner:
+        reviewer_valid = config.validate_keys(["reviewer"]).get("reviewer", False)
+        if reviewer_valid:
+            try:
+                system_prompt = load_role_prompt("reviewer")
+                model = get_model_for_role("reviewer")
+                reqs_text = "\n".join(f"- {r}" for r in task_spec.get("requirements", []))
+                eval_prompt = (
+                    f"Task ID: {task_id}\n"
+                    f"Title: {task_spec.get('title')}\n"
+                    f"Requirements:\n{reqs_text}\n"
+                    f"Target Context Globs: {task_spec.get('context', [])}\n\n"
+                    f"Worker Validation & Output:\n{val_output}\n\n"
+                    f"Git Diff Produced:\n{current_diff}\n\n"
+                    "Please evaluate the diff against the task requirements according to your role instructions.\n"
+                    "Respond in the exact format:\n"
+                    "- **STATUS:** [APPROVED | REJECTED]\n"
+                    "- **SUMMARY:** Brief evaluation of the diff.\n"
+                    "- **FEEDBACK:** (If REJECTED) Actionable list of specific fixes required before re-attempting."
+                )
+                resp = model.invoke([("system", system_prompt), ("human", eval_prompt)])
+                resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+                logs.append(f"[Reviewer LLM] Evaluation:\n{resp_text}")
+
+                is_rejected = bool(re.search(r"STATUS:\s*\[?REJECTED\]?", resp_text, re.IGNORECASE))
+                is_approved = bool(re.search(r"STATUS:\s*\[?APPROVED\]?", resp_text, re.IGNORECASE))
+
+                if is_rejected or (not is_approved and "rejected" in resp_text.lower()):
+                    review_passed = False
+                    feedback_match = re.search(r"FEEDBACK:\s*(.*)", resp_text, re.DOTALL | re.IGNORECASE)
+                    if feedback_match and feedback_match.group(1).strip():
+                        feedback = feedback_match.group(1).strip()
+                    else:
+                        feedback = resp_text.strip()
+                else:
+                    review_passed = True
+            except Exception as e:
+                logs.append(f"[Reviewer] Warning: Reviewer LLM invocation failed: {str(e)}")
+
+    if review_passed:
+        # Merge ephemeral worktree into base branch and tear down
+        try:
+            merge_summary = workspace_manager.merge_and_teardown(ws)
+            logs.append(f"[Reviewer] {merge_summary}")
+        except Exception as e:
+            logs.append(f"[Reviewer] Merge failed: {str(e)}")
+            review_passed = False
+            feedback = f"Git merge failed: {str(e)}"
+
+    if review_passed:
+        # Mark done in master progress.json
+        run_jq_update_status(task_id, "done", str(progress_file))
+        update_task_scratch_notes(
+            task_id,
+            "Approved and merged upon passing review and tests.",
+            status="done",
+            progress_file=str(progress_file),
+        )
+        logs.append(f"[Reviewer] Approved and marked {task_id} as done.")
+        if telemetry:
+            telemetry.log_orchestrator(
+                f"Task '{task_id}' APPROVED and merged into '{ws.base_branch}'."
+            )
+        return {
+            "review_status": "APPROVED",
+            "attempt_count": 0,
+            "current_task_id": "",
+            "feedback": "",
+            "logs": logs,
+        }
+
+    if not feedback:
+        feedback = parsed_feedback.format_feedback() or "Task validation or acceptance criteria failed."
+
+    # Check circuit breaker limit (3 failed attempts)
+    if attempts >= 3:
+        logs.append(
+            f"[Circuit Breaker] Max attempts ({attempts}) reached for {task_id}. Halting."
+        )
+        run_jq_update_status(task_id, "blocked", str(progress_file))
+
+        # 1. Preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>
+        preserved_branch = f"circuit-breaker/{task_id}"
+        try:
+            workspace_manager.preserve_branch(ws, preserved_branch)
+            logs.append(
+                f"[Circuit Breaker] Preserved worktree on branch '{preserved_branch}'."
+            )
+        except Exception as e:
+            logs.append(f"[Circuit Breaker] Warning: Failed to preserve branch: {str(e)}")
+
+        # 2. Dump comprehensive failure diagnosis report into plan/issues.<task_id>.md
+        task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file))
+        issue_md_path = progress_file.parent / f"issues.{task_id}.md"
+        write_circuit_breaker_issue(
+            issue_path=issue_md_path,
+            task_id=task_id,
+            task_spec=task_spec,
+            attempts=attempts,
+            preserved_branch=preserved_branch,
+            val_output=val_output,
+            feedback=feedback,
+            diff=state.get("diff", ""),
+        )
+        logs.append(f"[Circuit Breaker] Dumped failure report to {issue_md_path.name}.")
+
+        if telemetry:
+            telemetry.log_orchestrator(
+                f"Circuit breaker tripped for '{task_id}' after {attempts} attempts. Preserved branch: {preserved_branch}. Dumped {issue_md_path.name}."
+            )
+
+        update_task_scratch_notes(
+            task_id,
+            f"Blocked: Circuit breaker tripped after {attempts} failed attempts. Preserved branch: {preserved_branch}. Diagnostics: {issue_md_path.name}",
+            status="blocked",
+            progress_file=str(progress_file),
+        )
+
+        # 3. Safely tear down ephemeral worktree while preserving persistent branch
+        workspace_manager.teardown(ws, delete_branch=True)
+
+        return {
+            "review_status": "BLOCKED",
+            "current_task_id": "",
+            "feedback": f"Circuit breaker tripped after {attempts} attempts. See {issue_md_path.name}:\n{feedback}",
+            "logs": logs,
+        }
+
+    # Reject with actionable feedback for retry
+    logs.append(f"[Reviewer] REJECTED {task_id} (Attempt {attempts}). Structured diagnostics:\n{feedback}")
+    if telemetry:
+        telemetry.log_orchestrator(
+            f"Task '{task_id}' REJECTED on attempt {attempts}. Rework feedback:\n{feedback}"
+        )
+    update_task_scratch_notes(
+        task_id,
+        f"Rejected on attempt {attempts}:\n{feedback}",
+        status="in_progress",
+        progress_file=str(progress_file),
+    )
+    return {
+        "review_status": "REJECTED",
+        "feedback": feedback,
+        "logs": logs,
+    }

@@ -18,10 +18,9 @@ flowchart TD
     end
 
     subgraph ProjectPlan [Project Plan: ./projects/<name>/plan/]
-        PJ[progress.json: Master Status]
-        TJ[tasks/<id>.json: Local Scratch Pad]
+        PJ[progress.json: Master Status & Task Specs]
         PJ <--> P
-        TJ <--> CW
+        PJ -.->|Extract Task Spec via jq| CW
     end
 
     subgraph ExecutionEnvironment [Isolated Container Runtime]
@@ -45,9 +44,8 @@ flowchart TD
    - Each subfolder under `projects/` represents an independent project (e.g., [`projects/parade`](file:///home/pdavis/dev/agentic/projects/parade), [`projects/android_sensor`](file:///home/pdavis/dev/agentic/projects/android_sensor), [`projects/options`](file:///home/pdavis/dev/agentic/projects/options)).
    - Projects maintain their own tech stack, tests, dependencies, and configuration.
 
-3. **Plan -> Tasks Data Structure (`projects/<project>/plan/`)**:
-   - **`progress.json`**: Master roadmap and status ledger for the project. Tasks are ordered and tracked here.
-   - **`tasks/<id>.json`**: Granular, per-task specification and scratchpad owned by the active worker agent.
+3. **Plan Data Structure (`projects/<project>/plan/`)**:
+   - **`progress.json`**: Master roadmap, task specifications, and status ledger for the project. Single source of truth.
    - **`AGENTS.md`**: Project-specific rules and instructions for participating agents.
 
 4. **Containerized Execution & Ephemeral Git Workspaces**:
@@ -79,7 +77,7 @@ Each project's `plan/progress.json` defines tasks with the following JSON schema
     "src/components/Target.tsx"
   ],
   "depends_on": ["previous-task-id"],
-  "notes": "Worker scratch space (persisted in tasks/<id>.json)"
+  "notes": "Worker scratch space and reviewer diagnostics"
 }
 ```
 
@@ -91,8 +89,8 @@ Each project's `plan/progress.json` defines tasks with the following JSON schema
 - `done`: Verified, committed, and merged into project baseline.
 
 ### Access & Mutation Rules
-- **Single Source of Truth**: Master task states live in `progress.json`.
-- **Worker Concurrency & Boundary**: Worker agents may **ONLY** modify the `status` field in `progress.json` (using atomic `jq`). All scratch notes, intermediate output, and implementation logs belong in `tasks/<id>.json`.
+- **Single Source of Truth**: All master task states, specifications, requirements, and scratch notes live in `progress.json`. Redundant localized task files are eliminated to avoid desynchronization.
+- **Worker Concurrency & Boundary**: Worker agents update `status` and `notes` fields in `progress.json` using atomic `jq`.
 - **Serial Execution**: Tasks are processed strictly top-to-bottom respecting `depends_on` constraints.
 
 ---

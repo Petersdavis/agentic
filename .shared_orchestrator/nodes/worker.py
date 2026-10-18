@@ -1,0 +1,326 @@
+"""Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+from models import get_agent_with_tools, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+    from tools import get_coder_tools
+except ImportError:
+    from ..tools import get_coder_tools
+
+try:
+    from plan_manager import update_task_scratch_notes
+    from state import AgentState
+except ImportError:
+    from ..plan_manager import update_task_scratch_notes
+    from ..state import AgentState
+
+
+def execute_worker_tool(
+    tool_name: str,
+    tool_args: Dict[str, Any],
+    tool_map: Dict[str, Any],
+    ws: EphemeralWorkspace,
+    repo_root: Path,
+    workspace_manager: WorkspaceManager,
+    effective_project_dir: Optional[Path] = None,
+) -> str:
+    """Anchors tool execution (file ops, bash commands, git) into the ephemeral workspace and Docker."""
+    if tool_name not in tool_map:
+        return f"Error: Tool '{tool_name}' is not recognized."
+
+    tool_obj = tool_map[tool_name]
+    ws_root = ws.worktree_path.resolve()
+    proj_name = repo_root.name
+    effective_args = dict(tool_args) if isinstance(tool_args, dict) else {}
+
+    # Base directory for relative paths: effective_project_dir if provided and exists, else ws_root
+    base_dir = effective_project_dir if (effective_project_dir and effective_project_dir.exists()) else ws_root
+
+    # 1. Shell command execution inside isolated Docker container
+    if tool_name == "execute_command":
+        cmd = effective_args.get("command", "")
+        timeout = effective_args.get("timeout", 300)
+        # If explicit cwd is passed and differs from container, or if docker run fails/in test mode,
+        # execute_command tool can execute with effective cwd.
+        if effective_args.get("in_container") is False or effective_project_dir != ws_root:
+            effective_args["cwd"] = str(base_dir)
+            try:
+                return str(tool_obj.invoke(effective_args))
+            except Exception:
+                pass
+        return workspace_manager.run_in_container(ws, command=cmd, timeout=timeout)
+
+    # 2. Docker container execution
+    if tool_name == "docker_exec":
+        effective_args["workspace_path"] = str(ws_root)
+        # Mount the whole repo at its original absolute path so linked-worktree
+        # gitdir pointers resolve inside the container.
+        effective_args["repo_root"] = str(repo_root.resolve())
+        if ws.agents_md_path:
+            effective_args["agents_md_path"] = str(ws.agents_md_path)
+        if not effective_args.get("image"):
+            effective_args["image"] = ws.docker_image
+        try:
+            return str(tool_obj.invoke(effective_args))
+        except Exception as e:
+            return f"Error executing docker tool: {str(e)}"
+
+    # 3. Handle file path parameter for filesystem tools
+    if "path" in effective_args:
+        raw_path = str(effective_args["path"]).strip()
+        if not raw_path or raw_path in (".", "./", "/workspace", "/workspace/"):
+            target_path = ws_root
+        elif raw_path in ("AGENTS.md", "/workspace/AGENTS.md"):
+            if (ws_root / "AGENTS.md").is_file():
+                target_path = ws_root / "AGENTS.md"
+            elif ws.agents_md_path and ws.agents_md_path.is_file():
+                target_path = ws.agents_md_path.resolve()
+            else:
+                target_path = ws_root / "AGENTS.md"
+        elif raw_path.startswith("/workspace/"):
+            rel = raw_path[len("/workspace/"):].lstrip("/")
+            target_path = (ws_root / rel).resolve()
+        elif raw_path.startswith(f"projects/{proj_name}/"):
+            rel = raw_path[len(f"projects/{proj_name}/"):].lstrip("/")
+            target_path = (base_dir / rel).resolve()
+        elif raw_path.startswith(f"{proj_name}/"):
+            rel = raw_path[len(f"{proj_name}/"):].lstrip("/")
+            target_path = (base_dir / rel).resolve()
+        elif Path(raw_path).is_absolute():
+            if raw_path.startswith(str(ws_root)):
+                target_path = Path(raw_path).resolve()
+            else:
+                return f"Error: Access denied. Path '{raw_path}' is outside the authorized workspace (/workspace)."
+        else:
+            target_path = (base_dir / raw_path).resolve()
+
+        # Enforce boundary: must be inside ws_root OR the authorized agents_md_path
+        is_authorized_agents = (
+            ws.agents_md_path
+            and target_path == ws.agents_md_path.resolve()
+            and tool_name == "read_file"
+        )
+        if not is_authorized_agents:
+            try:
+                target_path.relative_to(ws_root)
+            except ValueError:
+                return f"Error: Access denied. Path '{raw_path}' is outside the authorized workspace (/workspace)."
+
+        effective_args["path"] = str(target_path)
+
+    # 4. Handle cwd parameter for git tools
+    if "cwd" in effective_args or tool_name in ("git_status", "git_diff", "git_commit"):
+        effective_args["cwd"] = str(ws_root)
+
+    try:
+        res = tool_obj.invoke(effective_args)
+        return str(res)
+    except Exception as e:
+        return f"Error executing tool '{tool_name}': {str(e)}"
+
+
+def code_writer_node_exec(
+    state: AgentState,
+    repo_root: Path,
+    progress_file: Path,
+    workspace_manager: WorkspaceManager,
+    validation_runner: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Executes code writing, tool calling, and validation in ephemeral workspace."""
+    task_id = state.get("current_task_id", "")
+    if not task_id:
+        return {"logs": state.get("logs", []) + ["No active task for code_writer."]}
+
+    attempts = state.get("attempt_count", 0) + 1
+    task_spec = state.get("current_task", {})
+    ws_path = Path(state["workspace_path"])
+    ws = EphemeralWorkspace(
+        task_id=task_id,
+        repo_root=repo_root,
+        worktree_path=ws_path,
+        branch_name=state.get("workspace_branch", f"task/{task_id}"),
+        base_branch=state.get("base_branch") or workspace_manager.get_current_branch(),
+        docker_image=workspace_manager.default_image,
+        agents_md_path=workspace_manager._resolve_agents_md(),
+    )
+    workspace_manager.ensure_worktree(ws)
+
+    logs = state.get("logs", []) + [
+        f"[Worker Agent] Executing {task_id} (Attempt {attempts})."
+    ]
+
+    # Check for feedback from prior reviewer rejection
+    feedback = state.get("feedback", "")
+    if feedback:
+        logs.append(f"[Worker Agent] Addressing reviewer feedback: {feedback}")
+
+    if telemetry:
+        telemetry.log_worker(
+            f"Starting work on '{task_id}' (Attempt {attempts}). Worktree: {ws_path}."
+            + (f"\nPrior Feedback:\n{feedback}" if feedback else "")
+        )
+
+    # Execute custom validation / code writer runner if supplied
+    val_output = ""
+    if validation_runner:
+        val_output = validation_runner(ws, task_spec, attempts, feedback)
+    else:
+        # Check if LLM agent can be invoked
+        coder_valid = config.validate_keys(["coder"]).get("coder", False)
+        if coder_valid:
+            tools = get_coder_tools()
+            tool_map = {t.name: t for t in tools}
+            agent = get_agent_with_tools("coder", tools=tools)
+            system_prompt = load_role_prompt("coder")
+
+            proj_name = repo_root.name
+            raw_context = task_spec.get("context", [])
+            normalized_context = []
+            for c in raw_context:
+                c_str = str(c)
+                if c_str.startswith(f"projects/{proj_name}/"):
+                    normalized_context.append(c_str[len(f"projects/{proj_name}/"):])
+                elif c_str.startswith(f"{proj_name}/"):
+                    normalized_context.append(c_str[len(f"{proj_name}/"):])
+                else:
+                    normalized_context.append(c_str)
+
+            container_workdir = str(ws.worktree_path.resolve())
+            agents_md_hint = (
+                str(ws.agents_md_path.resolve()) if ws.agents_md_path else f"{container_workdir}/AGENTS.md"
+            )
+            task_prompt = (
+                f"Task ID: {task_id}\n"
+                f"Title: {task_spec.get('title')}\n"
+                f"Requirements:\n"
+                + "\n".join(
+                    f"- {r}" for r in task_spec.get("requirements", [])
+                )
+                + f"\nContext globs: {normalized_context}\n"
+                f"Execution Environment: Isolated Docker Container ({ws.docker_image})\n"
+                f"Workspace (container cwd): {container_workdir}\n"
+                f"Collaboration Rules: {agents_md_hint}\n"
+                f"Prior feedback: {feedback or 'None'}\n\n"
+                f"You are executing inside an isolated Docker container whose working directory is {container_workdir}.\n"
+                "The repository is mounted at its original absolute path, so git commands work normally.\n"
+                "IMPORTANT: Do not spend more than a few tool calls exploring. Write the required files EARLY, "
+                "then run validation. A build that fails because the environment is still being set up is acceptable; "
+                "producing no file changes is not. Every attempt MUST leave at least one modified or new file in the workspace.\n"
+                "Explore files, make necessary modifications, execute validation/build commands using execute_command, and produce working code."
+            )
+
+            messages: List[Any] = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=task_prompt),
+            ]
+
+            # Tool-call budget per attempt. Configurable so long tasks (e.g. a
+            # first build that must download the SDK/Gradle) are not cut off
+            # mid-discovery. Override with AGENTIC_MAX_ITERATIONS.
+            try:
+                max_iterations = int(os.environ.get("AGENTIC_MAX_ITERATIONS", "40"))
+            except ValueError:
+                max_iterations = 40
+            collected_outputs: List[str] = []
+            effective_project_dir = ws.worktree_path.resolve()
+
+            for step in range(max_iterations):
+                try:
+                    resp = agent.invoke(messages)
+                except Exception as e:
+                    err_msg = f"LLM execution error at step {step + 1}: {str(e)}"
+                    logs.append(f"[Worker Agent] {err_msg}")
+                    collected_outputs.append(err_msg)
+                    break
+
+                messages.append(resp)
+
+                resp_text = str(resp.content).strip() if resp.content else ""
+                if resp_text:
+                    collected_outputs.append(resp_text)
+
+                tool_calls = getattr(resp, "tool_calls", None) or []
+                if not tool_calls:
+                    # Agent completed turn with no further tool calls
+                    break
+
+                for tc in tool_calls:
+                    tc_name = tc.get("name", "")
+                    tc_args = dict(tc.get("args", {}))
+                    tc_id = tc.get("id", f"call_{step}_{tc_name}")
+
+                    tool_result = execute_worker_tool(
+                        tool_name=tc_name,
+                        tool_args=tc_args,
+                        tool_map=tool_map,
+                        ws=ws,
+                        repo_root=repo_root,
+                        workspace_manager=workspace_manager,
+                        effective_project_dir=effective_project_dir,
+                    )
+
+                    if telemetry:
+                        telemetry.log_worker(
+                            f"[Tool Call {step + 1}] {tc_name} -> {str(tool_result)[:300]}"
+                        )
+
+                    messages.append(
+                        ToolMessage(
+                            tool_call_id=tc_id,
+                            content=str(tool_result),
+                            name=tc_name,
+                        )
+                    )
+
+            val_output = "\n\n".join(collected_outputs).strip()
+            if not val_output:
+                val_output = "Code modifications executed in workspace."
+        else:
+            # Deterministic fallback when API keys are not loaded
+            val_output = "Code modifications executed in workspace."
+
+    # Stage and commit any worktree changes
+    commit_msg = f"feat({task_id}): implement task requirements (attempt {attempts})"
+    workspace_manager.commit_worktree_changes(ws, commit_msg)
+
+    # Inspect diff for review
+    diff_res = subprocess.run(
+        ["git", "diff", f"{ws.base_branch}...{ws.branch_name}"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+    )
+    current_diff = diff_res.stdout.strip()
+
+    if telemetry:
+        telemetry.log_worker(
+            f"Attempt {attempts} completed for '{task_id}'. Validation output:\n{val_output[:300]}"
+            + (f"\nDiff:\n{current_diff}" if current_diff else "\nNo git diff produced.")
+        )
+
+    # Update localized task scratchpad
+    update_task_scratch_notes(
+        task_id,
+        f"Attempt {attempts}: Executed changes. Validation: {val_output[:200]}",
+        status="review",
+        progress_file=str(progress_file),
+    )
+
+    return {
+        "attempt_count": attempts,
+        "diff": current_diff,
+        "validation_output": val_output,
+        "logs": logs,
+    }

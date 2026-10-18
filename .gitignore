@@ -1,6 +1,9 @@
 projects/**
 !projects/AGENTS.md
 
+# Ephemeral git worktrees (created by the orchestrator inside the repo)
+worktrees/
+
 # Python / PDM
 .venv/
 __pycache__/

@@ -2,7 +2,7 @@
   "id": "orchestrator-core-tools",
   "title": "Core Execution Tools for Orchestrator",
   "phase": "phase-4-orchestrator-tools",
-  "status": "pending",
+  "status": "done",
   "requirements": [
     "Implement LangChain tool definitions in .shared_orchestrator/tools/.",
     "file_tools.py: Read file, write/edit file atomically.",
@@ -16,5 +16,5 @@
   "depends_on": [
     "docs-android-agents-guide"
   ],
-  "notes": ""
+  "notes": "Implemented core LangGraph tools in .shared_orchestrator/tools/: file_tools (read, write, atomic replace, list), bash_tools (execute_command with timeouts), git_tools (status, diff, commit, worktrees), and docker_tools (docker_exec with UID mapping and runtime credential forwarding). Verified with 5 unit tests in tests/test_tools.py."
 }

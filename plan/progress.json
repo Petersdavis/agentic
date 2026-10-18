@@ -30,7 +30,7 @@
       "id": "docker-pdm-image",
       "title": "Dockerfile for Python / PDM Development",
       "phase": "phase-2-docker",
-      "status": "in_progress",
+      "status": "done",
       "requirements": [
         "Create docker/pdm/Dockerfile with Python 3.12+, PDM, Git, and jq.",
         "Verify build and executable availability (pdm --version, jq --version, git --version).",
@@ -48,7 +48,7 @@
       "id": "docker-firebase-image",
       "title": "Dockerfile for Firebase & Full-Stack Node Projects",
       "phase": "phase-2-docker",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Create docker/firebase/Dockerfile with Node.js LTS, npm, Firebase CLI (firebase-tools), Java JRE (for emulator suite), Git, and jq.",
         "Validate that firebase --version and Java runtime run cleanly in headless mode."
@@ -65,7 +65,7 @@
       "id": "docker-android-image",
       "title": "Dockerfile for Android Projects",
       "phase": "phase-2-docker",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Create docker/android/Dockerfile with OpenJDK 17, Android SDK Command-line Tools (cmdline-tools, platform-tools, platforms, build-tools), Gradle, Git, and jq.",
         "Verify headless ./gradlew check and SDK licenses acceptance."
@@ -82,7 +82,7 @@
       "id": "docs-pdm-agents-guide",
       "title": "Create PDM Agent Guide (docs/pdm.AGENTS.md)",
       "phase": "phase-3-docs",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Define PDM project conventions: dependency resolution, virtualenvs, pdm run pytest, linting, and formatting.",
         "Document container mount commands and workspace isolation patterns."
@@ -99,7 +99,7 @@
       "id": "docs-firebase-agents-guide",
       "title": "Create Firebase Agent Guide (docs/firebase.AGENTS.md)",
       "phase": "phase-3-docs",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Document Firebase architecture: Cloud Functions, Firestore Security Rules, hosting, and local emulator execution (firebase emulators:exec).",
         "Detail deterministic test strategies against emulators without external network calls."
@@ -116,7 +116,7 @@
       "id": "docs-android-agents-guide",
       "title": "Create Android Agent Guide (docs/android.AGENTS.md)",
       "phase": "phase-3-docs",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Document Android conventions: Gradle build lifecycle, Robolectric unit tests, linting, and headless validation.",
         "Specify expected build directories and artifact paths."
@@ -133,7 +133,7 @@
       "id": "orchestrator-core-tools",
       "title": "Core Execution Tools for Orchestrator",
       "phase": "phase-4-orchestrator-tools",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Implement LangChain tool definitions in .shared_orchestrator/tools/.",
         "file_tools.py: Read file, write/edit file atomically.",
@@ -153,7 +153,7 @@
       "id": "orchestrator-model-harness",
       "title": "Multi-Model Provider Harness & Role Prompt Engine",
       "phase": "phase-4-orchestrator-tools",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Implement model factory in .shared_orchestrator/models.py supporting Anthropic, OpenAI, DeepSeek, and Gemini using standard LangChain interfaces.",
         "Dynamically load role definitions from .shared_orchestrator/roles/*.md and format system messages.",
@@ -172,7 +172,7 @@
       "id": "orchestrator-workspace-lifecycle",
       "title": "Ephemeral Workspace Lifecycle Manager",
       "phase": "phase-4-orchestrator-tools",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Implement workspace manager to provision ephemeral Git worktrees for assigned tasks.",
         "Coordinate container mounting for the ephemeral worktree.",
@@ -190,7 +190,7 @@
       "id": "orchestrator-graph-enhancement",
       "title": "Production LangGraph StateGraph Implementation",
       "phase": "phase-4-orchestrator-tools",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Replace stubs in .shared_orchestrator/graph.py with real agent invocations.",
         "Ensure code_writer runs autonomously with tool-calling loop until validation passes.",
@@ -208,7 +208,7 @@
       "id": "orchestrator-e2e-validation",
       "title": "End-to-End Autonomous Execution Validation",
       "phase": "phase-5-verification",
-      "status": "pending",
+      "status": "done",
       "requirements": [
         "Run an end-to-end autonomous execution test on a sample task.",
         "Verify full transition from pending -> in_progress -> review -> done with zero human intervention."
@@ -221,6 +221,102 @@
         "orchestrator-graph-enhancement"
       ],
       "notes": ""
+    },
+    {
+      "id": "reviewer-structured-feedback",
+      "title": "Structured Failure & Test Feedback Extraction for Reviewer",
+      "phase": "phase-6-enhancements",
+      "status": "done",
+      "requirements": [
+        "Implement structured test failure and error parser extracting failing test names, stack traces, and line numbers from container test outputs.",
+        "Inject formatted diagnostics into Code Writer retry state and localized scratchpad upon rejection.",
+        "Verify with unit tests that retry prompts receive and act upon extracted error details."
+      ],
+      "context": [
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/tools/**"
+      ],
+      "depends_on": [
+        "orchestrator-e2e-validation"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit-breaker-preservation",
+      "title": "Circuit Breaker Branch Preservation & Issue Dump",
+      "phase": "phase-6-enhancements",
+      "status": "done",
+      "requirements": [
+        "When circuit breaker halts on 3 failed attempts, preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>.",
+        "Dump comprehensive failure diagnosis report into plan/issues.<task_id>.md containing requirements, attempt history, test output, and git diff.",
+        "Safely tear down the ephemeral worktree while preserving the persistent branch and issue markdown."
+      ],
+      "context": [
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/workspace.py"
+      ],
+      "depends_on": [
+        "reviewer-structured-feedback"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "orchestrator-logging-telemetry",
+      "title": "Multi-Stream File Logging and Monitoring Telemetry",
+      "phase": "phase-6-enhancements",
+      "status": "done",
+      "requirements": [
+        "Stream runtime logs to dedicated files under plan/logs/: orchestrator.log, worker.log, and container.log.",
+        "Integrate live console progress and telemetry reporting into .shared_orchestrator/main.py."
+      ],
+      "context": [
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/main.py"
+      ],
+      "depends_on": [
+        "circuit-breaker-preservation"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "backlog-groomer-node",
+      "title": "Backlog Groomer LangGraph Pre-Flight Node",
+      "phase": "phase-6-enhancements",
+      "status": "done",
+      "requirements": [
+        "Implement initial groomer node in LangGraph StateGraph that evaluates backlog in progress.json.",
+        "Identify low-hanging fruit and optionally decompose oversized tasks into subtasks prior to serial worker execution."
+      ],
+      "context": [
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/roles/groomer.md"
+      ],
+      "depends_on": [
+        "orchestrator-logging-telemetry"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "orchestrator-modular-refactoring",
+      "title": "Modularize .shared_orchestrator and Decompose graph.py Cognitive Sprawl",
+      "phase": "phase-7-refactor",
+      "status": "done",
+      "requirements": [
+        "Extract Backlog Groomer heuristics, credential checks, scope gap detection, and markdown report generation into a dedicated .shared_orchestrator/groomer.py module.",
+        "Split LangGraph execution nodes (planner_node, code_writer_node, reviewer_node) into focused, testable modules under .shared_orchestrator/nodes/ (planner.py, worker.py, reviewer.py).",
+        "Encapsulate progress.json operations and atomic jq manipulation helpers (get_task_from_progress, run_jq_update_status, run_jq_update_progress, read_task_spec) into .shared_orchestrator/plan_manager.py.",
+        "Relocate AgentState schema definition and circuit breaker diagnostic issue dump logic into dedicated .shared_orchestrator/state.py and .shared_orchestrator/circuit_breaker.py files.",
+        "Streamline graph.py to exclusively define the StateGraph topology, conditional routing edges, and compilation factory, targeting < 150 lines.",
+        "Ensure full backward compatibility across CLI invocations and existing test suites (pytest)."
+      ],
+      "context": [
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/**"
+      ],
+      "depends_on": [
+        "backlog-groomer-node"
+      ],
+      "notes": "Successfully decomposed graph.py from 1,353 lines down to 146 lines (<150 lines). Extracted state.py, plan_manager.py, circuit_breaker.py, groomer.py, and nodes/ (planner.py, worker.py, reviewer.py). 100% backward compatible; all 37 tests passing."
     }
   ]
 }

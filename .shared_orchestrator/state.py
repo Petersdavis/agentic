@@ -1,0 +1,27 @@
+"""State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    current_task_id: str
+    current_task: dict
+    workspace_path: str
+    workspace_branch: str
+    base_branch: str
+    review_status: str  # "APPROVED" | "REJECTED" | "BLOCKED" | "PENDING" | "COMPLETED"
+    attempt_count: int
+    feedback: str
+    diff: str
+    validation_output: str
+    grooming_summary: Dict[str, Any]
+    grooming_report: str
+    proposed_plan: Dict[str, Any]
+    groomer_feedback: str
+    groomer_approved: bool
+    logs: List[str]
+    messages: List[Any]

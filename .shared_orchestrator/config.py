@@ -74,6 +74,12 @@ class OrchestratorConfig:
             model=os.getenv("ROLE_CODER_MODEL", "deepseek-chat"),
         )
     )
+    groomer: RoleModelConfig = field(
+        default_factory=lambda: RoleModelConfig(
+            provider=os.getenv("ROLE_GROOMER_PROVIDER", "openai"),
+            model=os.getenv("ROLE_GROOMER_MODEL", "gpt-4o"),
+        )
+    )
 
     docker_default_timeout: int = field(
         default_factory=lambda: int(os.getenv("DOCKER_DEFAULT_TIMEOUT", "300"))
@@ -88,6 +94,7 @@ class OrchestratorConfig:
             "reviewer": self.reviewer,
             "coder": self.coder,
             "code_writer": self.coder,
+            "groomer": self.groomer,
         }
         if role_name not in mapping:
             raise KeyError(f"Unknown role '{role_name}'. Available: {list(mapping.keys())}")
@@ -98,7 +105,7 @@ class OrchestratorConfig:
         
         Returns a dictionary of role -> status.
         """
-        target_roles = roles or ["orchestrator", "planner", "reviewer", "coder"]
+        target_roles = roles or ["orchestrator", "planner", "reviewer", "coder", "groomer"]
         results = {}
         for role in target_roles:
             role_cfg = self.get_role_config(role)

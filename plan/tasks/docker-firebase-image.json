@@ -2,7 +2,7 @@
   "id": "docker-firebase-image",
   "title": "Dockerfile for Firebase & Full-Stack Node Projects",
   "phase": "phase-2-docker",
-  "status": "pending",
+  "status": "done",
   "requirements": [
     "Create docker/firebase/Dockerfile with Node.js LTS, npm, Firebase CLI (firebase-tools), Java JRE (for emulator suite), Git, and jq.",
     "Validate that firebase --version and Java runtime run cleanly in headless mode."
@@ -13,5 +13,5 @@
   "depends_on": [
     "docker-pdm-image"
   ],
-  "notes": ""
+  "notes": "Created docker/firebase/Dockerfile with Node.js 20 LTS, npm 10.8.2, firebase-tools 15.34.0, OpenJDK 17 headless JRE (for emulator suite), git, jq, and agent user (UID/GID 1000). Built and verified container executables successfully."
 }

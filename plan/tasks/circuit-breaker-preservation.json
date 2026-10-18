@@ -1,0 +1,19 @@
+{
+  "id": "circuit-breaker-preservation",
+  "title": "Circuit Breaker Branch Preservation & Issue Dump",
+  "phase": "phase-6-enhancements",
+  "status": "done",
+  "requirements": [
+    "When circuit breaker halts on 3 failed attempts, preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>.",
+    "Dump comprehensive failure diagnosis report into plan/issues.<task_id>.md containing requirements, attempt history, test output, and git diff.",
+    "Safely tear down the ephemeral worktree while preserving the persistent branch and issue markdown."
+  ],
+  "context": [
+    ".shared_orchestrator/graph.py",
+    ".shared_orchestrator/workspace.py"
+  ],
+  "depends_on": [
+    "reviewer-structured-feedback"
+  ],
+  "notes": "Added preserve_branch to WorkspaceManager, implemented _write_issue_report for plan/issues.<task_id>.md upon 3 failed attempts, safely tore down worktrees while preserving branches, and verified with tests/test_circuit_breaker.py."
+}

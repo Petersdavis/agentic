@@ -1,0 +1,19 @@
+{
+  "id": "reviewer-structured-feedback",
+  "title": "Structured Failure & Test Feedback Extraction for Reviewer",
+  "phase": "phase-6-enhancements",
+  "status": "done",
+  "requirements": [
+    "Implement structured test failure and error parser extracting failing test names, stack traces, and line numbers from container test outputs.",
+    "Inject formatted diagnostics into Code Writer retry state and localized scratchpad upon rejection.",
+    "Verify with unit tests that retry prompts receive and act upon extracted error details."
+  ],
+  "context": [
+    ".shared_orchestrator/graph.py",
+    ".shared_orchestrator/tools/**"
+  ],
+  "depends_on": [
+    "orchestrator-e2e-validation"
+  ],
+  "notes": "Implemented structured test failure parser (.shared_orchestrator/feedback_parser.py), wired diagnostics into reviewer rejection flow and retry state, and verified with tests/test_feedback.py."
+}

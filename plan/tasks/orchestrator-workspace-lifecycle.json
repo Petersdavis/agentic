@@ -2,7 +2,7 @@
   "id": "orchestrator-workspace-lifecycle",
   "title": "Ephemeral Workspace Lifecycle Manager",
   "phase": "phase-4-orchestrator-tools",
-  "status": "pending",
+  "status": "done",
   "requirements": [
     "Implement workspace manager to provision ephemeral Git worktrees for assigned tasks.",
     "Coordinate container mounting for the ephemeral worktree.",
@@ -14,5 +14,5 @@
   "depends_on": [
     "orchestrator-model-harness"
   ],
-  "notes": ""
+  "notes": "Implemented EphemeralWorkspace and WorkspaceManager in .shared_orchestrator/workspace.py with git worktree provisioning, Docker volume mount coordination, container command execution, and merge/teardown lifecycle. Verified with 3 unit tests in tests/test_workspace.py."
 }
