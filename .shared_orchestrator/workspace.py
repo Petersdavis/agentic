@@ -66,15 +66,20 @@ class WorkspaceManager:
         return None
 
     def _ensure_worktrees_excluded(self) -> None:
-        """Ensure the worktrees directory is listed in .git/info/exclude."""
+        """Ensure the worktrees and .venv directories are listed in .git/info/exclude."""
         exclude_file = self.repo_root / ".git" / "info" / "exclude"
         if exclude_file.parent.is_dir():
             existing = exclude_file.read_text(encoding="utf-8") if exclude_file.exists() else ""
             lines = {line.strip() for line in existing.splitlines()}
+            additions: List[str] = []
             if "/worktrees/" not in lines and "worktrees/" not in lines:
+                additions.append("/worktrees/")
+            if "/.venv/" not in lines and ".venv/" not in lines and ".venv" not in lines:
+                additions.append(".venv/")
+            if additions:
                 prefix = "" if (not existing or existing.endswith("\n")) else "\n"
                 with open(exclude_file, "a", encoding="utf-8") as f:
-                    f.write(f"{prefix}/worktrees/\n")
+                    f.write(prefix + "\n".join(additions) + "\n")
 
     def _ensure_git_repo(self) -> None:
         """Ensure self.repo_root is an independent git repository with an initial commit."""
@@ -195,10 +200,14 @@ class WorkspaceManager:
         The whole repository is mounted at its original absolute host path so that
         linked-worktree gitdir pointers (``<repo>/.git/worktrees/<name>``) resolve
         identically inside the container. The container working directory is the
-        worktree's absolute path.
+        worktree's absolute path. When a top-level ``.venv`` (or ``pyproject.toml``)
+        exists in ``repo_root``, ``<repo_root>/.venv`` is also bind-mounted to
+        ``<worktree>/.venv`` so packages are shared and hoisted across worktrees.
         """
-        repo_root = str(self.repo_root.resolve())
-        worktree = str(workspace.worktree_path.resolve())
+        repo_root_path = self.repo_root.resolve()
+        worktree_path = workspace.worktree_path.resolve()
+        repo_root = str(repo_root_path)
+        worktree = str(worktree_path)
         cmd: List[str] = [
             "docker",
             "run",
@@ -208,6 +217,14 @@ class WorkspaceManager:
             "-v",
             f"{repo_root}:{repo_root}",
         ]
+        top_venv = repo_root_path / ".venv"
+        has_python_env = top_venv.is_dir() or (repo_root_path / "pyproject.toml").is_file()
+        if has_python_env and worktree_path != repo_root_path:
+            top_venv.mkdir(exist_ok=True)
+            if worktree_path.is_dir():
+                (worktree_path / ".venv").mkdir(exist_ok=True)
+            wt_venv = str(worktree_path / ".venv")
+            cmd.extend(["-v", f"{top_venv}:{wt_venv}"])
         if workspace.agents_md_path and workspace.agents_md_path.exists():
             agents_md = str(workspace.agents_md_path.resolve())
             cmd.extend(["-v", f"{agents_md}:{agents_md}:ro"])
@@ -215,6 +232,21 @@ class WorkspaceManager:
             "-w",
             worktree,
         ])
+        if has_python_env:
+            active_venv = str((worktree_path if worktree_path != repo_root_path else repo_root_path) / ".venv")
+            if (top_venv / "pyvenv.cfg").is_file():
+                cmd.extend(["-e", f"VIRTUAL_ENV={active_venv}"])
+            pythonpath_parts = [
+                worktree,
+                f"{active_venv}/lib/python3.14/site-packages",
+                "/usr/local/lib/python3.14/site-packages",
+            ]
+            cmd.extend([
+                "-e",
+                f"PATH={active_venv}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "-e",
+                f"PYTHONPATH={':'.join(pythonpath_parts)}",
+            ])
         cmd.extend(config.get_docker_env_args())
         if env_vars:
             for k, v in env_vars.items():

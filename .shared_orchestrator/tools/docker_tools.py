@@ -84,11 +84,23 @@ def docker_exec(
         "-u", f"{os.getuid()}:{os.getgid()}",
     ]
 
+    has_python_env = False
+    top_venv: Optional[Path] = None
     if abs_repo_root:
         # Repo mode: mount the whole repository at its original absolute path so
         # linked worktree gitdir pointers resolve identically inside the container.
         docker_cmd.extend(["-v", f"{abs_repo_root}:{abs_repo_root}"])
         container_workdir = abs_workspace
+        repo_root_p = Path(abs_repo_root)
+        ws_p_resolved = Path(abs_workspace)
+        top_venv = repo_root_p / ".venv"
+        has_python_env = top_venv.is_dir() or (repo_root_p / "pyproject.toml").is_file()
+        if has_python_env and ws_p_resolved != repo_root_p:
+            top_venv.mkdir(exist_ok=True)
+            if ws_p_resolved.is_dir():
+                (ws_p_resolved / ".venv").mkdir(exist_ok=True)
+            wt_venv = str(ws_p_resolved / ".venv")
+            docker_cmd.extend(["-v", f"{top_venv}:{wt_venv}"])
         if resolved_agents_md:
             docker_cmd.extend(["-v", f"{resolved_agents_md}:{resolved_agents_md}:ro"])
     else:
@@ -101,6 +113,20 @@ def docker_exec(
     docker_cmd.extend([
         "-w", container_workdir,
     ])
+
+    if has_python_env and top_venv is not None:
+        active_venv = str(Path(container_workdir) / ".venv")
+        if (top_venv / "pyvenv.cfg").is_file():
+            docker_cmd.extend(["-e", f"VIRTUAL_ENV={active_venv}"])
+        pythonpath_parts = [
+            container_workdir,
+            f"{active_venv}/lib/python3.14/site-packages",
+            "/usr/local/lib/python3.14/site-packages",
+        ]
+        docker_cmd.extend([
+            "-e", f"PATH={active_venv}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "-e", f"PYTHONPATH={':'.join(pythonpath_parts)}",
+        ])
 
     # Forward runtime secrets from config without persisting to disk
     docker_cmd.extend(config.get_docker_env_args())

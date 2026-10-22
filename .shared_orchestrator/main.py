@@ -83,6 +83,8 @@ def main():
         proj_str = str(raw_project).lower()
         if "android" in proj_str or (raw_project / "build.gradle").exists() or (raw_project / "app" / "build.gradle").exists():
             image_name = "agentic-android:latest"
+        elif ((raw_project / "firebase.json").exists() or "firebase" in proj_str) and (raw_project / "pyproject.toml").exists():
+            image_name = "flex-worker:latest"
         elif "firebase" in proj_str or (raw_project / "firebase.json").exists():
             image_name = "agentic-firebase:latest"
 

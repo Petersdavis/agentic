@@ -181,3 +181,35 @@ def test_merge_with_concurrent_progress_json_changes_and_worktree_recovery():
         assert not ws.worktree_path.exists()
         assert (repo_dir / "RolloutGate.java").exists()
 
+
+def test_workspace_venv_mount_and_git_exclude():
+    """Verify top-level .venv is bind-mounted into the worktree and excluded from git."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        base = Path(tmpdir)
+        repo_dir = base / "repo"
+        repo_dir.mkdir()
+        _init_temp_git_repo(repo_dir)
+
+        top_venv = repo_dir / ".venv"
+        top_venv.mkdir()
+        (top_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+
+        mgr = WorkspaceManager(repo_root=repo_dir)
+        ws = mgr.provision(task_id="venv-task")
+
+        cmd_args = mgr.get_container_command_args(ws, "pytest")
+        wt_venv = str((ws.worktree_path / ".venv").resolve())
+        assert f"{top_venv.resolve()}:{wt_venv}" in cmd_args
+        assert f"VIRTUAL_ENV={wt_venv}" in cmd_args
+        assert any(arg.startswith(f"PYTHONPATH={ws.worktree_path.resolve()}:{wt_venv}/") for arg in cmd_args)
+        assert any(arg.startswith(f"PATH={wt_venv}/bin:") for arg in cmd_args)
+
+        # Ensure the mountpoint directory inside the worktree does not dirty git status
+        assert (ws.worktree_path / ".venv").is_dir()
+        assert not mgr.commit_worktree_changes(ws, "should be a no-op")
+
+        mgr.teardown(ws)
+        assert not ws.worktree_path.exists()
+        assert (top_venv / "pyvenv.cfg").is_file()
+
+

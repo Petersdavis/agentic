@@ -74,6 +74,14 @@ jq --arg id "<task_id>" --arg status "done" \
   && mv /tmp/progress.json projects/<project>/plan/progress.json
 ```
 
+### Running Orchestrator Tests
+
+When running tests from the root repository, always target `./tests` explicitly so `pytest` does not traverse and collect tests from sub-repositories under `projects/`:
+
+```bash
+pdm run pytest ./tests
+```
+
 ---
 
 ## ⚙️ Antigravity CLI Permissions Note

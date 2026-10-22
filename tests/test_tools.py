@@ -5,6 +5,7 @@ from tools.file_tools import read_file, write_file, replace_file_content, list_d
 from tools.bash_tools import execute_command
 from tools.git_tools import git_status, git_diff
 from tools.docker_tools import docker_exec
+from tools.todo_tools import todo_write
 from tools import get_coder_tools, get_reviewer_tools
 
 
@@ -67,3 +68,21 @@ def test_role_toolsets():
     reviewer_tools = get_reviewer_tools()
     assert len(coder_tools) >= 5
     assert len(reviewer_tools) >= 4
+    coder_tool_names = {t.name for t in coder_tools}
+    assert "todo_write" in coder_tool_names
+
+
+def test_todo_write_tool():
+    out = todo_write.invoke({
+        "todos": [
+            {"id": "1", "content": "Stub vector field API", "status": "completed"},
+            {"id": "2", "content": "Implement fitting and inference functions", "status": "in_progress"},
+            {"id": "3", "content": "Write unit tests and review requirements", "status": "pending"},
+        ]
+    })
+    assert "Current Todo List:" in out
+    assert "[x] (completed) Stub vector field API" in out
+    assert "[~] (in_progress) Implement fitting and inference functions" in out
+    assert "[ ] (pending) Write unit tests and review requirements" in out
+    assert "1 completed, 1 in_progress, 1 pending (total 3)" in out
+

@@ -1,5 +1,5 @@
 # Dockerfile for Python / PDM Development Environment
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 ARG USER_ID=1000
 ARG GROUP_ID=1000
@@ -19,8 +19,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PDM
-RUN pip install --no-cache-dir pdm
+# Align /usr/bin/python* and /usr/lib/python3.14 with /usr/local so host-created
+# and container-created Python 3.14 virtualenvs (.venv) are interchangeable.
+RUN ln -sf /usr/local/bin/python3.14 /usr/bin/python3.14 \
+    && ln -sf /usr/local/bin/python3 /usr/bin/python3 \
+    && ln -sf /usr/local/bin/python /usr/bin/python \
+    && if [ ! -e /usr/lib/python3.14 ]; then ln -s /usr/local/lib/python3.14 /usr/lib/python3.14; fi
+
+# Install PDM and pytest
+RUN pip install --no-cache-dir pdm pytest
 
 # Create non-root user matching host UID/GID
 RUN groupadd --gid ${GROUP_ID} ${USERNAME} || true \

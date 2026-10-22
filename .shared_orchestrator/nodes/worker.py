@@ -98,8 +98,11 @@ def execute_worker_tool(
             rel = raw_path[len(f"{proj_name}/"):].lstrip("/")
             target_path = (base_dir / rel).resolve()
         elif Path(raw_path).is_absolute():
-            if raw_path.startswith(str(ws_root)):
-                target_path = Path(raw_path).resolve()
+            resolved_raw = Path(raw_path).resolve()
+            if raw_path.startswith(str(ws_root)) or (
+                ws.agents_md_path and resolved_raw == ws.agents_md_path.resolve()
+            ):
+                target_path = resolved_raw
             else:
                 return f"Error: Access denied. Path '{raw_path}' is outside the authorized workspace (/workspace)."
         else:
@@ -215,10 +218,15 @@ def code_writer_node_exec(
                 f"Prior feedback: {feedback or 'None'}\n\n"
                 f"You are executing inside an isolated Docker container whose working directory is {container_workdir}.\n"
                 "The repository is mounted at its original absolute path, so git commands work normally.\n"
-                "IMPORTANT: Do not spend more than a few tool calls exploring. Write the required files EARLY, "
-                "then run validation. A build that fails because the environment is still being set up is acceptable; "
-                "producing no file changes is not. Every attempt MUST leave at least one modified or new file in the workspace.\n"
-                "Explore files, make necessary modifications, execute validation/build commands using execute_command, and produce working code."
+                "WORKFLOW INSTRUCTIONS:\n"
+                "1. After brief initial exploration, call `todo_write` to create a structured checklist covering all requirements, implementation passes, unit tests, and final requirement review.\n"
+                "2. Avoid writing monolithic files in a single tool call. Establish sensible file/module boundaries and refactor into submodules when appropriate.\n"
+                "3. When greenfielding a file, complete it in multiple passes: "
+                "(a) first stub in the API (types, signatures, docstrings, `NotImplementedError` placeholders) using `write_file`, "
+                "(b) implement the functions incrementally across focused passes using `replace_file_content`, "
+                "(c) write and execute unit tests using `execute_command`, and "
+                "(d) review the implemented functions and tests against all task requirements while updating `todo_write`.\n"
+                "Every attempt MUST leave working, validated file changes in the workspace."
             )
 
             messages: List[Any] = [
@@ -226,13 +234,13 @@ def code_writer_node_exec(
                 HumanMessage(content=task_prompt),
             ]
 
-            # Tool-call budget per attempt. Configurable so long tasks (e.g. a
-            # first build that must download the SDK/Gradle) are not cut off
-            # mid-discovery. Override with AGENTIC_MAX_ITERATIONS.
+            # Tool-call budget per attempt. Configurable so multi-pass tasks
+            # (stub -> implement -> test -> review) and long builds are not
+            # cut off mid-execution. Override with AGENTIC_MAX_ITERATIONS.
             try:
-                max_iterations = int(os.environ.get("AGENTIC_MAX_ITERATIONS", "40"))
+                max_iterations = int(os.environ.get("AGENTIC_MAX_ITERATIONS", "120"))
             except ValueError:
-                max_iterations = 40
+                max_iterations = 120
             collected_outputs: List[str] = []
             effective_project_dir = ws.worktree_path.resolve()
 
@@ -245,15 +253,50 @@ def code_writer_node_exec(
                     collected_outputs.append(err_msg)
                     break
 
-                messages.append(resp)
-
                 resp_text = str(resp.content).strip() if resp.content else ""
                 if resp_text:
                     collected_outputs.append(resp_text)
 
-                tool_calls = getattr(resp, "tool_calls", None) or []
-                if not tool_calls:
-                    # Agent completed turn with no further tool calls
+                tool_calls = list(getattr(resp, "tool_calls", None) or [])
+                invalid_tool_calls = list(getattr(resp, "invalid_tool_calls", None) or [])
+                resp_meta = getattr(resp, "response_metadata", None) or {}
+                finish_reason = (
+                    resp_meta.get("finish_reason")
+                    or resp_meta.get("stop_reason")
+                    or ""
+                )
+                was_truncated = bool(invalid_tool_calls) or (
+                    not tool_calls and finish_reason in ("length", "max_tokens")
+                )
+
+                if was_truncated:
+                    invalid_names = [
+                        (tc.get("name") or "unknown")
+                        for tc in invalid_tool_calls
+                        if isinstance(tc, dict)
+                    ]
+                    warn_log = (
+                        f"[Tool Call {step + 1} Truncated] Output hit token limit "
+                        f"(finish_reason={finish_reason!r}, invalid_tool_calls={invalid_names}). "
+                        "Instructing agent to retry in smaller passes."
+                    )
+                    logs.append(f"[Worker Agent] {warn_log}")
+                    if telemetry:
+                        telemetry.log_worker(warn_log)
+
+                    # Sanitize invalid_tool_calls and raw additional_kwargs['tool_calls']
+                    # so subsequent model invocations do not fail API schema validation.
+                    if hasattr(resp, "invalid_tool_calls"):
+                        resp.invalid_tool_calls = []
+                    if isinstance(getattr(resp, "additional_kwargs", None), dict):
+                        resp.additional_kwargs.pop("tool_calls", None)
+                    if not tool_calls and not resp.content:
+                        resp.content = "[Tool call truncated due to output token limit]"
+
+                messages.append(resp)
+
+                if not tool_calls and not was_truncated:
+                    # Agent completed turn normally with no further tool calls
                     break
 
                 for tc in tool_calls:
@@ -281,6 +324,23 @@ def code_writer_node_exec(
                             tool_call_id=tc_id,
                             content=str(tool_result),
                             name=tc_name,
+                        )
+                    )
+
+                if was_truncated:
+                    trunc_target = ", ".join(invalid_names) if invalid_names else "tool call"
+                    messages.append(
+                        HumanMessage(
+                            content=(
+                                f"WARNING: Your previous `{trunc_target}` was truncated because it exceeded "
+                                "the output token limit, so it was NOT executed.\n"
+                                "Do NOT attempt to write an entire large file in a single `write_file` call. Instead:\n"
+                                "1. First use `write_file` to stub the module API (imports, data types, and function/method "
+                                "signatures with docstrings and `raise NotImplementedError()`).\n"
+                                "2. Then implement the functions in smaller, focused passes using `replace_file_content` "
+                                "(or split into cohesive submodules if appropriate).\n"
+                                "3. Update your `todo_write` checklist after each pass."
+                            )
                         )
                     )
 

@@ -41,6 +41,21 @@ def load_role_prompt(role_name: str) -> str:
         return f.read().strip()
 
 
+def _resolve_default_max_tokens(provider_clean: str) -> int:
+    """Return default max output tokens for tool calls, configurable via AGENTIC_MAX_TOKENS."""
+    env_val = os.getenv("AGENTIC_MAX_TOKENS")
+    if env_val:
+        try:
+            return int(env_val)
+        except ValueError:
+            pass
+    # DeepSeek V3 (deepseek-chat) supports up to 8192 output tokens (default is 4096 if omitted).
+    if provider_clean == "deepseek":
+        return 8192
+    # OpenAI, Anthropic, and Gemini models support 16384+ output tokens.
+    return 16384
+
+
 def create_model_instance(
     provider: str,
     model_name: str,
@@ -49,6 +64,9 @@ def create_model_instance(
 ) -> BaseChatModel:
     """Instantiate a chat model based on provider name."""
     provider_clean = provider.lower().strip()
+    kwargs = dict(kwargs)
+    if "max_tokens" not in kwargs:
+        kwargs["max_tokens"] = _resolve_default_max_tokens(provider_clean)
 
     if provider_clean == "openai":
         api_key = config.openai_api_key or os.getenv("OPENAI_API_KEY", "sk-placeholder")

@@ -11,6 +11,7 @@ from tools.git_tools import (
     git_remove_worktree,
 )
 from tools.docker_tools import docker_exec
+from tools.todo_tools import todo_write
 
 
 def get_coder_tools():
@@ -24,6 +25,7 @@ def get_coder_tools():
         docker_exec,
         git_diff,
         git_commit,
+        todo_write,
     ]
 
 
@@ -54,4 +56,6 @@ def get_all_tools():
         git_create_worktree,
         git_remove_worktree,
         docker_exec,
+        todo_write,
     ]
+
