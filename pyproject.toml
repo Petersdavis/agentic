@@ -14,6 +14,8 @@ license = {text = "MIT"}
 [tool.pdm]
 distribution = false
 
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
