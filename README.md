@@ -12,15 +12,15 @@ The Python LangGraph workflow is composed of a small set of routed nodes that op
 
 ```mermaid
 flowchart TD
-    Start([create_orchestrator_graph()]) --> G[groomer]
+    Start[create_orchestrator_graph] --> G[groomer]
 
-    subgraph Orchestrator [LangGraph workflow]
-        G[groomer] --> HR[human_review]
-        HR -->|groomer_approved = false| G
-        HR -->|groomer_approved = true| P[planner]
+    subgraph Orchestrator[LangGraph workflow]
+        G --> HR[human_review]
+        HR -->|groomer approved = false| G
+        HR -->|groomer approved = true| P[planner]
 
         P -->|current task found| CW[code_writer]
-        P -->|no task / completed / stalled| End([END])
+        P -->|no task / completed / stalled| End[END]
 
         CW --> M[memory_agent]
         M --> R[reviewer]
@@ -30,7 +30,7 @@ flowchart TD
         R -->|COMPLETED or STALLED| End
     end
 
-    subgraph SharedState [Shared state & persistence]
+    subgraph SharedState[Shared state and persistence]
         S[AgentState]
         PS[PlanStore / orchestrator.db]
         WS[WorkspaceManager]
@@ -52,7 +52,7 @@ flowchart TD
     CW <--> T
     R <--> T
 
-    subgraph ExecutionEnvironment [Isolated runtime]
+    subgraph ExecutionEnvironment[Isolated runtime]
         DC[Docker container]
         GW[Ephemeral Git worktree]
         DC --> GW
