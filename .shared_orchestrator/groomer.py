@@ -14,10 +14,10 @@ from config import config
 from models import get_model_for_role, load_role_prompt
 
 try:
-    from plan_manager import apply_proposed_plan, read_task_spec
+    from plan_manager import apply_proposed_plan, load_plan_data, read_task_spec
     from state import AgentState
 except ImportError:
-    from .plan_manager import apply_proposed_plan, read_task_spec
+    from .plan_manager import apply_proposed_plan, load_plan_data, read_task_spec
     from .state import AgentState
 
 
@@ -84,28 +84,22 @@ def groomer_node_exec(
     state: AgentState,
     progress_file: Path,
     telemetry: Optional[Any] = None,
+    store: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Pre-flight backlog groomer node execution.
-
-    Evaluates backlog tasks in progress.json across 6 core pillars using
-    the Backlog Groomer role prompt (roles/groomer.md) when an LLM is configured,
-    or falling back to deterministic baseline validation when offline.
-    """
-    if not progress_file.exists():
-        return {
-            "logs": state.get("logs", [])
-            + ["[Groomer] progress.json missing; skipping grooming pre-flight."],
-        }
-
+    """Pre-flight backlog groomer node execution."""
     # If looping back with prior proposed plan and human feedback, apply approved plan updates first
     proposed_plan = state.get("proposed_plan")
     human_feedback = state.get("groomer_feedback", "").strip()
     if proposed_plan and not proposed_plan.get("applied") and human_feedback:
-        apply_proposed_plan(progress_file, proposed_plan)
+        apply_proposed_plan(progress_file, proposed_plan, store=store)
 
-    with open(progress_file, "r", encoding="utf-8") as f:
-        data = json.load(f)
-        tasks = data.get("tasks", [])
+    data = load_plan_data(progress_file, store=store)
+    if data is None:
+        return {
+            "logs": state.get("logs", [])
+            + ["[Groomer] No plan found in SQLite or progress.json; skipping grooming pre-flight."],
+        }
+    tasks = data.get("tasks", [])
 
     pending_tasks = [t for t in tasks if t.get("status") == "pending"]
     all_task_ids = {t["id"] for t in tasks}

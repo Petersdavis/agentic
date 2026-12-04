@@ -32,11 +32,12 @@ def reviewer_node_exec(
     workspace_manager: WorkspaceManager,
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
+    store: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
     task_id = state.get("current_task_id", "")
     attempts = state.get("attempt_count", 1)
-    task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file))
+    task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file), store=store)
     ws_path = Path(state["workspace_path"])
     ws = EphemeralWorkspace(
         task_id=task_id,
@@ -124,13 +125,14 @@ def reviewer_node_exec(
             feedback = f"Git merge failed: {str(e)}"
 
     if review_passed:
-        # Mark done in master progress.json
-        run_jq_update_status(task_id, "done", str(progress_file))
+        # Mark done in SQLite + master progress.json
+        run_jq_update_status(task_id, "done", str(progress_file), store=store)
         update_task_scratch_notes(
             task_id,
             "Approved and merged upon passing review and tests.",
             status="done",
             progress_file=str(progress_file),
+            store=store,
         )
         logs.append(f"[Reviewer] Approved and marked {task_id} as done.")
         if telemetry:
@@ -153,7 +155,7 @@ def reviewer_node_exec(
         logs.append(
             f"[Circuit Breaker] Max attempts ({attempts}) reached for {task_id}. Halting."
         )
-        run_jq_update_status(task_id, "blocked", str(progress_file))
+        run_jq_update_status(task_id, "blocked", str(progress_file), store=store)
 
         # 1. Preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>
         preserved_branch = f"circuit-breaker/{task_id}"
@@ -190,6 +192,7 @@ def reviewer_node_exec(
             f"Blocked: Circuit breaker tripped after {attempts} failed attempts. Preserved branch: {preserved_branch}. Diagnostics: {issue_md_path.name}",
             status="blocked",
             progress_file=str(progress_file),
+            store=store,
         )
 
         # 3. Safely tear down ephemeral worktree while preserving persistent branch
@@ -213,6 +216,7 @@ def reviewer_node_exec(
         f"Rejected on attempt {attempts}:\n{feedback}",
         status="in_progress",
         progress_file=str(progress_file),
+        store=store,
     )
     return {
         "review_status": "REJECTED",

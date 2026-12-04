@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate, SystemMessagePromptTemplate, MessagesPlaceholder
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
@@ -23,6 +24,7 @@ _ROLE_FILE_MAP: Dict[str, str] = {
     "orchestrator": "orchestrator.md",
     "product": "product.md",
     "groomer": "groomer.md",
+    "memory": "memory-curator.md",
 }
 
 
@@ -126,7 +128,7 @@ def get_role_prompt_template(role_name: str) -> ChatPromptTemplate:
     """Create a LangChain ChatPromptTemplate with the role system message."""
     sys_prompt = load_role_prompt(role_name)
     return ChatPromptTemplate.from_messages([
-        ("system", sys_prompt),
+        SystemMessage(content=sys_prompt),
         MessagesPlaceholder(variable_name="messages", optional=True),
     ])
 

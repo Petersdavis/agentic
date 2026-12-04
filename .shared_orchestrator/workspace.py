@@ -66,7 +66,7 @@ class WorkspaceManager:
         return None
 
     def _ensure_worktrees_excluded(self) -> None:
-        """Ensure the worktrees and .venv directories are listed in .git/info/exclude."""
+        """Ensure worktrees, .venv, and runtime SQLite files are listed in .git/info/exclude."""
         exclude_file = self.repo_root / ".git" / "info" / "exclude"
         if exclude_file.parent.is_dir():
             existing = exclude_file.read_text(encoding="utf-8") if exclude_file.exists() else ""
@@ -76,6 +76,9 @@ class WorkspaceManager:
                 additions.append("/worktrees/")
             if "/.venv/" not in lines and ".venv/" not in lines and ".venv" not in lines:
                 additions.append(".venv/")
+            for pattern in ("*.db", "*.db-wal", "*.db-shm", "*.sqlite", "*.sqlite3"):
+                if pattern not in lines:
+                    additions.append(pattern)
             if additions:
                 prefix = "" if (not existing or existing.endswith("\n")) else "\n"
                 with open(exclude_file, "a", encoding="utf-8") as f:

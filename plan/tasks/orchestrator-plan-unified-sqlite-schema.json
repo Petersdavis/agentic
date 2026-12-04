@@ -1,0 +1,22 @@
+{
+  "id": "orchestrator-plan-unified-sqlite-schema",
+  "title": "Migrate Task Planning to a Unified SQLite Schema",
+  "phase": "phase-5-data-model",
+  "status": "pending",
+  "requirements": [
+    "Migrate the current spread of JSON task and plan files into a single sqlite3 schema for plans and tasks.",
+    "Preserve task ids, dependency relationships, status, notes, and contextual metadata during migration.",
+    "Provide a compatibility layer or import/export path so existing JSON-based workflows remain readable during transition.",
+    "Define schema tables for plans, tasks, dependencies, task notes, and migration provenance.",
+    "Add validation and migration tooling with tests to confirm no task data is lost or reordered unexpectedly."
+  ],
+  "context": [
+    "plan/progress.json",
+    "plan/tasks/*.json",
+    ".shared_orchestrator/plan_manager.py"
+  ],
+  "depends_on": [
+    "orchestrator-memory-integration"
+  ],
+  "notes": "This task replaces the fragmented JSON plan/task model with a unified sqlite3-backed source of truth while maintaining migration safety and backward compatibility."
+}

@@ -24,6 +24,7 @@ class TelemetryLogger:
         self.orchestrator_log = self.logs_dir / "orchestrator.log"
         self.worker_log = self.logs_dir / "worker.log"
         self.container_log = self.logs_dir / "container.log"
+        self.memory_log = self.logs_dir / "memory.log"
 
         self._lock = threading.Lock()
 
@@ -31,6 +32,7 @@ class TelemetryLogger:
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         entry = f"[{timestamp}] [{tag}] {message.strip()}\n"
         with self._lock:
+            file_path.parent.mkdir(parents=True, exist_ok=True)
             with open(file_path, "a", encoding="utf-8") as f:
                 f.write(entry)
                 f.flush()
@@ -42,6 +44,10 @@ class TelemetryLogger:
     def log_worker(self, message: str) -> None:
         """Log a code writer / worker agent event."""
         self._append(self.worker_log, "WORKER", message)
+
+    def log_memory(self, message: str) -> None:
+        """Log a memory store or memory agent event."""
+        self._append(self.memory_log, "MEMORY", message)
 
     def log_container(
         self,

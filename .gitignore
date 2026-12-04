@@ -19,3 +19,11 @@ build/
 .env.*
 !.env.example
 
+# SQLite databases and WAL/SHM journals
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+

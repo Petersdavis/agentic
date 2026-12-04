@@ -19,11 +19,68 @@ except ImportError:
     from ..tools import get_coder_tools
 
 try:
+    from memory import parse_structured_memories_from_logs
     from plan_manager import update_task_scratch_notes
     from state import AgentState
 except ImportError:
+    from ..memory import parse_structured_memories_from_logs
     from ..plan_manager import update_task_scratch_notes
     from ..state import AgentState
+
+
+def build_worker_task_prompt(
+    task_id: str,
+    task_spec: Dict[str, Any],
+    ws: EphemeralWorkspace,
+    repo_root: Path,
+    feedback: str = "",
+    memory_context: str = "",
+) -> str:
+    """Build the worker prompt with orchestrator-injected memory context and discovery instructions."""
+    proj_name = repo_root.name
+    raw_context = task_spec.get("context", [])
+    normalized_context: List[str] = []
+    for c in raw_context:
+        c_str = str(c)
+        if c_str.startswith(f"projects/{proj_name}/"):
+            normalized_context.append(c_str[len(f"projects/{proj_name}/"):])
+        elif c_str.startswith(f"{proj_name}/"):
+            normalized_context.append(c_str[len(f"{proj_name}/"):])
+        else:
+            normalized_context.append(c_str)
+
+    container_workdir = str(ws.worktree_path.resolve())
+    agents_md_hint = (
+        str(ws.agents_md_path.resolve()) if ws.agents_md_path else f"{container_workdir}/AGENTS.md"
+    )
+    effective_memory_context = (memory_context or str(task_spec.get("memory_context") or "")).strip()
+    memory_section = f"\n{effective_memory_context}\n" if effective_memory_context else ""
+
+    return (
+        f"Task ID: {task_id}\n"
+        f"Title: {task_spec.get('title')}\n"
+        f"Requirements:\n"
+        + "\n".join(f"- {r}" for r in task_spec.get("requirements", []))
+        + f"\nContext globs: {normalized_context}\n"
+        f"Execution Environment: Isolated Docker Container ({ws.docker_image})\n"
+        f"Workspace (container cwd): {container_workdir}\n"
+        f"Collaboration Rules: {agents_md_hint}\n"
+        f"Prior feedback: {feedback or 'None'}\n"
+        f"{memory_section}\n"
+        f"You are executing inside an isolated Docker container whose working directory is {container_workdir}.\n"
+        "The repository is mounted at its original absolute path, so git commands work normally.\n"
+        "WORKFLOW INSTRUCTIONS:\n"
+        "1. After brief initial exploration, call `todo_write` to create a structured checklist covering all requirements, implementation passes, unit tests, and final requirement review.\n"
+        "2. Avoid writing monolithic files in a single tool call. Establish sensible file/module boundaries and refactor into submodules when appropriate.\n"
+        "3. When greenfielding a file, complete it in multiple passes: "
+        "(a) first stub in the API (types, signatures, docstrings, `NotImplementedError` placeholders) using `write_file`, "
+        "(b) implement the functions incrementally across focused passes using `replace_file_content`, "
+        "(c) write and execute unit tests using `execute_command`, and "
+        "(d) review the implemented functions and tests against all task requirements while updating `todo_write`.\n"
+        "4. If you discover reusable project conventions, architectural facts, or non-obvious gotchas, emit a structured log line: "
+        '`[MEMORY] {"category": "convention|architecture|gotcha|dependency|test|discovery", "summary": "...", "content": "...", "tags": ["..."]}`.\n'
+        "Every attempt MUST leave working, validated file changes in the workspace."
+    )
 
 
 def execute_worker_tool(
@@ -140,6 +197,7 @@ def code_writer_node_exec(
     workspace_manager: WorkspaceManager,
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
+    store: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Executes code writing, tool calling, and validation in ephemeral workspace."""
     task_id = state.get("current_task_id", "")
@@ -169,9 +227,16 @@ def code_writer_node_exec(
     if feedback:
         logs.append(f"[Worker Agent] Addressing reviewer feedback: {feedback}")
 
+    suggested_skills = state.get("suggested_skills") or task_spec.get("suggested_skills") or []
     if telemetry:
+        skills_note = (
+            f"\nOrchestrator-Suggested Skills: {', '.join(suggested_skills)}"
+            if suggested_skills
+            else ""
+        )
         telemetry.log_worker(
             f"Starting work on '{task_id}' (Attempt {attempts}). Worktree: {ws_path}."
+            + skills_note
             + (f"\nPrior Feedback:\n{feedback}" if feedback else "")
         )
 
@@ -187,46 +252,13 @@ def code_writer_node_exec(
             tool_map = {t.name: t for t in tools}
             agent = get_agent_with_tools("coder", tools=tools)
             system_prompt = load_role_prompt("coder")
-
-            proj_name = repo_root.name
-            raw_context = task_spec.get("context", [])
-            normalized_context = []
-            for c in raw_context:
-                c_str = str(c)
-                if c_str.startswith(f"projects/{proj_name}/"):
-                    normalized_context.append(c_str[len(f"projects/{proj_name}/"):])
-                elif c_str.startswith(f"{proj_name}/"):
-                    normalized_context.append(c_str[len(f"{proj_name}/"):])
-                else:
-                    normalized_context.append(c_str)
-
-            container_workdir = str(ws.worktree_path.resolve())
-            agents_md_hint = (
-                str(ws.agents_md_path.resolve()) if ws.agents_md_path else f"{container_workdir}/AGENTS.md"
-            )
-            task_prompt = (
-                f"Task ID: {task_id}\n"
-                f"Title: {task_spec.get('title')}\n"
-                f"Requirements:\n"
-                + "\n".join(
-                    f"- {r}" for r in task_spec.get("requirements", [])
-                )
-                + f"\nContext globs: {normalized_context}\n"
-                f"Execution Environment: Isolated Docker Container ({ws.docker_image})\n"
-                f"Workspace (container cwd): {container_workdir}\n"
-                f"Collaboration Rules: {agents_md_hint}\n"
-                f"Prior feedback: {feedback or 'None'}\n\n"
-                f"You are executing inside an isolated Docker container whose working directory is {container_workdir}.\n"
-                "The repository is mounted at its original absolute path, so git commands work normally.\n"
-                "WORKFLOW INSTRUCTIONS:\n"
-                "1. After brief initial exploration, call `todo_write` to create a structured checklist covering all requirements, implementation passes, unit tests, and final requirement review.\n"
-                "2. Avoid writing monolithic files in a single tool call. Establish sensible file/module boundaries and refactor into submodules when appropriate.\n"
-                "3. When greenfielding a file, complete it in multiple passes: "
-                "(a) first stub in the API (types, signatures, docstrings, `NotImplementedError` placeholders) using `write_file`, "
-                "(b) implement the functions incrementally across focused passes using `replace_file_content`, "
-                "(c) write and execute unit tests using `execute_command`, and "
-                "(d) review the implemented functions and tests against all task requirements while updating `todo_write`.\n"
-                "Every attempt MUST leave working, validated file changes in the workspace."
+            task_prompt = build_worker_task_prompt(
+                task_id=task_id,
+                task_spec=task_spec,
+                ws=ws,
+                repo_root=repo_root,
+                feedback=feedback,
+                memory_context=state.get("memory_context", ""),
             )
 
             messages: List[Any] = [
@@ -369,6 +401,16 @@ def code_writer_node_exec(
             f"Attempt {attempts} completed for '{task_id}'. Validation output:\n{val_output[:300]}"
             + (f"\nDiff:\n{current_diff}" if current_diff else "\nNo git diff produced.")
         )
+        emitted_discoveries = parse_structured_memories_from_logs(val_output)
+        for disc in emitted_discoveries:
+            payload = disc.to_dict()
+            payload.pop("raw_excerpt", None)
+            import json as _json
+
+            telemetry.log_worker(f"[MEMORY] {_json.dumps(payload)}")
+            telemetry.log_orchestrator(
+                f"Worker emitted structured memory discovery on '{task_id}': {_json.dumps(payload)}"
+            )
 
     # Update localized task scratchpad
     update_task_scratch_notes(
@@ -376,6 +418,7 @@ def code_writer_node_exec(
         f"Attempt {attempts}: Executed changes. Validation: {val_output[:200]}",
         status="review",
         progress_file=str(progress_file),
+        store=store,
     )
 
     return {

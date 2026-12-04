@@ -30,6 +30,10 @@ When creating a new file or module from scratch, NEVER attempt to write the enti
 When code changes pass validation and all todolist items are marked `completed`, run git commit with a standard Conventional Commit format:
 `feat(scope): concise summary of change` or `fix(scope): concise summary of fix`
 
+## STRUCTURED MEMORY DISCOVERY LOGGING
+If you uncover a reusable project convention, architectural invariant, non-obvious build/test command, or environment gotcha during execution, emit one line per discovery in your output using this exact structured JSON format so the orchestrator's memory curator can index it:
+`[MEMORY] {"category": "convention|architecture|gotcha|dependency|test|discovery", "summary": "Short title", "content": "Self-contained factual statement", "tags": ["tag1", "tag2"]}`
+
 ## FAILURE PROTOCOL
 If you cannot pass validation after 3 attempts, cease writing code and output an error summary formatted as:
 `[FAILED]: Reason for failure and test error output.`

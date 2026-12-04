@@ -10,313 +10,123 @@
   ],
   "tasks": [
     {
-      "id": "secrets-env-management",
-      "title": "Secrets & Environment Key Management Architecture",
-      "phase": "phase-1-keys",
+      "id": "orchestrator-sqlite-store-setup",
+      "title": "Set Up the Primary SQLite Store and Table Schema",
+      "phase": "phase-4-orchestrator-tools",
       "status": "done",
       "requirements": [
-        "Define .env.example documenting runtime keys: ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY.",
-        "Implement .shared_orchestrator/config.py to validate and load credentials safely at runtime.",
-        "Ensure credential forwarding logic can inject environment variables into Docker containers without persisting secrets to images or git."
+        "Design and implement the primary sqlite database used by the orchestrator for persistent memory storage.",
+        "Define the canonical tables for memories, embeddings, memory provenance, and update lineage.",
+        "Establish indexes, constraints, and migration-safe schema versioning for the store.",
+        "Provide initialization and bootstrap logic so the database can be created deterministically on first run.",
+        "Add tests that validate the schema layout, table creation, and basic persistence behavior."
       ],
       "context": [
-        ".shared_orchestrator/config.py",
-        ".env.example"
+        ".shared_orchestrator/graph.py",
+        ".shared_orchestrator/state.py",
+        ".shared_orchestrator/telemetry.py"
       ],
       "depends_on": [],
-      "notes": ""
+      "notes": "Implemented primary SQLite store (.shared_orchestrator/store.py) with WAL/FK pragmas, STRICT canonical tables (memories, memory_embeddings, memory_provenance, memory_update_lineage), indexes, checksummed schema_migrations, deterministic bootstrap in OrchestratorEngine, and 6 unit tests in tests/test_sqlite_store.py."
     },
     {
-      "id": "docker-pdm-image",
-      "title": "Dockerfile for Python / PDM Development",
-      "phase": "phase-2-docker",
-      "status": "done",
-      "requirements": [
-        "Create docker/pdm/Dockerfile with Python 3.12+, PDM, Git, and jq.",
-        "Verify build and executable availability (pdm --version, jq --version, git --version).",
-        "Include non-root user matching host UID/GID to avoid permission collisions during volume mounting."
-      ],
-      "context": [
-        "docker/pdm/**"
-      ],
-      "depends_on": [
-        "secrets-env-management"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "docker-firebase-image",
-      "title": "Dockerfile for Firebase & Full-Stack Node Projects",
-      "phase": "phase-2-docker",
-      "status": "done",
-      "requirements": [
-        "Create docker/firebase/Dockerfile with Node.js LTS, npm, Firebase CLI (firebase-tools), Java JRE (for emulator suite), Git, and jq.",
-        "Validate that firebase --version and Java runtime run cleanly in headless mode."
-      ],
-      "context": [
-        "docker/firebase/**"
-      ],
-      "depends_on": [
-        "docker-pdm-image"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "docker-android-image",
-      "title": "Dockerfile for Android Projects",
-      "phase": "phase-2-docker",
-      "status": "done",
-      "requirements": [
-        "Create docker/android/Dockerfile with OpenJDK 17, Android SDK Command-line Tools (cmdline-tools, platform-tools, platforms, build-tools), Gradle, Git, and jq.",
-        "Verify headless ./gradlew check and SDK licenses acceptance."
-      ],
-      "context": [
-        "docker/android/**"
-      ],
-      "depends_on": [
-        "docker-firebase-image"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "docs-pdm-agents-guide",
-      "title": "Create PDM Agent Guide (docs/pdm.AGENTS.md)",
-      "phase": "phase-3-docs",
-      "status": "done",
-      "requirements": [
-        "Define PDM project conventions: dependency resolution, virtualenvs, pdm run pytest, linting, and formatting.",
-        "Document container mount commands and workspace isolation patterns."
-      ],
-      "context": [
-        "docs/pdm.AGENTS.md"
-      ],
-      "depends_on": [
-        "docker-android-image"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "docs-firebase-agents-guide",
-      "title": "Create Firebase Agent Guide (docs/firebase.AGENTS.md)",
-      "phase": "phase-3-docs",
-      "status": "done",
-      "requirements": [
-        "Document Firebase architecture: Cloud Functions, Firestore Security Rules, hosting, and local emulator execution (firebase emulators:exec).",
-        "Detail deterministic test strategies against emulators without external network calls."
-      ],
-      "context": [
-        "docs/firebase.AGENTS.md"
-      ],
-      "depends_on": [
-        "docs-pdm-agents-guide"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "docs-android-agents-guide",
-      "title": "Create Android Agent Guide (docs/android.AGENTS.md)",
-      "phase": "phase-3-docs",
-      "status": "done",
-      "requirements": [
-        "Document Android conventions: Gradle build lifecycle, Robolectric unit tests, linting, and headless validation.",
-        "Specify expected build directories and artifact paths."
-      ],
-      "context": [
-        "docs/android.AGENTS.md"
-      ],
-      "depends_on": [
-        "docs-firebase-agents-guide"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-core-tools",
-      "title": "Core Execution Tools for Orchestrator",
+      "id": "orchestrator-memory-integration",
+      "title": "Production Memory Subsystem for LangGraph Orchestrator",
       "phase": "phase-4-orchestrator-tools",
       "status": "done",
       "requirements": [
-        "Implement LangChain tool definitions in .shared_orchestrator/tools/.",
-        "file_tools.py: Read file, write/edit file atomically.",
-        "bash_tools.py: Execute shell commands with timeout handling.",
-        "git_tools.py: Branch/worktree creation, commit, diff inspection.",
-        "docker_tools.py: Execute task commands inside the appropriate Docker container."
-      ],
-      "context": [
-        ".shared_orchestrator/tools/**"
-      ],
-      "depends_on": [
-        "docs-android-agents-guide"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-model-harness",
-      "title": "Multi-Model Provider Harness & Role Prompt Engine",
-      "phase": "phase-4-orchestrator-tools",
-      "status": "done",
-      "requirements": [
-        "Implement model factory in .shared_orchestrator/models.py supporting Anthropic, OpenAI, DeepSeek, and Gemini using standard LangChain interfaces.",
-        "Dynamically load role definitions from .shared_orchestrator/roles/*.md and format system messages.",
-        "Bind corresponding tools to code_writer and reviewer."
-      ],
-      "context": [
-        ".shared_orchestrator/models.py",
-        ".shared_orchestrator/roles/**"
-      ],
-      "depends_on": [
-        "orchestrator-core-tools"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-workspace-lifecycle",
-      "title": "Ephemeral Workspace Lifecycle Manager",
-      "phase": "phase-4-orchestrator-tools",
-      "status": "done",
-      "requirements": [
-        "Implement workspace manager to provision ephemeral Git worktrees for assigned tasks.",
-        "Coordinate container mounting for the ephemeral worktree.",
-        "Handle clean teardown and merging upon reviewer approval."
-      ],
-      "context": [
-        ".shared_orchestrator/workspace.py"
-      ],
-      "depends_on": [
-        "orchestrator-model-harness"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-graph-enhancement",
-      "title": "Production LangGraph StateGraph Implementation",
-      "phase": "phase-4-orchestrator-tools",
-      "status": "done",
-      "requirements": [
-        "Replace stubs in .shared_orchestrator/graph.py with real agent invocations.",
-        "Ensure code_writer runs autonomously with tool-calling loop until validation passes.",
-        "Implement reviewer running automated test commands inside container, checking git diff, and setting done or incrementing attempt count up to circuit breaker (3 attempts)."
-      ],
-      "context": [
-        ".shared_orchestrator/graph.py"
-      ],
-      "depends_on": [
-        "orchestrator-workspace-lifecycle"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-e2e-validation",
-      "title": "End-to-End Autonomous Execution Validation",
-      "phase": "phase-5-verification",
-      "status": "done",
-      "requirements": [
-        "Run an end-to-end autonomous execution test on a sample task.",
-        "Verify full transition from pending -> in_progress -> review -> done with zero human intervention."
-      ],
-      "context": [
-        ".shared_orchestrator/**",
-        "tests/**"
-      ],
-      "depends_on": [
-        "orchestrator-graph-enhancement"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "reviewer-structured-feedback",
-      "title": "Structured Failure & Test Feedback Extraction for Reviewer",
-      "phase": "phase-6-enhancements",
-      "status": "done",
-      "requirements": [
-        "Implement structured test failure and error parser extracting failing test names, stack traces, and line numbers from container test outputs.",
-        "Inject formatted diagnostics into Code Writer retry state and localized scratchpad upon rejection.",
-        "Verify with unit tests that retry prompts receive and act upon extracted error details."
+        "Add a sqlite-backed memory store for orchestration memories and discoveries.",
+        "Use sqlite-vec or an equivalent vector index for semantic similarity search over embedded memories.",
+        "Use intfloat/e5-base-v2 as the mid-sized open Hugging Face embedding model for memory vectorization, deployed in an 8-bit quantized configuration for practical local use.",
+        "Keep memory retrieval and context injection at the orchestrator level rather than inside worker execution.",
+        "Allow workers to emit memory-worthy discoveries into orchestration logs using a structured format.",
+        "Introduce a minimal-context memory agent that parses logs, embeds candidate memories, retrieves nearest neighbors, and decides whether to update an existing memory or create a new one.",
+        "Define tests for memory parsing, retrieval, update-vs-create behavior, and context injection into worker prompts."
       ],
       "context": [
         ".shared_orchestrator/graph.py",
-        ".shared_orchestrator/tools/**"
+        ".shared_orchestrator/state.py",
+        ".shared_orchestrator/nodes/planner.py",
+        ".shared_orchestrator/nodes/worker.py",
+        ".shared_orchestrator/telemetry.py"
       ],
       "depends_on": [
-        "orchestrator-e2e-validation"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "circuit-breaker-preservation",
-      "title": "Circuit Breaker Branch Preservation & Issue Dump",
-      "phase": "phase-6-enhancements",
-      "status": "done",
-      "requirements": [
-        "When circuit breaker halts on 3 failed attempts, preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>.",
-        "Dump comprehensive failure diagnosis report into plan/issues.<task_id>.md containing requirements, attempt history, test output, and git diff.",
-        "Safely tear down the ephemeral worktree while preserving the persistent branch and issue markdown."
-      ],
-      "context": [
-        ".shared_orchestrator/graph.py",
-        ".shared_orchestrator/workspace.py"
-      ],
-      "depends_on": [
-        "reviewer-structured-feedback"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "orchestrator-logging-telemetry",
-      "title": "Multi-Stream File Logging and Monitoring Telemetry",
-      "phase": "phase-6-enhancements",
-      "status": "done",
-      "requirements": [
-        "Stream runtime logs to dedicated files under plan/logs/: orchestrator.log, worker.log, and container.log.",
-        "Integrate live console progress and telemetry reporting into .shared_orchestrator/main.py."
-      ],
-      "context": [
-        ".shared_orchestrator/graph.py",
-        ".shared_orchestrator/main.py"
-      ],
-      "depends_on": [
-        "circuit-breaker-preservation"
-      ],
-      "notes": ""
-    },
-    {
-      "id": "backlog-groomer-node",
-      "title": "Backlog Groomer LangGraph Pre-Flight Node",
-      "phase": "phase-6-enhancements",
-      "status": "done",
-      "requirements": [
-        "Implement initial groomer node in LangGraph StateGraph that evaluates backlog in progress.json.",
-        "Identify low-hanging fruit and optionally decompose oversized tasks into subtasks prior to serial worker execution."
-      ],
-      "context": [
-        ".shared_orchestrator/graph.py",
-        ".shared_orchestrator/roles/groomer.md"
-      ],
-      "depends_on": [
+        "orchestrator-sqlite-store-setup",
+        "orchestrator-graph-enhancement",
         "orchestrator-logging-telemetry"
       ],
-      "notes": ""
+      "notes": "Implemented production memory subsystem (.shared_orchestrator/memory.py) using sqlite-vec (vec0 cosine index) and 8-bit quantized intfloat/e5-base-v2 ONNX embeddings, structured [MEMORY] worker log parsing, orchestrator-level retrieval & worker prompt injection, and MinimalContextMemoryAgent (.shared_orchestrator/memory_agent.py) wired into StateGraph. Verified with tests/test_memory_subsystem.py (60/60 passing)."
     },
     {
-      "id": "orchestrator-modular-refactoring",
-      "title": "Modularize .shared_orchestrator and Decompose graph.py Cognitive Sprawl",
-      "phase": "phase-7-refactor",
+      "id": "orchestrator-plan-unified-sqlite-schema",
+      "title": "Migrate Task Planning to a Unified SQLite Schema",
+      "phase": "phase-5-data-model",
       "status": "done",
       "requirements": [
-        "Extract Backlog Groomer heuristics, credential checks, scope gap detection, and markdown report generation into a dedicated .shared_orchestrator/groomer.py module.",
-        "Split LangGraph execution nodes (planner_node, code_writer_node, reviewer_node) into focused, testable modules under .shared_orchestrator/nodes/ (planner.py, worker.py, reviewer.py).",
-        "Encapsulate progress.json operations and atomic jq manipulation helpers (get_task_from_progress, run_jq_update_status, run_jq_update_progress, read_task_spec) into .shared_orchestrator/plan_manager.py.",
-        "Relocate AgentState schema definition and circuit breaker diagnostic issue dump logic into dedicated .shared_orchestrator/state.py and .shared_orchestrator/circuit_breaker.py files.",
-        "Streamline graph.py to exclusively define the StateGraph topology, conditional routing edges, and compilation factory, targeting < 150 lines.",
-        "Ensure full backward compatibility across CLI invocations and existing test suites (pytest)."
+        "Migrate the current spread of JSON task and plan files into a single sqlite3 schema for plans and tasks.",
+        "Preserve task ids, dependency relationships, status, notes, and contextual metadata during migration.",
+        "Provide a compatibility layer or import/export path so existing JSON-based workflows remain readable during transition.",
+        "Define schema tables for plans, tasks, dependencies, task notes, and migration provenance.",
+        "Add validation and migration tooling with tests to confirm no task data is lost or reordered unexpectedly."
+      ],
+      "context": [
+        "plan/progress.json",
+        "plan/tasks/*.json",
+        ".shared_orchestrator/plan_manager.py"
+      ],
+      "depends_on": [
+        "orchestrator-memory-integration"
+      ],
+      "notes": "Implemented unified SQLite plan/task schema (Migration 002: plans, tasks, task_dependencies, task_notes, plan_migration_provenance) in store.py and .shared_orchestrator/plan_store.py, JSON migration/export/validation tooling, and bidirectional compatibility in plan_manager.py, planner.py, groomer.py, worker.py, and reviewer.py. Verified with tests/test_plan_sqlite_migration.py (64/64 passing)."
+    },
+    {
+      "id": "orchestrator-cli-planning-agent",
+      "title": "Upgrade the CLI with Project Selection and Interactive Planning",
+      "phase": "phase-5-data-model",
+      "status": "done",
+      "requirements": [
+        "Update the CLI flow so the user can select an existing project from a list or create a new project.",
+        "Add a project registry table so the CLI can list projects reliably.",
+        "Query pending tasks from the sqlite-backed plan/task store and display concise summaries to the user.",
+        "Prompt the user either to begin work on pending tasks or to enter an interactive planning flow for future work.",
+        "Introduce a proper planning agent in front of the orchestrator that can translate user intent into prioritized plan entries.",
+        "Preserve the existing orchestrator execution flow while moving plan creation and task selection into the new planning layer.",
+        "Add tests for project selection, pending-task listing, and interactive planning handoff behavior."
+      ],
+      "context": [
+        ".shared_orchestrator/main.py",
+        ".shared_orchestrator/plan_manager.py",
+        ".shared_orchestrator/graph.py",
+        "plan/progress.json"
+      ],
+      "depends_on": [
+        "orchestrator-sqlite-store-setup",
+        "orchestrator-plan-unified-sqlite-schema"
+      ],
+      "notes": "Implemented SQLite projects registry (Migration 003 + .shared_orchestrator/project_registry.py), front-door PlanningAgent (.shared_orchestrator/planning_agent.py), and upgraded CLI flow in .shared_orchestrator/main.py with project selection/creation, SQLite pending-task summaries, interactive planning, and seamless handoff to LangGraph execution. Verified with tests/test_cli_planning_agent.py (68/68 passing)."
+    },
+    {
+      "id": "orchestrator-skill-registry",
+      "title": "Log Orchestrator-Suggested Worker Skills",
+      "phase": "phase-4-orchestrator-tools",
+      "status": "done",
+      "requirements": [
+        "Have the orchestrator infer which high-level skills are likely useful for a task before execution begins.",
+        "Log the orchestrator's suggested skills for the worker without requiring the worker to author or manage the skill list.",
+        "Keep the initial skill set small and manually curated from the local skills files rather than building a database-backed registry yet.",
+        "Ensure skill suggestions are captured in orchestration logs so they can be reviewed before a future skill registry is introduced.",
+        "Define tests for skill suggestion selection and logging behavior."
       ],
       "context": [
         ".shared_orchestrator/graph.py",
-        ".shared_orchestrator/**"
+        ".shared_orchestrator/nodes/planner.py",
+        ".shared_orchestrator/nodes/worker.py",
+        ".shared_orchestrator/telemetry.py"
       ],
       "depends_on": [
-        "backlog-groomer-node"
+        "orchestrator-sqlite-store-setup"
       ],
-      "notes": "Successfully decomposed graph.py from 1,353 lines down to 146 lines (<150 lines). Extracted state.py, plan_manager.py, circuit_breaker.py, groomer.py, and nodes/ (planner.py, worker.py, reviewer.py). 100% backward compatible; all 37 tests passing."
+      "notes": "Implemented curated local worker skill discovery and orchestrator-side task skill inference in .shared_orchestrator/skills.py (reading .shared_orchestrator/roles/skills/*.md without a skills database), wired into planner_node_exec, code_writer_node_exec, graph.py, and main.py, and verified with tests/test_skill_suggestions.py (71/71 tests passing)."
     }
   ]
 }

@@ -23,5 +23,9 @@ class AgentState(TypedDict, total=False):
     proposed_plan: Dict[str, Any]
     groomer_feedback: str
     groomer_approved: bool
+    db_path: str
+    retrieved_memories: List[Dict[str, Any]]
+    memory_context: str
+    suggested_skills: List[str]
     logs: List[str]
     messages: List[Any]

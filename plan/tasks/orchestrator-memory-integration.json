@@ -1,0 +1,28 @@
+{
+  "id": "orchestrator-memory-integration",
+  "title": "Production Memory Subsystem for LangGraph Orchestrator",
+  "phase": "phase-4-orchestrator-tools",
+  "status": "pending",
+  "requirements": [
+    "Add a sqlite-backed memory store for orchestration memories and discoveries.",
+    "Use sqlite-vec or an equivalent vector index for semantic similarity search over embedded memories.",
+    "Use intfloat/e5-base-v2 as the mid-sized open Hugging Face embedding model for memory vectorization, deployed in an 8-bit quantized configuration for practical local use.",
+    "Keep memory retrieval and context injection at the orchestrator level rather than inside worker execution.",
+    "Allow workers to emit memory-worthy discoveries into orchestration logs using a structured format.",
+    "Introduce a minimal-context memory agent that parses logs, embeds candidate memories, retrieves nearest neighbors, and decides whether to update an existing memory or create a new one.",
+    "Define tests for memory parsing, retrieval, update-vs-create behavior, and context injection into worker prompts."
+  ],
+  "context": [
+    ".shared_orchestrator/graph.py",
+    ".shared_orchestrator/state.py",
+    ".shared_orchestrator/nodes/planner.py",
+    ".shared_orchestrator/nodes/worker.py",
+    ".shared_orchestrator/telemetry.py"
+  ],
+  "depends_on": [
+    "orchestrator-sqlite-store-setup",
+    "orchestrator-graph-enhancement",
+    "orchestrator-logging-telemetry"
+  ],
+  "notes": "Plan: add sqlite/sqlite-vec memory storage, orchestrator-driven retrieval, structured memory logging from workers, and a dedicated memory agent with minimal context."
+}
