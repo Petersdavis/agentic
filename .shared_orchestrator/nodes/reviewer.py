@@ -17,18 +17,18 @@ except ImportError:
 
 try:
     from circuit_breaker import write_circuit_breaker_issue
-    from plan_manager import read_task_spec, run_jq_update_status, update_task_scratch_notes
+    from plan_manager import read_task_spec, update_task_scratch_notes, update_task_status
     from state import AgentState
 except ImportError:
     from ..circuit_breaker import write_circuit_breaker_issue
-    from ..plan_manager import read_task_spec, run_jq_update_status, update_task_scratch_notes
+    from ..plan_manager import read_task_spec, update_task_scratch_notes, update_task_status
     from ..state import AgentState
 
 
 def reviewer_node_exec(
     state: AgentState,
     repo_root: Path,
-    progress_file: Path,
+    plan_id: str,
     workspace_manager: WorkspaceManager,
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
@@ -37,7 +37,7 @@ def reviewer_node_exec(
     """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
     task_id = state.get("current_task_id", "")
     attempts = state.get("attempt_count", 1)
-    task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file), store=store)
+    task_spec = state.get("current_task") or read_task_spec(task_id, plan_id, store=store)
     ws_path = Path(state["workspace_path"])
     ws = EphemeralWorkspace(
         task_id=task_id,
@@ -125,13 +125,13 @@ def reviewer_node_exec(
             feedback = f"Git merge failed: {str(e)}"
 
     if review_passed:
-        # Mark done in SQLite + master progress.json
-        run_jq_update_status(task_id, "done", str(progress_file), store=store)
+        # Mark done in SQLite
+        update_task_status(task_id, "done", plan_id, store=store)
         update_task_scratch_notes(
             task_id,
             "Approved and merged upon passing review and tests.",
             status="done",
-            progress_file=str(progress_file),
+            plan_id=plan_id,
             store=store,
         )
         logs.append(f"[Reviewer] Approved and marked {task_id} as done.")
@@ -155,7 +155,7 @@ def reviewer_node_exec(
         logs.append(
             f"[Circuit Breaker] Max attempts ({attempts}) reached for {task_id}. Halting."
         )
-        run_jq_update_status(task_id, "blocked", str(progress_file), store=store)
+        update_task_status(task_id, "blocked", plan_id, store=store)
 
         # 1. Preserve ephemeral worktree state on persistent branch circuit-breaker/<task_id>
         preserved_branch = f"circuit-breaker/{task_id}"
@@ -168,8 +168,8 @@ def reviewer_node_exec(
             logs.append(f"[Circuit Breaker] Warning: Failed to preserve branch: {str(e)}")
 
         # 2. Dump comprehensive failure diagnosis report into plan/issues.<task_id>.md
-        task_spec = state.get("current_task") or read_task_spec(task_id, str(progress_file))
-        issue_md_path = progress_file.parent / f"issues.{task_id}.md"
+        task_spec = state.get("current_task") or read_task_spec(task_id, plan_id, store=store)
+        issue_md_path = repo_root / "plan" / f"issues.{task_id}.md"
         write_circuit_breaker_issue(
             issue_path=issue_md_path,
             task_id=task_id,
@@ -191,12 +191,9 @@ def reviewer_node_exec(
             task_id,
             f"Blocked: Circuit breaker tripped after {attempts} failed attempts. Preserved branch: {preserved_branch}. Diagnostics: {issue_md_path.name}",
             status="blocked",
-            progress_file=str(progress_file),
+            plan_id=plan_id,
             store=store,
         )
-
-        # 3. Safely tear down ephemeral worktree while preserving persistent branch
-        workspace_manager.teardown(ws, delete_branch=True)
 
         return {
             "review_status": "BLOCKED",
@@ -215,7 +212,7 @@ def reviewer_node_exec(
         task_id,
         f"Rejected on attempt {attempts}:\n{feedback}",
         status="in_progress",
-        progress_file=str(progress_file),
+        plan_id=plan_id,
         store=store,
     )
     return {

@@ -266,10 +266,8 @@ def test_orchestrator_engine_bootstraps_store():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir()
-        progress_file = plan_dir / "progress.json"
-        progress_file.write_text(json.dumps({"tasks": []}), encoding="utf-8")
 
-        engine = OrchestratorEngine(repo_root=repo_dir, progress_file=progress_file)
+        engine = OrchestratorEngine(repo_root=repo_dir, plan_id="repo")
         assert isinstance(engine.store, OrchestratorStore)
         assert (plan_dir / "orchestrator.db").exists()
         assert engine.store.get_schema_version() >= 1

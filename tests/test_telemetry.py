@@ -65,22 +65,23 @@ def test_orchestrator_telemetry_integration():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
+        from plan_store import PlanStore
 
-        progress_data = {
-            "tasks": [
-                {
-                    "id": "telemetry-task",
-                    "title": "Telemetry Validation Task",
-                    "status": "pending",
-                    "depends_on": [],
-                    "requirements": ["Generate test output"],
-                    "context": [],
-                    "notes": "",
-                }
-            ]
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "repo"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(
+            plan_id,
+            {
+                "id": "telemetry-task",
+                "title": "Telemetry Validation Task",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Generate test output"],
+                "context": [],
+                "notes": "",
+            },
+        )
 
         logs_dir = plan_dir / "logs"
         init_telemetry(logs_dir)
@@ -92,7 +93,8 @@ def test_orchestrator_telemetry_integration():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=simple_writer,
         )

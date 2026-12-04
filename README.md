@@ -8,30 +8,60 @@ This repository manages automated software engineering across multiple sub-proje
 
 ## 🏗️ System Architecture
 
+The Python LangGraph workflow is composed of a small set of routed nodes that operate over shared agent state and a persistent plan store. The chart below reflects the actual logical flow defined in [`.shared_orchestrator/graph.py`](.shared_orchestrator/graph.py:157).
+
 ```mermaid
 flowchart TD
-    subgraph Orchestrator [Shared Orchestrator: LangGraph]
-        P[Planner Node] -->|Pick next pending task| CW[Code Writer Agent]
-        CW -->|Implement & Validate| R[Reviewer / QA Node]
-        R -->|Approved: commit & update status| P
-        R -->|Rejected: retry loop <= 3 attempts| CW
+    Start([create_orchestrator_graph()]) --> G[groomer]
+
+    subgraph Orchestrator [LangGraph workflow]
+        G[groomer] --> HR[human_review]
+        HR -->|groomer_approved = false| G
+        HR -->|groomer_approved = true| P[planner]
+
+        P -->|current task found| CW[code_writer]
+        P -->|no task / completed / stalled| End([END])
+
+        CW --> M[memory_agent]
+        M --> R[reviewer]
+
+        R -->|APPROVED| P
+        R -->|REJECTED| CW
+        R -->|COMPLETED or STALLED| End
     end
 
-    subgraph ProjectPlan [Project Plan: ./projects/<name>/plan/]
-        PJ[progress.json: Master Status & Task Specs]
-        PJ <--> P
-        PJ -.->|Extract Task Spec via jq| CW
+    subgraph SharedState [Shared state & persistence]
+        S[AgentState]
+        PS[PlanStore / orchestrator.db]
+        WS[WorkspaceManager]
+        T[Telemetry]
     end
 
-    subgraph ExecutionEnvironment [Isolated Container Runtime]
-        DC[Docker Container]
-        GW[Ephemeral Git Workspace / Worktree]
+    G -.-> S
+    HR -.-> S
+    P -.-> S
+    CW -.-> S
+    M -.-> S
+    R -.-> S
+
+    P <--> PS
+    CW <--> WS
+    R <--> WS
+    G <--> T
+    P <--> T
+    CW <--> T
+    R <--> T
+
+    subgraph ExecutionEnvironment [Isolated runtime]
+        DC[Docker container]
+        GW[Ephemeral Git worktree]
         DC --> GW
-        GW -->|Task Done & Committed| GC[Cleanup Workspace]
+        GW -->|validation / commit| GC[cleanup]
     end
 
-    CW -.->|Execute within| DC
-```
+    CW -.->|executes inside| DC
+    R -.->|executes inside| DC
+ ```
 
 ### Key Components
 
@@ -122,4 +152,3 @@ When executing tasks on a project:
 2. Inspect `plan/progress.json` for the next available task.
 3. Spawn a clean git worktree / docker environment for the worker.
 4. Update task status: `pending` -> `in_progress` -> `review` -> `done`.
-

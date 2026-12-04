@@ -1,12 +1,11 @@
 """End-to-end autonomous execution test suite for the agentic orchestrator."""
 
-import json
 import subprocess
 import tempfile
 from pathlib import Path
 
-import pytest
 from graph import create_orchestrator_graph
+from plan_store import PlanStore
 from workspace import WorkspaceManager
 
 
@@ -32,12 +31,12 @@ def test_e2e_autonomous_execution_lifecycle():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
-
-        # Define 2 sequential tasks with dependencies
-        progress_data = {
-            "project": "sample-project",
-            "tasks": [
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "sample-project"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.replace_plan_tasks(
+            plan_id,
+            [
                 {
                     "id": "step-1-math",
                     "title": "Implement math module",
@@ -57,8 +56,7 @@ def test_e2e_autonomous_execution_lifecycle():
                     "notes": "",
                 },
             ],
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        )
 
         observed_transitions = []
 
@@ -87,22 +85,20 @@ def test_e2e_autonomous_execution_lifecycle():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=autonomous_worker,
         )
 
-        # Run autonomous multi-agent execution loop with zero human intervention
         final_state = app.invoke({"logs": []})
 
-        # 1. Verify all tasks completed and approved
-        with open(progress_file, "r", encoding="utf-8") as f:
-            final_progress = json.load(f)
-
-        assert final_progress["tasks"][0]["status"] == "done"
-        assert "Approved and merged" in final_progress["tasks"][0]["notes"]
-        assert final_progress["tasks"][1]["status"] == "done"
-        assert "Approved and merged" in final_progress["tasks"][1]["notes"]
+        # 1. Verify all tasks completed and approved in SQLite
+        final_tasks = ps.list_tasks(plan_id)
+        assert final_tasks[0]["status"] == "done"
+        assert "Approved and merged" in final_tasks[0]["notes"]
+        assert final_tasks[1]["status"] == "done"
+        assert "Approved and merged" in final_tasks[1]["notes"]
 
         # 2. Verify clean merge into main repo
         assert (repo_dir / "math_utils.py").exists()
@@ -124,23 +120,21 @@ def test_e2e_autonomous_container_execution():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
-
-        progress_data = {
-            "project": "container-sample",
-            "tasks": [
-                {
-                    "id": "container-calc",
-                    "title": "Compute in Docker container",
-                    "status": "pending",
-                    "depends_on": [],
-                    "requirements": ["Execute script in container and store result"],
-                    "context": ["calc.txt"],
-                    "notes": "",
-                }
-            ],
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "container-sample"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(
+            plan_id,
+            {
+                "id": "container-calc",
+                "title": "Compute in Docker container",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Execute script in container and store result"],
+                "context": ["calc.txt"],
+                "notes": "",
+            },
+        )
 
         mgr = WorkspaceManager(repo_root=repo_dir)
 
@@ -153,18 +147,18 @@ def test_e2e_autonomous_container_execution():
 
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=docker_worker,
         )
 
-        final_state = app.invoke({"logs": []})
+        app.invoke({"logs": []})
 
-        with open(progress_file, "r", encoding="utf-8") as f:
-            progress = json.load(f)
-        assert progress["tasks"][0]["status"] == "done"
+        t = ps.get_task(plan_id, "container-calc")
+        assert t is not None
+        assert t["status"] == "done"
 
-        # Confirm calc.txt merged to main
         calc_file = repo_dir / "calc.txt"
         assert calc_file.exists()
         assert calc_file.read_text(encoding="utf-8") == "84"

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, TypedDict
 class AgentState(TypedDict, total=False):
     """Execution state schema passed across nodes in the StateGraph."""
     tasks: List[dict]
+    target_task_ids: List[str]
     current_task_id: str
     current_task: dict
     workspace_path: str

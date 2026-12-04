@@ -1,28 +1,89 @@
-"""Front-door Interactive Planning Agent ahead of the LangGraph orchestrator.
+"""Interactive SQLite Planning Agent ahead of the LangGraph orchestrator.
 
-Translates user intent into prioritized, dependency-ordered SQLite plan entries
-(`plans`, `tasks`, `task_dependencies`) and optionally synchronizes `progress.json`.
+Provides a flexible, conversational agent loop with full freedom to inspect and
+execute SQL / Python against the SQLite plan store (`plans`, `tasks`,
+`task_dependencies`, `task_notes`), update task states, add/edit/reorder/delete
+tasks, inspect project files, and pick specific tasks for orchestrator execution.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import re
+import sqlite3
+import traceback
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import tool
+
 from config import config
 from models import get_model_for_role, load_role_prompt
-from plan_store import PlanStore
+from plan_store import PlanStore, STANDARD_STATUS_VALUES
+from project_registry import format_plan_tasks_table
 
 
-PlannerLLMCallback = Callable[[str, Dict[str, Any], Sequence[Dict[str, Any]], str], List[Dict[str, Any]]]
+PlannerLLMCallback = Callable[
+    [str, Dict[str, Any], Sequence[Dict[str, Any]], str], List[Dict[str, Any]]
+]
+
+
+@dataclass
+class PlanningSessionResult:
+    """Summary returned when an interactive planning session finishes."""
+
+    plan_id: str
+    selected_task_ids: List[str] = field(default_factory=list)
+    launch_execution: Optional[bool] = None
+    mutated_task_ids: List[str] = field(default_factory=list)
+    turns: int = 0
+
+
+class _LazyTransactionalConnection:
+    """Lazily opens a SQLite connection on first use, committing on exit or rolling back on error."""
+
+    def __init__(self, plan_store: PlanStore) -> None:
+        self._store = plan_store.store
+        self._conn: Optional[sqlite3.Connection] = None
+        self._in_tx = False
+
+    def _ensure(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self._conn = self._store._open_raw_connection()
+            self._conn.execute("BEGIN IMMEDIATE;")
+            self._in_tx = True
+        return self._conn
+
+    def commit_if_open(self) -> None:
+        if self._conn is not None and self._in_tx:
+            self._conn.commit()
+            self._in_tx = False
+
+    def rollback_if_open(self) -> None:
+        if self._conn is not None and self._in_tx:
+            self._conn.rollback()
+            self._in_tx = False
+
+    def close(self) -> None:
+        if self._conn is not None and not self._store._is_memory:
+            self._conn.close()
+        self._conn = None
+        self._in_tx = False
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._ensure(), name)
 
 
 def _slugify_task_id(text: str, index: int, existing_ids: set[str]) -> str:
     stopwords = {
         "the", "a", "an", "to", "for", "with", "and", "or", "in", "on", "of",
         "build", "implement", "create", "add", "please", "we", "need", "should",
+        "task",
     }
     words = [
         w
@@ -39,7 +100,11 @@ def _slugify_task_id(text: str, index: int, existing_ids: set[str]) -> str:
 
 
 def _extract_json_tasks_from_response(raw_text: str) -> Optional[List[Dict[str, Any]]]:
-    fenced = re.search(r"```(?:json)?\s*([\[\{].*?[\]\}])\s*```", raw_text, re.DOTALL | re.IGNORECASE)
+    fenced = re.search(
+        r"```(?:json)?\s*([\[\{].*?[\]\}])\s*```",
+        raw_text,
+        re.DOTALL | re.IGNORECASE,
+    )
     body = fenced.group(1) if fenced else raw_text.strip()
     try:
         parsed = json.loads(body)
@@ -59,17 +124,436 @@ def _extract_json_tasks_from_response(raw_text: str) -> Optional[List[Dict[str, 
     return None
 
 
+def build_interactive_planner_system_prompt(
+    project: Dict[str, Any],
+    plan_id: str,
+    db_path: str | Path,
+) -> str:
+    """Build the system prompt giving the interactive planner full SQLite schema & tool context."""
+    base_role = load_role_prompt("planner")
+    schema_reference = f"""
+## ACTIVE PROJECT & SQLITE DATABASE CONTEXT
+- **Project Name:** {project.get('name')} (id: `{project.get('id')}`)
+- **Project Path:** `{project.get('path')}`
+- **Active Plan ID:** `{plan_id}`
+- **SQLite Database:** `{db_path}`
+
+### Core SQLite Tables in `orchestrator.db`
+1. `plans(id TEXT PK, project TEXT, title TEXT, description TEXT, status_values_json TEXT, source_path TEXT, metadata_json TEXT, created_at TEXT, updated_at TEXT)`
+2. `tasks(plan_id TEXT, id TEXT, position INTEGER, title TEXT, phase TEXT, status TEXT CHECK(status IN ('pending','in_progress','blocked','review','done')), requirements_json TEXT, context_json TEXT, notes TEXT, metadata_json TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY (plan_id, id))`
+3. `task_dependencies(plan_id TEXT, task_id TEXT, depends_on_id TEXT, dep_order INTEGER, PRIMARY KEY (plan_id, task_id, depends_on_id))`
+4. `task_notes(id INTEGER PK AUTOINCREMENT, plan_id TEXT, task_id TEXT, author TEXT, status_at_note TEXT, content TEXT, created_at TEXT)`
+5. `projects(id TEXT PK, name TEXT UNIQUE, path TEXT UNIQUE, description TEXT, default_image TEXT, plan_id TEXT, metadata_json TEXT, created_at TEXT, updated_at TEXT)`
+6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+
+### Tool Usage Guidance
+- Use `list_plan_tasks`, `get_task_details`, `upsert_plan_task`, `update_task_state`, `reorder_plan_tasks`, and `delete_plan_task` for clean structured plan operations.
+- Whenever you need custom queries, joins, bulk updates, schema inspection, or programmatic transformations, freely use `execute_sqlite` (raw SQL) or `execute_sqlite_python` (Python with `conn`, `plan_store`, `store`, `plan_id`, `project`, `pick_tasks`).
+- When the user asks to work on, select, or run specific task(s), call `pick_tasks_to_work_on` with those task IDs (and set `run_now=True` if they want to start execution right away).
+- Always scope queries/mutations to `plan_id = '{plan_id}'` unless the user explicitly asks about cross-project tables.
+- Respond concisely and clearly confirm any SQLite changes or selected tasks.
+""".strip()
+    return f"{base_role}\n\n{schema_reference}"
+
+
 class PlanningAgent:
-    """Front-door planning agent translating user intent into prioritized SQLite tasks."""
+    """Interactive SQLite planning agent with tool-calling, SQL/Python execution, and task picking."""
 
     def __init__(
         self,
         plan_store: PlanStore,
         *,
         llm_generator: Optional[PlannerLLMCallback] = None,
+        agent_model: Optional[Any] = None,
     ) -> None:
         self.plan_store = plan_store
         self.llm_generator = llm_generator
+        self.agent_model = agent_model
+
+    # ------------------------------------------------------------------
+    # Task Resolution & Formatting Helpers
+    # ------------------------------------------------------------------
+
+    def resolve_task_ref(self, plan_id: str, ref: str) -> Optional[Dict[str, Any]]:
+        """Resolve a task by exact ID, 1-based `#index`/`index`, case-insensitive ID, or unique substring."""
+        cleaned = str(ref or "").strip()
+        if not cleaned:
+            return None
+        tasks = self.plan_store.list_tasks(plan_id)
+        if not tasks:
+            return None
+
+        # Exact match
+        for t in tasks:
+            if t["id"] == cleaned:
+                return t
+
+        # 1-based numeric index (e.g. "1" or "#1")
+        idx_str = cleaned[1:] if cleaned.startswith("#") else cleaned
+        if idx_str.isdigit():
+            idx = int(idx_str) - 1
+            if 0 <= idx < len(tasks):
+                return tasks[idx]
+
+        # Case-insensitive exact match
+        low = cleaned.lower()
+        for t in tasks:
+            if t["id"].lower() == low:
+                return t
+
+        # Unique substring match on ID or title
+        matches = [
+            t
+            for t in tasks
+            if low in t["id"].lower() or low in str(t.get("title") or "").lower()
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        return None
+
+    def pick_tasks(
+        self,
+        plan_id: str,
+        task_refs: Sequence[str],
+        *,
+        session: Optional[PlanningSessionResult] = None,
+        reset_to_pending: bool = True,
+        run_now: bool = False,
+    ) -> Dict[str, Any]:
+        """Resolve and mark specific tasks as picked for execution, optionally resetting status to pending."""
+        resolved_ids: List[str] = []
+        unresolved: List[str] = []
+        reset_ids: List[str] = []
+
+        for raw_ref in task_refs:
+            for part in re.split(r"[\s,]+", str(raw_ref).strip()):
+                if not part:
+                    continue
+                task = self.resolve_task_ref(plan_id, part)
+                if task is None:
+                    unresolved.append(part)
+                    continue
+                tid = task["id"]
+                if tid not in resolved_ids:
+                    resolved_ids.append(tid)
+                if reset_to_pending and task.get("status") != "pending":
+                    self.plan_store.update_task_status_and_notes(
+                        plan_id,
+                        tid,
+                        status="pending",
+                        notes=f"Reset to pending when picked for execution (was {task.get('status')}).",
+                        author="planning_agent",
+                    )
+                    reset_ids.append(tid)
+
+        if session is not None:
+            if resolved_ids:
+                session.selected_task_ids = list(resolved_ids)
+                for tid in resolved_ids:
+                    if tid not in session.mutated_task_ids and tid in reset_ids:
+                        session.mutated_task_ids.append(tid)
+            if run_now and resolved_ids:
+                session.launch_execution = True
+
+        return {
+            "selected_task_ids": resolved_ids,
+            "reset_to_pending": reset_ids,
+            "unresolved": unresolved,
+            "run_now": bool(run_now and resolved_ids),
+        }
+
+    # ------------------------------------------------------------------
+    # Tool Factory for Conversational LLM Mode
+    # ------------------------------------------------------------------
+
+    def build_tools(
+        self,
+        project: Dict[str, Any],
+        session: PlanningSessionResult,
+    ) -> List[Any]:
+        """Construct LangChain tools bound to `self.plan_store`, `project`, and `session`."""
+        plan_id = session.plan_id
+        proj_root = Path(project["path"]).resolve()
+        agent_self = self
+
+        def _record_mutation(tid: str) -> None:
+            if tid and tid not in session.mutated_task_ids:
+                session.mutated_task_ids.append(tid)
+
+        @tool
+        def list_plan_tasks(status: str = "") -> str:
+            """List tasks in the current project's SQLite plan. Optionally filter by status ('pending', 'in_progress', 'blocked', 'review', 'done')."""
+            filt = status.strip().lower() if status and status.strip() else None
+            if filt and filt not in STANDARD_STATUS_VALUES:
+                return f"Error: Invalid status {filt!r}. Valid statuses: {STANDARD_STATUS_VALUES}"
+            tasks = agent_self.plan_store.list_tasks(plan_id, status=filt)
+            return format_plan_tasks_table(tasks, selected_task_ids=session.selected_task_ids)
+
+        @tool
+        def get_task_details(task_id: str) -> str:
+            """Get full JSON specification and note history for a task (by ID or 1-based #index)."""
+            found = agent_self.resolve_task_ref(plan_id, task_id)
+            if found is None:
+                return f"Error: Task {task_id!r} not found in plan {plan_id!r}."
+            notes = agent_self.plan_store.get_task_notes_history(plan_id, found["id"])
+            return json.dumps({"task": found, "notes_history": notes}, indent=2)
+
+        @tool
+        def upsert_plan_task(
+            task_id: str,
+            title: str,
+            phase: str = "backlog",
+            status: str = "pending",
+            requirements: Optional[List[str]] = None,
+            context: Optional[List[str]] = None,
+            depends_on: Optional[List[str]] = None,
+            notes: str = "",
+            position: Optional[int] = None,
+        ) -> str:
+            """Create a new task or replace an existing task in the SQLite plan."""
+            clean_status = status.strip().lower()
+            if clean_status not in STANDARD_STATUS_VALUES:
+                return f"Error: Invalid status {status!r}. Must be one of {STANDARD_STATUS_VALUES}."
+            clean_id = re.sub(r"[^a-z0-9_-]+", "-", task_id.strip().lower()).strip("-")
+            if not clean_id:
+                existing_ids = {t["id"] for t in agent_self.plan_store.list_tasks(plan_id)}
+                clean_id = _slugify_task_id(title, len(existing_ids) + 1, existing_ids)
+            saved = agent_self.plan_store.upsert_task(
+                plan_id,
+                {
+                    "id": clean_id,
+                    "title": title.strip() or clean_id,
+                    "phase": phase.strip() or "backlog",
+                    "status": clean_status,
+                    "requirements": list(requirements or [title.strip()]),
+                    "context": list(context or ["**"]),
+                    "depends_on": list(depends_on or []),
+                    "notes": notes,
+                },
+                position=position,
+                author="planning_agent",
+            )
+            _record_mutation(clean_id)
+            return json.dumps({"ok": True, "task": saved}, indent=2)
+
+        @tool
+        def update_task_state(
+            task_id: str,
+            status: Optional[str] = None,
+            title: Optional[str] = None,
+            phase: Optional[str] = None,
+            notes: Optional[str] = None,
+            requirements: Optional[List[str]] = None,
+            context: Optional[List[str]] = None,
+            depends_on: Optional[List[str]] = None,
+            position: Optional[int] = None,
+        ) -> str:
+            """Partially update an existing task's status, notes, title, phase, requirements, context, dependencies, or position."""
+            found = agent_self.resolve_task_ref(plan_id, task_id)
+            if found is None:
+                return f"Error: Task {task_id!r} not found in plan {plan_id!r}."
+            try:
+                updated = agent_self.plan_store.update_task(
+                    plan_id,
+                    found["id"],
+                    title=title,
+                    phase=phase,
+                    status=status.strip().lower() if status else None,
+                    requirements=requirements,
+                    context=context,
+                    depends_on=depends_on,
+                    notes=notes,
+                    position=position,
+                    author="planning_agent",
+                )
+            except Exception as exc:
+                return f"Error updating task {found['id']!r}: {exc}"
+            _record_mutation(found["id"])
+            return json.dumps({"ok": True, "task": updated}, indent=2)
+
+        @tool
+        def delete_plan_task(task_id: str) -> str:
+            """Delete a task from the SQLite plan and remove dependency edges pointing to it."""
+            found = agent_self.resolve_task_ref(plan_id, task_id)
+            target_id = found["id"] if found else task_id.strip()
+            deleted = agent_self.plan_store.delete_task(plan_id, target_id)
+            if not deleted:
+                return f"Error: Task {task_id!r} not found in plan {plan_id!r}."
+            if target_id in session.selected_task_ids:
+                session.selected_task_ids.remove(target_id)
+            return json.dumps({"ok": True, "deleted_task_id": target_id})
+
+        @tool
+        def reorder_plan_tasks(ordered_task_ids: List[str]) -> str:
+            """Reorder tasks in the SQLite plan so `ordered_task_ids` appear first in exact sequence."""
+            resolved_order: List[str] = []
+            for ref in ordered_task_ids:
+                t = agent_self.resolve_task_ref(plan_id, ref)
+                if t and t["id"] not in resolved_order:
+                    resolved_order.append(t["id"])
+            reordered = agent_self.plan_store.reorder_tasks(plan_id, resolved_order)
+            return json.dumps(
+                {"ok": True, "new_order": [t["id"] for t in reordered]},
+                indent=2,
+            )
+
+        @tool
+        def pick_tasks_to_work_on(
+            task_ids: List[str],
+            reset_to_pending: bool = True,
+            run_now: bool = False,
+        ) -> str:
+            """Pick specific task(s) (by ID or #index) for the orchestrator to work on. Set `run_now=True` to exit planning and launch execution immediately."""
+            if not task_ids:
+                session.selected_task_ids.clear()
+                return json.dumps({"ok": True, "selected_task_ids": [], "message": "Cleared task selection."})
+            res = agent_self.pick_tasks(
+                plan_id,
+                task_ids,
+                session=session,
+                reset_to_pending=reset_to_pending,
+                run_now=run_now,
+            )
+            return json.dumps({"ok": len(res["selected_task_ids"]) > 0, **res}, indent=2)
+
+        @tool
+        def execute_sqlite(sql: str, params_json: str = "[]") -> str:
+            """Execute arbitrary SQL (SELECT, UPDATE, INSERT, DELETE, WITH, PRAGMA, or multi-statement script) directly against the SQLite database."""
+            try:
+                params = json.loads(params_json) if params_json and params_json.strip() else []
+                if not isinstance(params, list):
+                    return "Error: `params_json` must decode to a JSON array."
+                result = agent_self.plan_store.execute_sql(sql, params=params)
+                return json.dumps({"ok": True, **result}, indent=2, default=str)
+            except Exception as exc:
+                return json.dumps({"ok": False, "error": str(exc)}, indent=2)
+
+        @tool
+        def execute_sqlite_python(code: str) -> str:
+            """Execute Python code directly against the SQLite plan database.
+
+            Pre-bound variables in scope:
+              - `conn`: transactional `sqlite3.Connection` (auto-committed on success, rolled back on error)
+              - `plan_store`: `PlanStore` instance (`list_tasks`, `get_task`, `upsert_task`, `update_task`, `delete_task`, `execute_sql`)
+              - `store`: `OrchestratorStore` instance
+              - `plan_id`: active plan ID string
+              - `project`: project dictionary
+              - `project_root`: `Path` to project repository
+              - `pick_tasks(task_ids, run_now=False, reset_to_pending=True)`: select tasks for execution
+              - `result`: optional variable you can assign to return structured data alongside `print(...)` output
+            """
+            stdout_buf = io.StringIO()
+            lazy_conn = _LazyTransactionalConnection(agent_self.plan_store)
+
+            def _py_pick_tasks(
+                task_ids: Sequence[str],
+                run_now: bool = False,
+                reset_to_pending: bool = True,
+            ) -> Dict[str, Any]:
+                lazy_conn.commit_if_open()
+                return agent_self.pick_tasks(
+                    plan_id,
+                    task_ids,
+                    session=session,
+                    reset_to_pending=reset_to_pending,
+                    run_now=run_now,
+                )
+
+            env: Dict[str, Any] = {
+                "__builtins__": __builtins__,
+                "conn": lazy_conn,
+                "plan_store": agent_self.plan_store,
+                "store": agent_self.plan_store.store,
+                "plan_id": plan_id,
+                "project": project,
+                "project_root": proj_root,
+                "pick_tasks": _py_pick_tasks,
+                "json": json,
+                "re": re,
+                "sqlite3": sqlite3,
+                "Path": Path,
+                "result": None,
+            }
+            try:
+                with contextlib.redirect_stdout(stdout_buf):
+                    exec(code, env, env)
+                lazy_conn.commit_if_open()
+                payload: Dict[str, Any] = {
+                    "ok": True,
+                    "stdout": stdout_buf.getvalue(),
+                }
+                if env.get("result") is not None:
+                    payload["result"] = env["result"]
+                return json.dumps(payload, indent=2, default=str)
+            except Exception as exc:
+                lazy_conn.rollback_if_open()
+                return json.dumps(
+                    {
+                        "ok": False,
+                        "error": str(exc),
+                        "traceback": traceback.format_exc(limit=5),
+                        "stdout": stdout_buf.getvalue(),
+                    },
+                    indent=2,
+                )
+            finally:
+                lazy_conn.close()
+
+        @tool
+        def list_project_files(path: str = ".") -> str:
+            """List files and directories inside the project workspace (read-only)."""
+            target = (proj_root / path).resolve()
+            try:
+                target.relative_to(proj_root)
+            except ValueError:
+                return f"Error: Path {path!r} is outside project root {proj_root}."
+            if not target.exists():
+                return f"Error: Path {path!r} does not exist."
+            if target.is_file():
+                return str(target.relative_to(proj_root))
+            entries = sorted(
+                p for p in target.iterdir() if p.name not in {".git", "__pycache__", "node_modules", ".venv"}
+            )
+            lines = [
+                f"{p.relative_to(proj_root)}/" if p.is_dir() else str(p.relative_to(proj_root))
+                for p in entries[:200]
+            ]
+            return "\n".join(lines) if lines else "(empty directory)"
+
+        @tool
+        def read_project_file(path: str, max_lines: int = 200) -> str:
+            """Read a text file inside the project workspace (read-only)."""
+            target = (proj_root / path).resolve()
+            try:
+                target.relative_to(proj_root)
+            except ValueError:
+                return f"Error: Path {path!r} is outside project root {proj_root}."
+            if not target.is_file():
+                return f"Error: File {path!r} does not exist."
+            text_lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+            clipped = text_lines[: max(1, min(max_lines, 500))]
+            out = "\n".join(f"{idx}: {line}" for idx, line in enumerate(clipped, start=1))
+            if len(text_lines) > len(clipped):
+                out += f"\n... ({len(text_lines) - len(clipped)} more lines)"
+            return out
+
+        return [
+            list_plan_tasks,
+            get_task_details,
+            upsert_plan_task,
+            update_task_state,
+            delete_plan_task,
+            reorder_plan_tasks,
+            pick_tasks_to_work_on,
+            execute_sqlite,
+            execute_sqlite_python,
+            list_project_files,
+            read_project_file,
+        ]
+
+    # ------------------------------------------------------------------
+    # Batch Intent Generation Helpers (Programmatic & Offline Fallback)
+    # ------------------------------------------------------------------
 
     def _propose_via_llm(
         self,
@@ -92,7 +576,7 @@ class PlanningAgent:
                 f"Existing tasks in plan:\n{json.dumps(existing_summary, indent=2)}\n\n"
                 f"User Goal / Intent:\n{user_intent}\n\n"
                 + (f"Refinement Instructions:\n{refinement_feedback}\n\n" if refinement_feedback else "")
-                + "Translate the user's intent into an ordered JSON object `{\"tasks\": [...]}` where each task has:\n"
+                + 'Translate the user\'s intent into an ordered JSON object `{"tasks": [...]}` where each task has:\n'
                 '{"id": "kebab-case-id", "title": "...", "phase": "phase-1", "status": "pending", '
                 '"requirements": ["..."], "context": ["..."], "depends_on": [...], "notes": ""}\n'
                 "Order tasks strictly in priority execution sequence."
@@ -113,7 +597,6 @@ class PlanningAgent:
         if refinement_feedback.strip():
             combined = f"{combined}; {refinement_feedback.strip()}"
 
-        # Split bullets, numbered items, or semicolon/then-separated clauses into sequential steps
         raw_clauses = re.split(
             r"(?:\r?\n\s*(?:[-*•]|\d+[.)])\s*)|(?:\s*;\s*)|(?:\s+\bthen\b\s+)",
             combined,
@@ -139,7 +622,6 @@ class PlanningAgent:
             if len(title) > 72:
                 title = title[:69].rsplit(" ", 1)[0] + "..."
 
-            # Infer rough context hints if file paths or modules are mentioned
             path_hints = re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]+", clause)
             context = path_hints if path_hints else ["**"]
 
@@ -154,7 +636,7 @@ class PlanningAgent:
                 ],
                 "context": context,
                 "depends_on": [prev_task_id] if prev_task_id else [],
-                "notes": "Created by front-door PlanningAgent.",
+                "notes": "Created by interactive PlanningAgent.",
             }
             generated.append(task_entry)
             prev_task_id = tid
@@ -190,17 +672,19 @@ class PlanningAgent:
             ctx = raw.get("context") or raw.get("target_files") or ["**"]
             raw_deps = raw.get("depends_on") or []
             valid_deps = [str(d) for d in raw_deps if str(d) in used_ids and str(d) != tid]
+            raw_status = str(raw.get("status") or "pending").strip().lower()
+            eff_status = raw_status if raw_status in STANDARD_STATUS_VALUES else "pending"
 
             normalized.append(
                 {
                     "id": tid,
                     "title": title,
                     "phase": str(raw.get("phase") or f"phase-{idx}-planned"),
-                    "status": "pending",
+                    "status": eff_status,
                     "requirements": [str(r) for r in reqs],
                     "context": [str(c) for c in ctx],
                     "depends_on": valid_deps,
-                    "notes": str(raw.get("notes") or "Created by front-door PlanningAgent."),
+                    "notes": str(raw.get("notes") or "Created by interactive PlanningAgent."),
                 }
             )
         return normalized
@@ -239,20 +723,18 @@ class PlanningAgent:
         self,
         project: Dict[str, Any],
         new_tasks: Sequence[Dict[str, Any]],
-        *,
-        sync_progress_json: bool = True,
     ) -> List[Dict[str, Any]]:
-        """Append prioritized tasks into the SQLite plan store and optionally export progress.json."""
+        """Append prioritized tasks into the SQLite plan store."""
         plan_id = str(project.get("plan_id") or project["id"])
         proj_id = str(project["id"])
         proj_path = Path(project["path"]).resolve()
-        progress_file = proj_path / "plan" / "progress.json"
+        plan_dir = proj_path / "plan"
 
         self.plan_store.upsert_plan(
             plan_id,
             project=proj_id,
             description=str(project.get("description") or ""),
-            source_path=str(progress_file),
+            source_path=str(plan_dir),
         )
 
         existing = self.plan_store.list_tasks(plan_id)
@@ -267,10 +749,289 @@ class PlanningAgent:
             )
             persisted.append(saved)
 
-        if sync_progress_json:
-            self.plan_store.export_to_progress_json(plan_id, progress_file)
-
         return persisted
+
+    # ------------------------------------------------------------------
+    # Direct Slash Commands & Deterministic Conversational Handler
+    # ------------------------------------------------------------------
+
+    def _format_help(self) -> str:
+        return (
+            "Commands & Natural Language Examples:\n"
+            "  • Chat naturally with the agent: 'mark task 2 as done', 'add caching task after api', "
+            "'pick task-a and task-b to work on', 'run a SQL query counting tasks by phase'\n"
+            "  • /tasks [status]                — List all tasks (or filter by pending/blocked/done/...)\n"
+            "  • /show <id|#index>              — Show full task spec & notes history\n"
+            "  • /status <id|#> <status> [note] — Update task status (pending|in_progress|blocked|review|done)\n"
+            "  • /add <description>             — Add new task(s) (separate steps with ';' or 'then')\n"
+            "  • /delete <id|#index>            — Delete a task from the SQLite plan\n"
+            "  • /pick <id1,id2|#1,#2|clear>    — Pick specific task(s) for orchestrator execution\n"
+            "  • /sql <SQL statement>           — Execute raw SQL against orchestrator.db\n"
+            "  • /py <Python code>              — Execute Python with `conn`, `plan_store`, `plan_id`\n"
+            "  • /run                           — Exit planning and start orchestrator execution now\n"
+            "  • /done (or 'q' / 'accept')      — Finish planning session"
+        )
+
+    def _handle_slash_command(
+        self,
+        raw_input: str,
+        project: Dict[str, Any],
+        session: PlanningSessionResult,
+        tool_map: Dict[str, Any],
+    ) -> Optional[str]:
+        """Execute built-in `/` commands deterministically. Returns output text, or '__EXIT__' to leave loop."""
+        stripped = raw_input.strip()
+        if not stripped.startswith("/"):
+            return None
+
+        parts = stripped.split(maxsplit=1)
+        cmd = parts[0].lower()
+        arg = parts[1].strip() if len(parts) > 1 else ""
+        plan_id = session.plan_id
+
+        if cmd in {"/help", "/h", "/?"}:
+            return self._format_help()
+
+        if cmd in {"/quit", "/q", "/exit", "/done"}:
+            return "__EXIT__"
+
+        if cmd in {"/run", "/start", "/go"}:
+            session.launch_execution = True
+            return "__EXIT__"
+
+        if cmd in {"/tasks", "/list", "/ls"}:
+            tasks = self.plan_store.list_tasks(plan_id, status=arg.lower() if arg else None)
+            return format_plan_tasks_table(tasks, selected_task_ids=session.selected_task_ids)
+
+        if cmd in {"/show", "/inspect", "/get"}:
+            if not arg:
+                return "Usage: /show <task_id or #index>"
+            return str(tool_map["get_task_details"].invoke({"task_id": arg}))
+
+        if cmd == "/status":
+            sub = arg.split(maxsplit=2)
+            if len(sub) < 2:
+                return f"Usage: /status <task_id|#index> <{'|'.join(STANDARD_STATUS_VALUES)}> [optional note]"
+            t_ref, new_status = sub[0], sub[1].lower()
+            note = sub[2] if len(sub) > 2 else None
+            found = self.resolve_task_ref(plan_id, t_ref)
+            if found is None:
+                return f"Task {t_ref!r} not found."
+            if new_status not in STANDARD_STATUS_VALUES:
+                return f"Invalid status {new_status!r}. Valid values: {STANDARD_STATUS_VALUES}"
+            updated = self.plan_store.update_task_status_and_notes(
+                plan_id,
+                found["id"],
+                status=new_status,
+                notes=note,
+                author="user",
+            )
+            if found["id"] not in session.mutated_task_ids:
+                session.mutated_task_ids.append(found["id"])
+            return f"✅ Updated '{found['id']}' -> status='{updated['status']}'"
+
+        if cmd in {"/delete", "/del", "/rm"}:
+            if not arg:
+                return "Usage: /delete <task_id|#index>"
+            return str(tool_map["delete_plan_task"].invoke({"task_id": arg}))
+
+        if cmd in {"/pick", "/select"}:
+            if not arg or arg.lower() in {"clear", "none", "all"}:
+                session.selected_task_ids.clear()
+                return "Cleared specific task selection (orchestrator will run all ready pending tasks)."
+            res = self.pick_tasks(plan_id, [arg], session=session, reset_to_pending=True)
+            if not res["selected_task_ids"]:
+                return f"⚠️ Could not resolve any tasks from {arg!r}."
+            msg = f"🎯 Picked task(s) for execution: {', '.join(res['selected_task_ids'])}"
+            if res["reset_to_pending"]:
+                msg += f" (reset to pending: {', '.join(res['reset_to_pending'])})"
+            if res["unresolved"]:
+                msg += f" [unresolved: {', '.join(res['unresolved'])}]"
+            return msg
+
+        if cmd == "/add":
+            if not arg:
+                return "Usage: /add <task description (separate multiple tasks with ';' or 'then')>"
+            proposed = self.generate_plan_entries(arg, project)
+            saved = self.commit_plan_entries(project, proposed)
+            for s in saved:
+                if s["id"] not in session.mutated_task_ids:
+                    session.mutated_task_ids.append(s["id"])
+            lines = [f"✅ Added {len(saved)} task(s) to SQLite plan '{plan_id}':"]
+            for s in saved:
+                deps = f" (depends_on: {', '.join(s['depends_on'])})" if s.get("depends_on") else ""
+                lines.append(f"  - [{s['id']}] {s['title']}{deps}")
+            return "\n".join(lines)
+
+        if cmd == "/sql":
+            if not arg:
+                return "Usage: /sql <SQL statement>"
+            return str(tool_map["execute_sqlite"].invoke({"sql": arg}))
+
+        if cmd in {"/py", "/python"}:
+            if not arg:
+                return "Usage: /py <Python code>"
+            return str(tool_map["execute_sqlite_python"].invoke({"code": arg}))
+
+        return f"Unknown command {cmd!r}. Type /help for available commands."
+
+    def _handle_deterministic_turn(
+        self,
+        user_msg: str,
+        project: Dict[str, Any],
+        session: PlanningSessionResult,
+        tool_map: Dict[str, Any],
+    ) -> str:
+        """Offline natural-language intent handler when no LLM API key or custom model is active."""
+        text = user_msg.strip()
+        low = text.lower()
+        plan_id = session.plan_id
+
+        # 1. Direct SQL statements typed without /sql
+        if re.match(r"^(select|update|insert|delete|with|pragma)\b", low):
+            return str(tool_map["execute_sqlite"].invoke({"sql": text}))
+
+        # 2. List / show plan tasks
+        if low in {"tasks", "list", "list tasks", "show tasks", "show plan", "status", "plan"}:
+            tasks = self.plan_store.list_tasks(plan_id)
+            return format_plan_tasks_table(tasks, selected_task_ids=session.selected_task_ids)
+
+        # 3. Update task status: e.g. "mark task-1 as done", "set #2 to pending", "update alpha status blocked"
+        status_pattern = "|".join(STANDARD_STATUS_VALUES)
+        m_status = re.match(
+            rf"^(?:mark|set|update)\s+(?:task\s+)?([^\s]+)\s+(?:status\s+)?(?:to\s+|as\s+)?({status_pattern})(?:\s+with\s+note\s+(.+))?$",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if m_status:
+            t_ref, target_status, note = m_status.group(1), m_status.group(2).lower(), m_status.group(3)
+            found = self.resolve_task_ref(plan_id, t_ref)
+            if found is None:
+                return f"⚠️ Task {t_ref!r} not found in SQLite plan '{plan_id}'."
+            updated = self.plan_store.update_task_status_and_notes(
+                plan_id,
+                found["id"],
+                status=target_status,
+                notes=note.strip() if note else None,
+                author="planning_agent",
+            )
+            if found["id"] not in session.mutated_task_ids:
+                session.mutated_task_ids.append(found["id"])
+            return f"✅ Updated task '{found['id']}' status to '{updated['status']}'."
+
+        # 4. Delete task: "delete task X" / "remove task X"
+        m_del = re.match(r"^(?:delete|remove)\s+(?:task\s+)?([^\s]+)$", text, flags=re.IGNORECASE)
+        if m_del:
+            return str(tool_map["delete_plan_task"].invoke({"task_id": m_del.group(1)}))
+
+        # 5. Pick specific task(s): "pick X, Y", "work on X", "select task #2", "run task X"
+        m_pick = re.match(
+            r"^(?:pick|select|work\s+on|focus\s+on|run\s+task(?:s)?)\s+(.+?)(?:\s+now)?$",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if m_pick:
+            raw_targets = re.sub(r"\btasks?\b", "", m_pick.group(1), flags=re.IGNORECASE)
+            cleaned_refs = [
+                tok
+                for tok in re.split(r"(?:\s*,\s*|\s+and\s+|\s+)", raw_targets.strip())
+                if tok
+            ]
+            run_immediately = low.startswith("run task") or low.endswith(" now")
+            res = self.pick_tasks(
+                plan_id,
+                cleaned_refs,
+                session=session,
+                reset_to_pending=True,
+                run_now=run_immediately,
+            )
+            if not res["selected_task_ids"]:
+                return f"⚠️ Could not find task(s) matching {m_pick.group(1)!r}."
+            msg = f"🎯 Picked task(s) to work on: {', '.join(res['selected_task_ids'])}"
+            if res["reset_to_pending"]:
+                msg += f" (reset to pending: {', '.join(res['reset_to_pending'])})"
+            return msg
+
+        # 6. Default: treat as task creation / refinement intent and persist into SQLite
+        clean_intent = re.sub(r"^add\s+tasks?:\s*", "", text, flags=re.IGNORECASE)
+        proposed = self.generate_plan_entries(clean_intent, project)
+        saved = self.commit_plan_entries(project, proposed)
+        for s in saved:
+            if s["id"] not in session.mutated_task_ids:
+                session.mutated_task_ids.append(s["id"])
+        lines = [f"✅ Added {len(saved)} task(s) into SQLite plan '{plan_id}':"]
+        for idx, task in enumerate(saved, start=1):
+            deps = f" (depends_on: {', '.join(task['depends_on'])})" if task.get("depends_on") else ""
+            lines.append(f"  {idx}. [{task['id']}] {task['title']}{deps}")
+        return "\n".join(lines)
+
+    # ------------------------------------------------------------------
+    # LLM Tool-Calling Conversational Turn
+    # ------------------------------------------------------------------
+
+    def _can_use_llm_agent(self) -> bool:
+        if self.agent_model is not None:
+            return True
+        return bool(config.validate_keys(["planner"]).get("planner", False))
+
+    def _run_llm_turn(
+        self,
+        messages: List[Any],
+        tools: List[Any],
+        tool_map: Dict[str, Any],
+        output_fn: Callable[[str], None],
+    ) -> str:
+        model = self.agent_model or get_model_for_role("planner", temperature=0.0)
+        bound = model.bind_tools(tools) if hasattr(model, "bind_tools") else model
+
+        try:
+            max_steps = int(os.environ.get("AGENTIC_PLANNER_MAX_STEPS", "25"))
+        except ValueError:
+            max_steps = 25
+
+        final_texts: List[str] = []
+        for step in range(max_steps):
+            resp = bound.invoke(messages)
+            if not isinstance(resp, AIMessage):
+                resp = AIMessage(content=str(getattr(resp, "content", resp)))
+
+            messages.append(resp)
+            tool_calls = list(getattr(resp, "tool_calls", None) or [])
+            text_chunk = str(resp.content).strip() if resp.content else ""
+            if text_chunk and not tool_calls:
+                final_texts.append(text_chunk)
+
+            if not tool_calls:
+                break
+
+            if text_chunk:
+                output_fn(f"\n🤖 {text_chunk}")
+
+            for tc in tool_calls:
+                tc_name = tc.get("name", "")
+                tc_args = dict(tc.get("args") or {})
+                tc_id = tc.get("id") or f"plan_call_{step}_{tc_name}"
+                output_fn(f"  🔧 [{tc_name}] {json.dumps(tc_args)[:140]}")
+                if tc_name not in tool_map:
+                    tool_out = f"Error: Unknown tool {tc_name!r}."
+                else:
+                    try:
+                        tool_out = str(tool_map[tc_name].invoke(tc_args))
+                    except Exception as exc:
+                        tool_out = f"Error executing {tc_name}: {exc}"
+                messages.append(
+                    ToolMessage(
+                        tool_call_id=tc_id,
+                        content=tool_out,
+                        name=tc_name,
+                    )
+                )
+
+        return "\n\n".join(final_texts).strip() or "Done."
+
+    # ------------------------------------------------------------------
+    # Main Interactive Planning Session Loop
+    # ------------------------------------------------------------------
 
     def run_interactive_planning(
         self,
@@ -279,43 +1040,110 @@ class PlanningAgent:
         input_fn: Callable[[str], str] = input,
         output_fn: Callable[[str], None] = print,
         initial_intent: Optional[str] = None,
-    ) -> List[Dict[str, Any]]:
-        """Interactive planning session that translates user intent into committed SQLite tasks."""
+    ) -> PlanningSessionResult:
+        """Run an interactive, multi-turn SQLite planning session with the user."""
+        plan_id = str(project.get("plan_id") or project["id"])
+        proj_id = str(project["id"])
+        proj_path = Path(project["path"]).resolve()
+
+        self.plan_store.upsert_plan(
+            plan_id,
+            project=proj_id,
+            description=str(project.get("description") or ""),
+            source_path=str(proj_path / "plan"),
+        )
+
+        session = PlanningSessionResult(plan_id=plan_id)
+        tools = self.build_tools(project, session)
+        tool_map = {t.name: t for t in tools}
+
+        sys_prompt = build_interactive_planner_system_prompt(
+            project=project,
+            plan_id=plan_id,
+            db_path=self.plan_store.store.db_path,
+        )
+        messages: List[Any] = [SystemMessage(content=sys_prompt)]
+
+        current_tasks = self.plan_store.list_tasks(plan_id)
         output_fn("\n==================================================")
-        output_fn(f"🗺️  Interactive Planning Agent — Project: {project['name']}")
+        output_fn(f"🗺️  Interactive SQLite Planning Agent — {project['name']} (plan: {plan_id})")
         output_fn("==================================================")
+        output_fn(format_plan_tasks_table(current_tasks))
+        output_fn(
+            "\nChat naturally to add/edit tasks, update statuses, run SQL/Python on SQLite, "
+            "or pick tasks to work on.\n"
+            "Type '/help' for shortcuts, '/run' to start execution immediately, or 'done' / 'q' to finish."
+        )
 
-        intent = (initial_intent or "").strip()
-        if not intent:
-            intent = input_fn(
-                "Describe what you want to build or improve (separate steps with ';' or 'then', or 'q' to cancel): "
-            ).strip()
-        if not intent or intent.lower() in {"q", "quit", "cancel", "exit"}:
-            output_fn("Planning cancelled.")
-            return []
+        queued_first = (initial_intent or "").strip()
 
-        refinement = ""
         while True:
-            proposed = self.generate_plan_entries(
-                intent,
-                project,
-                refinement_feedback=refinement,
-            )
-            output_fn("\nProposed Prioritized Plan Entries:")
-            for idx, task in enumerate(proposed, start=1):
-                deps = f" (depends_on: {', '.join(task['depends_on'])})" if task.get("depends_on") else ""
-                output_fn(f"  {idx}. [{task['id']}] {task['title']}{deps}")
-                for req in task.get("requirements", []):
-                    output_fn(f"       - {req}")
+            if queued_first:
+                user_input = queued_first
+                queued_first = ""
+            else:
+                try:
+                    user_input = input_fn(f"\nPlanning [{project['name']}] > ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    output_fn("\nLeaving interactive planning.")
+                    break
 
-            decision = input_fn(
-                "\nPress [Enter] / 'accept' to save to SQLite plan, 'q' to cancel, or type refinement notes: "
-            ).strip()
-            if not decision or decision.lower() in {"accept", "y", "yes", "save"}:
-                saved = self.commit_plan_entries(project, proposed, sync_progress_json=True)
-                output_fn(f"✅ Saved {len(saved)} new task(s) into SQLite plan '{project.get('plan_id') or project['id']}'.")
-                return saved
-            if decision.lower() in {"q", "quit", "cancel", "exit", "no", "n"}:
-                output_fn("Planning discarded.")
-                return []
-            refinement = f"{refinement}; {decision}".strip("; ")
+            if not user_input:
+                if session.turns > 0:
+                    break
+                continue
+
+            low = user_input.lower()
+            if low in {"q", "quit", "exit", "done", "accept", "finish"}:
+                output_fn("Finished planning session.")
+                break
+            if low in {"run", "start", "go"}:
+                session.launch_execution = True
+                output_fn("🚀 Exiting planning to launch orchestrator execution.")
+                break
+            if low in {"help", "?"}:
+                output_fn(self._format_help())
+                continue
+
+            # 1. Check slash commands first (always deterministic & instant)
+            slash_res = self._handle_slash_command(user_input, project, session, tool_map)
+            if slash_res == "__EXIT__":
+                break
+            if slash_res is not None:
+                session.turns += 1
+                output_fn(f"\n{slash_res}")
+                if session.launch_execution:
+                    break
+                continue
+
+            # 2. Conversational LLM agent with SQLite/Python/Plan tools (or deterministic fallback)
+            session.turns += 1
+            if self._can_use_llm_agent():
+                try:
+                    existing_tasks = self.plan_store.list_tasks(plan_id)
+                    state_snapshot = (
+                        f"[Current SQLite Plan '{plan_id}' ({len(existing_tasks)} task(s))"
+                        + (
+                            f", picked={session.selected_task_ids}"
+                            if session.selected_task_ids
+                            else ""
+                        )
+                        + "]\n"
+                        f"User request: {user_input}"
+                    )
+                    messages.append(HumanMessage(content=state_snapshot))
+                    reply = self._run_llm_turn(messages, tools, tool_map, output_fn)
+                    output_fn(f"\n🤖 {reply}")
+                except Exception as exc:
+                    output_fn(f"\n⚠️ Planner LLM error ({exc}); falling back to direct SQLite handler.")
+                    fallback = self._handle_deterministic_turn(user_input, project, session, tool_map)
+                    output_fn(f"\n{fallback}")
+            else:
+                reply = self._handle_deterministic_turn(user_input, project, session, tool_map)
+                output_fn(f"\n{reply}")
+
+            if session.launch_execution:
+                output_fn("🚀 Launching orchestrator execution on selected plan.")
+                break
+
+        return session

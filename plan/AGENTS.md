@@ -1,18 +1,18 @@
-# AGENTS.md — Plan & Task Collaboration Rules
+# AGENTS.md — SQLite Plan & Task Collaboration Rules
 
-This directory contains the shared plan that multiple AI agents collaborate on.
-Read this file in full before touching any plan or task file.
+This directory contains the shared SQLite orchestrator database (`orchestrator.db`) and runtime telemetry logs (`logs/`).
 
-## Files
+## Layout
 
 | Path | Purpose | Who writes |
 |------|---------|------------|
-| [`progress.json`](progress.json:1) | Master task list & specification ledger. One object per task. | Planner agents create/groom. Workers & Orchestrator update `status` & `notes`. |
-| [`AGENTS.md`](AGENTS.md:1) | This file. | Planner agents only. |
+| `orchestrator.db` | Primary SQLite store (`projects`, `plans`, `tasks`, `task_dependencies`, `task_notes`, `memories`). | Interactive Planning Agent, Planner, Orchestrator, Memory Curator. |
+| `logs/` | Multi-stream execution logs (`orchestrator.log`, `worker.log`, `container.log`). | Telemetry subsystem. |
+| `AGENTS.md` | Collaboration guide for plan & task state. | Maintainers / Planner agents. |
 
-## Task Schema
+## Task Schema (`tasks` + `task_dependencies` + `task_notes`)
 
-Every task object in `progress.json` MUST contain:
+Hydrated task dictionaries managed by `PlanStore` contain:
 
 ```json
 {
@@ -28,67 +28,20 @@ Every task object in `progress.json` MUST contain:
     "frontend/src/components/User.tsx"
   ],
   "depends_on": ["other-task-id"],
-  "notes": "Optional free-form scratch space (worker/orchestrator-owned)."
+  "notes": "Optional scratchpad & reviewer diagnostics."
 }
 ```
 
-### Field rules
+### Status Values
 
-- **`id`** — unique, stable, kebab-case. Never reuse or rename an id once created.
-- **`title`** — short description of the deliverable.
-- **`phase`** — one of the roadmap steps, e.g. `step-1-auth`, `step-2-profile`,
-  `step-3-matching`, `step-4-messaging`, `infra`.
-- **`status`** — one of:
-  - `pending` — not started
-  - `in_progress` — actively being worked
-  - `blocked` — waiting on a dependency or external input
-  - `review` — implementation done, awaiting review
-  - `done` — complete and verified
-- **`requirements`** — explicit, verifiable statements of what "done" means.
-- **`context`** — glob file paths indicating the approximate area of work.
-  Use broad globs for bootstrapping (e.g. `frontend/**`) and specific paths for
-  focused work (e.g. `frontend/src/components/User.tsx`).
-- **`depends_on`** — array of task ids that must reach `done` first. May be empty.
-- **`notes`** — optional scratch space for workers and reviewer diagnostics.
+- `pending` — ready or waiting on prerequisites
+- `in_progress` — actively executing in an ephemeral workspace
+- `blocked` — halted by circuit breaker or external blocker
+- `review` — worker execution complete, awaiting reviewer decision
+- `done` — verified and merged
 
 ## Collaboration Rules
 
-1. **Single source of truth is `progress.json`.** All task specifications,
-   acceptance criteria, execution statuses, and notes live centrally in `progress.json`.
-2. **Planner ownership & Task Dispatch.** Planner agents own the structure of
-   `progress.json` and extract individual task specifications to pass directly
-   into worker agents.
-3. **No Redundant Task Files.** Individual `tasks/<id>.json` files are deprecated
-   and eliminated to prevent data duplication and desynchronization.
-4. **Worker agents update `status` and `notes`.** Workers and orchestrators update
-   `status` and `notes` fields in `progress.json` using atomic `jq`.
-5. **Never delete a task.** If obsolete, set `status` to `done` and explain in
-   `notes`.
-
-## Tooling: `jq`
-
-`jq` is available in the environment and is the preferred tool for reading and
-updating JSON safely. Examples:
-
-```bash
-# List all task ids and statuses
-jq -r '.tasks[] | "\(.id)\t\(.status)"' plan/progress.json
-
-# Extract a single task specification for the worker
-jq '.tasks[] | select(.id == "docker-pdm-image")' plan/progress.json
-
-# Update status field for a task
-jq --arg id "docker-pdm-image" --arg status "in_progress" \
-  '(.tasks[] | select(.id == $id) | .status) = $status' \
-  plan/progress.json > /tmp/progress.json \
-  && mv /tmp/progress.json plan/progress.json
-
-# Update worker/reviewer notes in progress.json
-jq --arg id "docker-pdm-image" --arg notes "Completed image build and test." \
-  '(.tasks[] | select(.id == $id) | .notes) = $notes' \
-  plan/progress.json > /tmp/progress.json \
-  && mv /tmp/progress.json plan/progress.json
-```
-
-Always write to a temp file and `mv` it back to avoid truncating the source on
-failure. Validate with `jq empty <file>` before committing changes.
+1. **Single source of truth is SQLite (`orchestrator.db`).** All plans, task specifications, dependency edges, statuses, and note histories live in SQLite via `PlanStore`.
+2. **Workers receive task specs in prompt/state.** Code Writer agents operate inside isolated worktrees and do not directly mutate the host `orchestrator.db`.
+3. **Interactive SQLite Planning Agent.** Users and planning agents can freely query, add, edit, reorder, update task statuses, and pick specific tasks to execute against `orchestrator.db`.

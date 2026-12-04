@@ -20,3 +20,8 @@ members = ["projects/rust_cv/python_training"]
 dev = [
     "pytest>=9.1.1",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+

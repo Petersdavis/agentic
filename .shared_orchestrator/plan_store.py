@@ -1,20 +1,17 @@
-"""Unified SQLite plan/task store, JSON-to-SQLite migration, validation, and compatibility bridge.
+"""Unified SQLite plan and task store built on `OrchestratorStore`.
 
-Replaces fragmented `plan/progress.json` + `plan/tasks/*.json` workflows with a single
-SQLite source of truth (`plans`, `tasks`, `task_dependencies`, `task_notes`,
-`plan_migration_provenance`) while keeping legacy JSON readers/writers synchronized.
+Manages the canonical SQLite plan schema (`plans`, `tasks`, `task_dependencies`,
+`task_notes`) with atomic transactions, rich task manipulation, validation,
+and direct SQL execution helpers for interactive planning agents.
 """
 
 from __future__ import annotations
 
-import argparse
-import hashlib
 import json
-import os
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 from store import OrchestratorStore, bootstrap_store, utc_now_iso
 
@@ -25,77 +22,13 @@ _CORE_TASK_KEYS = frozenset(
 )
 
 
-def _sha256_bytes(raw: bytes) -> str:
-    return hashlib.sha256(raw).hexdigest()
-
-
-def _sha256_file(path: Path) -> str:
-    return _sha256_bytes(path.read_bytes())
-
-
-def derive_plan_id(
-    progress_file: Optional[str | Path] = None,
-    project_name: Optional[str] = None,
-) -> str:
-    """Derive a stable plan identifier from project name or progress.json path."""
+def derive_plan_id(project_name: Optional[str] = None) -> str:
+    """Derive a stable slugified plan identifier from a project or plan name."""
     if project_name and str(project_name).strip():
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(project_name).strip()).strip("-").lower()
         if slug:
             return slug
-
-    if progress_file is not None:
-        p = Path(progress_file).resolve()
-        if p.exists():
-            try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-                proj = str(data.get("project") or "").strip()
-                if proj:
-                    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", proj).strip("-").lower()
-                    if slug:
-                        return slug
-            except Exception:
-                pass
-        # Typically <repo>/plan/progress.json -> repo name
-        parent_name = p.parent.parent.name if p.parent.name == "plan" else p.parent.name
-        slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", parent_name).strip("-").lower()
-        if slug:
-            return slug
-
     return "default"
-
-
-def _topological_sort_tasks(tasks: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Deterministically order historical tasks so prerequisites precede dependents."""
-    if not tasks:
-        return []
-    by_id = {str(t["id"]): t for t in tasks if t.get("id")}
-    in_degree: Dict[str, int] = {tid: 0 for tid in by_id}
-    dependents: Dict[str, List[str]] = {tid: [] for tid in by_id}
-
-    for tid, task in by_id.items():
-        for dep in task.get("depends_on") or []:
-            dep_str = str(dep)
-            if dep_str in by_id and dep_str != tid:
-                in_degree[tid] += 1
-                dependents[dep_str].append(tid)
-
-    ready = sorted([tid for tid, deg in in_degree.items() if deg == 0])
-    ordered_ids: List[str] = []
-    while ready:
-        current = ready.pop(0)
-        ordered_ids.append(current)
-        for nxt in sorted(dependents[current]):
-            in_degree[nxt] -= 1
-            if in_degree[nxt] == 0:
-                ready.append(nxt)
-                ready.sort()
-
-    # Append any cycle participants in deterministic ID order so nothing is dropped
-    if len(ordered_ids) < len(by_id):
-        remaining = sorted(tid for tid in by_id if tid not in set(ordered_ids))
-        ordered_ids.extend(remaining)
-
-    return [by_id[tid] for tid in ordered_ids]
 
 
 class PlanStore:
@@ -105,8 +38,9 @@ class PlanStore:
         self,
         store: Optional[OrchestratorStore] = None,
         db_path: Optional[str | Path] = None,
+        repo_root: Optional[str | Path] = None,
     ) -> None:
-        self.store = store or bootstrap_store(db_path=db_path)
+        self.store = store or bootstrap_store(db_path=db_path, repo_root=repo_root)
         self.store.sync_builtin_migrations()
 
     def upsert_plan(
@@ -296,13 +230,125 @@ class PlanStore:
                     ).fetchone()
                     eff_pos = int(max_row["max_pos"]) + 1
             else:
-                eff_pos = int(position)
+                eff_pos = max(0, int(position))
 
             self._upsert_task_in_tx(conn, plan_id, task, eff_pos, now, author=author)
+            conn.execute("UPDATE plans SET updated_at = ? WHERE id = ?;", (now, plan_id))
 
         fetched = self.get_task(plan_id, str(task["id"]))
         assert fetched is not None
         return fetched
+
+    def update_task(
+        self,
+        plan_id: str,
+        task_id: str,
+        *,
+        title: Optional[str] = None,
+        phase: Optional[str] = None,
+        status: Optional[str] = None,
+        requirements: Optional[Sequence[str]] = None,
+        context: Optional[Sequence[str]] = None,
+        depends_on: Optional[Sequence[str]] = None,
+        notes: Optional[str] = None,
+        position: Optional[int] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+        author: str = "planning_agent",
+    ) -> Optional[Dict[str, Any]]:
+        """Partially update an existing task's fields and optionally reposition it."""
+        existing = self.get_task(plan_id, task_id)
+        if existing is None:
+            return None
+
+        if status is not None and status not in STANDARD_STATUS_VALUES:
+            raise ValueError(
+                f"Invalid status {status!r}. Expected one of {STANDARD_STATUS_VALUES}."
+            )
+
+        merged = dict(existing)
+        if title is not None:
+            merged["title"] = str(title).strip() or task_id
+        if phase is not None:
+            merged["phase"] = str(phase).strip() or "backlog"
+        if status is not None:
+            merged["status"] = status
+        if requirements is not None:
+            merged["requirements"] = [str(r) for r in requirements]
+        if context is not None:
+            merged["context"] = [str(c) for c in context]
+        if depends_on is not None:
+            merged["depends_on"] = [str(d) for d in depends_on]
+        if notes is not None:
+            merged["notes"] = str(notes)
+        if metadata is not None:
+            for k, v in metadata.items():
+                if k not in _CORE_TASK_KEYS:
+                    merged[k] = v
+
+        if position is not None:
+            all_tasks = self.list_tasks(plan_id)
+            others = [t for t in all_tasks if t["id"] != task_id]
+            clamped = max(0, min(int(position), len(others)))
+            others.insert(clamped, merged)
+            self.replace_plan_tasks(plan_id, others, author=author)
+            return self.get_task(plan_id, task_id)
+
+        return self.upsert_task(plan_id, merged, author=author)
+
+    def delete_task(
+        self,
+        plan_id: str,
+        task_id: str,
+        *,
+        clean_dependencies: bool = True,
+    ) -> bool:
+        """Delete a task from SQLite, optionally clean reverse dependencies, and compact positions."""
+        now = utc_now_iso()
+        with self.store.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM tasks WHERE plan_id = ? AND id = ?;",
+                (plan_id, task_id),
+            )
+            if cur.rowcount == 0:
+                return False
+            if clean_dependencies:
+                conn.execute(
+                    "DELETE FROM task_dependencies WHERE plan_id = ? AND depends_on_id = ?;",
+                    (plan_id, task_id),
+                )
+            remaining = conn.execute(
+                "SELECT id FROM tasks WHERE plan_id = ? ORDER BY position ASC, id ASC;",
+                (plan_id,),
+            ).fetchall()
+            for idx, r in enumerate(remaining):
+                conn.execute(
+                    "UPDATE tasks SET position = ? WHERE plan_id = ? AND id = ?;",
+                    (idx, plan_id, str(r["id"])),
+                )
+            conn.execute("UPDATE plans SET updated_at = ? WHERE id = ?;", (now, plan_id))
+        return True
+
+    def reorder_tasks(
+        self,
+        plan_id: str,
+        ordered_task_ids: Sequence[str],
+        *,
+        author: str = "planning_agent",
+    ) -> List[Dict[str, Any]]:
+        """Place `ordered_task_ids` first in exact sequence followed by any remaining tasks."""
+        all_tasks = self.list_tasks(plan_id)
+        by_id = {t["id"]: t for t in all_tasks}
+        seen: set[str] = set()
+        reordered: List[Dict[str, Any]] = []
+        for tid in ordered_task_ids:
+            if tid in by_id and tid not in seen:
+                reordered.append(by_id[tid])
+                seen.add(tid)
+        for t in all_tasks:
+            if t["id"] not in seen:
+                reordered.append(t)
+                seen.add(t["id"])
+        return self.replace_plan_tasks(plan_id, reordered, author=author)
 
     def replace_plan_tasks(
         self,
@@ -357,6 +403,10 @@ class PlanStore:
         author: str = "orchestrator",
     ) -> Optional[Dict[str, Any]]:
         """Atomically update task status and/or notes and record note history."""
+        if status is not None and status not in STANDARD_STATUS_VALUES:
+            raise ValueError(
+                f"Invalid status {status!r}. Expected one of {STANDARD_STATUS_VALUES}."
+            )
         now = utc_now_iso()
         with self.store.transaction() as conn:
             row = conn.execute(
@@ -423,6 +473,7 @@ class PlanStore:
                     "context": json.loads(row["context_json"] or "[]"),
                     "depends_on": deps_by_task.get(tid, []),
                     "notes": str(row["notes"]),
+                    "position": int(row["position"]),
                 }
             )
             hydrated.append(task_obj)
@@ -477,73 +528,8 @@ class PlanStore:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    def record_provenance(
-        self,
-        plan_id: str,
-        *,
-        source_file: str,
-        source_kind: str,
-        source_sha256: str,
-        task_id: Optional[str] = None,
-        records_migrated: int = 1,
-        details: Optional[Dict[str, Any]] = None,
-    ) -> int:
-        with self.store.transaction() as conn:
-            cur = conn.execute(
-                """
-                INSERT INTO plan_migration_provenance (
-                    plan_id, task_id, source_file, source_kind,
-                    source_sha256, records_migrated, details_json, migrated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
-                """,
-                (
-                    plan_id,
-                    task_id,
-                    source_file,
-                    source_kind,
-                    source_sha256,
-                    int(records_migrated),
-                    json.dumps(details or {}),
-                    utc_now_iso(),
-                ),
-            )
-            return int(cur.lastrowid or 0)
-
-    def get_migration_provenance(self, plan_id: str) -> List[Dict[str, Any]]:
-        with self.store.connection() as conn:
-            rows = conn.execute(
-                """
-                SELECT * FROM plan_migration_provenance
-                WHERE plan_id = ?
-                ORDER BY id ASC;
-                """,
-                (plan_id,),
-            ).fetchall()
-            out: List[Dict[str, Any]] = []
-            for r in rows:
-                d = dict(r)
-                d["details"] = json.loads(d.get("details_json") or "{}")
-                out.append(d)
-            return out
-
-    def get_latest_synced_sha256(self, plan_id: str, source_file: str) -> Optional[str]:
-        with self.store.connection() as conn:
-            row = conn.execute(
-                """
-                SELECT source_sha256
-                FROM plan_migration_provenance
-                WHERE plan_id = ?
-                  AND source_file = ?
-                  AND source_kind IN ('progress_json', 'sync', 'export')
-                ORDER BY id DESC
-                LIMIT 1;
-                """,
-                (plan_id, source_file),
-            ).fetchone()
-            return str(row["source_sha256"]) if row else None
-
     def export_to_dict(self, plan_id: str) -> Dict[str, Any]:
-        """Serialize a plan and its ordered tasks back into canonical progress.json format."""
+        """Return an in-memory dictionary view of a plan and its ordered tasks."""
         plan = self.get_plan(plan_id)
         if plan is None:
             raise KeyError(f"Plan '{plan_id}' does not exist in SQLite store.")
@@ -560,200 +546,83 @@ class PlanStore:
         payload["tasks"] = tasks
         return payload
 
-    def export_to_progress_json(self, plan_id: str, progress_file: str | Path) -> Path:
-        """Atomically write a SQLite plan to `progress.json` and record export provenance."""
-        target = Path(progress_file).resolve()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        payload = self.export_to_dict(plan_id)
-        serialized = json.dumps(payload, indent=2) + "\n"
-        tmp_path = target.with_suffix(target.suffix + ".tmp")
-        tmp_path.write_text(serialized, encoding="utf-8")
-        os.replace(tmp_path, target)
+    def execute_sql(
+        self,
+        sql: str,
+        params: Optional[Sequence[Any]] = None,
+    ) -> Dict[str, Any]:
+        """Execute SQL statement(s) atomically against the SQLite database."""
+        cleaned = (sql or "").strip()
+        if not cleaned:
+            raise ValueError("SQL query must be non-empty.")
 
-        sha = _sha256_bytes(serialized.encode("utf-8"))
-        self.record_provenance(
-            plan_id,
-            source_file=str(target),
-            source_kind="export",
-            source_sha256=sha,
-            records_migrated=len(payload["tasks"]),
-        )
-        return target
-
-
-def _merge_task_dicts(authoritative: Dict[str, Any], supplemental: Dict[str, Any]) -> Dict[str, Any]:
-    """Merge supplemental `tasks/<id>.json` metadata into authoritative `progress.json` entry."""
-    merged = dict(supplemental)
-    for k, v in authoritative.items():
-        if k in ("requirements", "context") and not v and supplemental.get(k):
-            merged[k] = supplemental[k]
-        elif k == "notes" and not str(v or "").strip() and str(supplemental.get("notes") or "").strip():
-            merged["notes"] = supplemental["notes"]
-        else:
-            merged[k] = v
-    return merged
-
-
-def migrate_json_plan_to_sqlite(
-    progress_file: Optional[str | Path] = None,
-    *,
-    tasks_dir: Optional[str | Path] = None,
-    store: Optional[OrchestratorStore] = None,
-    db_path: Optional[str | Path] = None,
-    plan_id: Optional[str] = None,
-    include_tasks_dir: bool = True,
-) -> Dict[str, Any]:
-    """Migrate `progress.json` and optional `tasks/*.json` (+ `tasks/done/*.json`) into SQLite.
-
-    Preserves:
-      - Exact relative order of all tasks listed in `progress.json`.
-      - Historical completed tasks from `tasks/*.json` / `tasks/done/*.json` (topologically
-        ordered ahead of `progress.json` tasks so dependencies resolve cleanly).
-      - All task IDs, phases, statuses, requirements, context globs, notes, and custom metadata.
-      - Full migration provenance (source file, kind, SHA-256, record counts).
-    """
-    p_path = Path(progress_file).resolve() if progress_file else None
-    t_dir = Path(tasks_dir).resolve() if tasks_dir else (p_path.parent / "tasks" if p_path else None)
-
-    plan_store = PlanStore(store=store, db_path=db_path or (p_path.parent / "orchestrator.db" if p_path else None))
-
-    progress_data: Dict[str, Any] = {}
-    progress_tasks: List[Dict[str, Any]] = []
-    provenance_items: List[Dict[str, Any]] = []
-
-    if p_path and p_path.is_file():
-        raw_bytes = p_path.read_bytes()
-        progress_data = json.loads(raw_bytes.decode("utf-8"))
-        progress_tasks = list(progress_data.get("tasks") or [])
-        provenance_items.append(
-            {
-                "source_file": str(p_path),
-                "source_kind": "progress_json",
-                "source_sha256": _sha256_bytes(raw_bytes),
-                "task_id": None,
-                "records_migrated": len(progress_tasks),
-            }
-        )
-
-    supplemental_by_id: Dict[str, Dict[str, Any]] = {}
-    if include_tasks_dir and t_dir and t_dir.is_dir():
-        for json_file in sorted(t_dir.glob("*.json")):
-            raw_b = json_file.read_bytes()
-            obj = json.loads(raw_b.decode("utf-8"))
-            tid = str(obj.get("id") or json_file.stem).strip()
-            obj["id"] = tid
-            supplemental_by_id[tid] = obj
-            provenance_items.append(
-                {
-                    "source_file": str(json_file),
-                    "source_kind": "task_json",
-                    "source_sha256": _sha256_bytes(raw_b),
-                    "task_id": tid,
-                    "records_migrated": 1,
-                }
-            )
-
-        done_dir = t_dir / "done"
-        if done_dir.is_dir():
-            for json_file in sorted(done_dir.glob("*.json")):
-                raw_b = json_file.read_bytes()
-                obj = json.loads(raw_b.decode("utf-8"))
-                tid = str(obj.get("id") or json_file.stem).strip()
-                obj["id"] = tid
-                obj.setdefault("status", "done")
-                if tid not in supplemental_by_id:
-                    supplemental_by_id[tid] = obj
-                provenance_items.append(
-                    {
-                        "source_file": str(json_file),
-                        "source_kind": "done_task_json",
-                        "source_sha256": _sha256_bytes(raw_b),
-                        "task_id": tid,
-                        "records_migrated": 1,
+        bound_params = tuple(params or ())
+        with self.store.transaction() as conn:
+            if bound_params:
+                cur = conn.execute(cleaned, bound_params)
+                if cur.description is not None:
+                    cols = [col[0] for col in cur.description]
+                    fetched = [dict(r) for r in cur.fetchall()]
+                    return {
+                        "columns": cols,
+                        "rows": fetched,
+                        "rowcount": len(fetched),
                     }
-                )
+                return {
+                    "columns": [],
+                    "rows": [],
+                    "rowcount": cur.rowcount if cur.rowcount >= 0 else 0,
+                }
 
-    eff_project = str(progress_data.get("project") or "").strip() or derive_plan_id(p_path, plan_id)
-    eff_plan_id = plan_id or derive_plan_id(p_path, eff_project)
+            # Support multi-statement SQL blocks (even on a single line) when no positional params are bound
+            statements: List[str] = []
+            buf: List[str] = []
+            for ch in cleaned:
+                buf.append(ch)
+                if ch == ";":
+                    candidate = "".join(buf)
+                    if sqlite3.complete_statement(candidate):
+                        stmt_clean = candidate.strip()
+                        if stmt_clean and stmt_clean != ";":
+                            statements.append(stmt_clean)
+                        buf.clear()
+            if buf:
+                rem = "".join(buf).strip()
+                if rem and not all(
+                    not ln.strip() or ln.strip().startswith("--")
+                    for ln in rem.splitlines()
+                ):
+                    statements.append(rem)
+            if not statements:
+                statements = [cleaned]
 
-    extra_plan_meta = {
-        k: v
-        for k, v in progress_data.items()
-        if k not in {"project", "title", "description", "status_values", "tasks"}
-    }
+            last_cols: List[str] = []
+            last_rows: List[Dict[str, Any]] = []
+            total_rowcount = 0
+            for stmt in statements:
+                cur = conn.execute(stmt)
+                if cur.description is not None:
+                    last_cols = [col[0] for col in cur.description]
+                    last_rows = [dict(r) for r in cur.fetchall()]
+                    total_rowcount = len(last_rows)
+                elif cur.rowcount and cur.rowcount > 0:
+                    total_rowcount += cur.rowcount
 
-    plan_store.upsert_plan(
-        eff_plan_id,
-        project=eff_project,
-        title=str(progress_data.get("title") or ""),
-        description=str(progress_data.get("description") or ""),
-        status_values=progress_data.get("status_values") or STANDARD_STATUS_VALUES,
-        source_path=str(p_path) if p_path else None,
-        metadata=extra_plan_meta,
-    )
-
-    progress_ids_ordered: List[str] = []
-    merged_progress_tasks: List[Dict[str, Any]] = []
-    seen_progress_ids: set[str] = set()
-    for pt in progress_tasks:
-        tid = str(pt["id"]).strip()
-        if tid in seen_progress_ids:
-            continue
-        seen_progress_ids.add(tid)
-        progress_ids_ordered.append(tid)
-        if tid in supplemental_by_id:
-            merged_progress_tasks.append(_merge_task_dicts(pt, supplemental_by_id[tid]))
-        else:
-            merged_progress_tasks.append(dict(pt))
-
-    extra_tasks = [t for tid, t in supplemental_by_id.items() if tid not in seen_progress_ids]
-    done_extras = _topological_sort_tasks([t for t in extra_tasks if t.get("status") == "done"])
-    pending_extras = _topological_sort_tasks([t for t in extra_tasks if t.get("status") != "done"])
-
-    unified_ordered_tasks = done_extras + merged_progress_tasks + pending_extras
-    stored_tasks = plan_store.replace_plan_tasks(
-        eff_plan_id,
-        unified_ordered_tasks,
-        project=eff_project,
-        author="migration",
-    )
-
-    for prov in provenance_items:
-        plan_store.record_provenance(
-            eff_plan_id,
-            source_file=prov["source_file"],
-            source_kind=prov["source_kind"],
-            source_sha256=prov["source_sha256"],
-            task_id=prov["task_id"],
-            records_migrated=prov["records_migrated"],
-        )
-
-    validation = validate_migrated_plan(
-        plan_store,
-        eff_plan_id,
-        expected_progress_order=progress_ids_ordered,
-        expected_all_ids=seen_progress_ids | set(supplemental_by_id.keys()),
-    )
-
-    return {
-        "plan_id": eff_plan_id,
-        "project": eff_project,
-        "tasks_migrated": len(stored_tasks),
-        "progress_tasks_count": len(merged_progress_tasks),
-        "supplemental_tasks_count": len(extra_tasks),
-        "provenance_records": len(provenance_items),
-        "validation": validation,
-    }
+            return {
+                "columns": last_cols,
+                "rows": last_rows,
+                "rowcount": total_rowcount,
+            }
 
 
-def validate_migrated_plan(
+def validate_plan(
     plan_store: PlanStore,
     plan_id: str,
     *,
-    expected_progress_order: Optional[Sequence[str]] = None,
+    expected_order: Optional[Sequence[str]] = None,
     expected_all_ids: Optional[set[str]] = None,
 ) -> Dict[str, Any]:
-    """Validate that a SQLite plan has intact ordering, zero data loss, and valid metadata."""
+    """Validate that a SQLite plan has intact ordering, unique IDs, and valid dependencies."""
     errors: List[str] = []
     warnings: List[str] = []
 
@@ -771,15 +640,15 @@ def validate_migrated_plan(
     if expected_all_ids is not None:
         missing = sorted(expected_all_ids - stored_id_set)
         if missing:
-            errors.append(f"Lost task IDs during migration: {missing}")
+            errors.append(f"Missing expected task IDs: {missing}")
 
-    if expected_progress_order is not None:
-        expected_list = list(expected_progress_order)
+    if expected_order is not None:
+        expected_list = list(expected_order)
         expected_set = set(expected_list)
         actual_subsequence = [tid for tid in stored_ids if tid in expected_set]
         if actual_subsequence != expected_list:
             errors.append(
-                f"Task relative ordering changed unexpectedly: expected {expected_list}, got {actual_subsequence}"
+                f"Task relative ordering mismatch: expected {expected_list}, got {actual_subsequence}"
             )
 
     for task in stored_tasks:
@@ -796,60 +665,3 @@ def validate_migrated_plan(
         "errors": errors,
         "warnings": warnings,
     }
-
-
-def sync_progress_json_to_sqlite_if_changed(
-    progress_file: str | Path,
-    store: Optional[OrchestratorStore] = None,
-    include_tasks_dir: bool = False,
-) -> Tuple[PlanStore, str]:
-    """Ensure SQLite `PlanStore` reflects any external changes made to `progress.json`."""
-    p_path = Path(progress_file).resolve()
-    db_target = p_path.parent / "orchestrator.db"
-    plan_store = PlanStore(store=store, db_path=None if store is not None else db_target)
-    plan_id = derive_plan_id(p_path)
-
-    if p_path.is_file():
-        current_sha = _sha256_file(p_path)
-        last_sha = plan_store.get_latest_synced_sha256(plan_id, str(p_path))
-        if last_sha != current_sha or plan_store.get_plan(plan_id) is None:
-            migrate_json_plan_to_sqlite(
-                p_path,
-                store=plan_store.store,
-                plan_id=plan_id,
-                include_tasks_dir=include_tasks_dir,
-            )
-
-    return plan_store, plan_id
-
-
-def _cli() -> None:
-    parser = argparse.ArgumentParser(description="SQLite Plan Migration & Validation Tool")
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    mig = sub.add_parser("migrate", help="Migrate progress.json + tasks/*.json into SQLite")
-    mig.add_argument("progress_file", help="Path to progress.json")
-    mig.add_argument("--db", default=None, help="Optional custom SQLite DB path")
-    mig.add_argument("--no-tasks-dir", action="store_true", help="Ignore plan/tasks/*.json")
-
-    exp = sub.add_parser("export", help="Export SQLite plan to progress.json")
-    exp.add_argument("plan_id", help="Plan ID in SQLite")
-    exp.add_argument("output_file", help="Target progress.json path")
-    exp.add_argument("--db", required=True, help="Path to SQLite DB")
-
-    args = parser.parse_args()
-    if args.command == "migrate":
-        report = migrate_json_plan_to_sqlite(
-            args.progress_file,
-            db_path=args.db,
-            include_tasks_dir=not args.no_tasks_dir,
-        )
-        print(json.dumps(report, indent=2))
-    elif args.command == "export":
-        ps = PlanStore(db_path=args.db)
-        out = ps.export_to_progress_json(args.plan_id, args.output_file)
-        print(f"Exported plan '{args.plan_id}' to {out}")
-
-
-if __name__ == "__main__":
-    _cli()

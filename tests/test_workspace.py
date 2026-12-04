@@ -130,9 +130,9 @@ def test_workspace_git_works_in_container():
             mgr.teardown(ws)
 
 
-def test_merge_with_concurrent_progress_json_changes_and_worktree_recovery():
+def test_merge_with_concurrent_repo_changes_and_worktree_recovery():
     """Regression test: planner commits before provision, and merge succeeds even if both
-    the orchestrator (in repo_root) and the worker (in the worktree) modify plan/progress.json.
+    the orchestrator (in repo_root) and the worker (in the worktree) modify shared files.
     """
     with tempfile.TemporaryDirectory() as tmpdir:
         base = Path(tmpdir)
@@ -140,32 +140,22 @@ def test_merge_with_concurrent_progress_json_changes_and_worktree_recovery():
         repo_dir.mkdir()
         _init_temp_git_repo(repo_dir)
 
-        plan_dir = repo_dir / "plan"
-        plan_dir.mkdir()
-        progress_file = plan_dir / "progress.json"
-        progress_file.write_text('{"tasks": [{"id": "t1", "status": "in_progress"}]}\n', encoding="utf-8")
+        notes_file = repo_dir / "NOTES.md"
+        notes_file.write_text("# Task t1: in_progress\n", encoding="utf-8")
 
         mgr = WorkspaceManager(repo_root=repo_dir)
-        # Planner commits its changes before provisioning
         assert mgr.commit_repo_changes("chore(plan): start task 't1'")
 
         ws = mgr.provision(task_id="t1")
-        # Worktree has the committed progress.json from planner
-        assert (ws.worktree_path / "plan" / "progress.json").exists()
+        assert (ws.worktree_path / "NOTES.md").exists()
 
-        # Worker modifies code AND plan/progress.json inside the worktree
+        # Worker modifies code AND NOTES.md inside the worktree
         (ws.worktree_path / "RolloutGate.java").write_text("public class RolloutGate {}\n", encoding="utf-8")
-        (ws.worktree_path / "plan" / "progress.json").write_text(
-            '{"tasks": [{"id": "t1", "status": "done", "notes": "worker note"}]}\n',
-            encoding="utf-8",
-        )
+        (ws.worktree_path / "NOTES.md").write_text("# Task t1: worker update\n", encoding="utf-8")
         mgr.commit_worktree_changes(ws, "feat(t1): implement rollout gate")
 
-        # Meanwhile orchestrator updates plan/progress.json in repo_root (status="review")
-        progress_file.write_text(
-            '{"tasks": [{"id": "t1", "status": "review", "notes": "Attempt 1"}]}\n',
-            encoding="utf-8",
-        )
+        # Meanwhile orchestrator updates NOTES.md in repo_root
+        notes_file.write_text("# Task t1: review\n", encoding="utf-8")
 
         # Also verify ensure_worktree restores worktree if directory was removed before merge
         import shutil
@@ -175,7 +165,7 @@ def test_merge_with_concurrent_progress_json_changes_and_worktree_recovery():
         assert ws.worktree_path.exists()
         assert (ws.worktree_path / "RolloutGate.java").exists()
 
-        # Merge and teardown must succeed without conflict on plan/progress.json
+        # Merge and teardown must succeed without conflict
         summary = mgr.merge_and_teardown(ws)
         assert "Merged 'task/t1' into 'main'" in summary
         assert not ws.worktree_path.exists()

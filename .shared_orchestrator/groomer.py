@@ -82,7 +82,7 @@ def extract_json_block(text: str) -> Optional[dict]:
 
 def groomer_node_exec(
     state: AgentState,
-    progress_file: Path,
+    plan_id: str,
     telemetry: Optional[Any] = None,
     store: Optional[Any] = None,
 ) -> Dict[str, Any]:
@@ -90,18 +90,27 @@ def groomer_node_exec(
     # If looping back with prior proposed plan and human feedback, apply approved plan updates first
     proposed_plan = state.get("proposed_plan")
     human_feedback = state.get("groomer_feedback", "").strip()
+    target_ids = list(state.get("target_task_ids") or [])
     if proposed_plan and not proposed_plan.get("applied") and human_feedback:
-        apply_proposed_plan(progress_file, proposed_plan, store=store)
+        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
+        if target_ids and expanded:
+            updated_targets: List[str] = []
+            for tid in target_ids:
+                updated_targets.extend(expanded.get(tid, [tid]))
+            target_ids = updated_targets
 
-    data = load_plan_data(progress_file, store=store)
+    data = load_plan_data(plan_id, store=store)
     if data is None:
         return {
             "logs": state.get("logs", [])
-            + ["[Groomer] No plan found in SQLite or progress.json; skipping grooming pre-flight."],
+            + ["[Groomer] No plan found in SQLite; skipping grooming pre-flight."],
         }
     tasks = data.get("tasks", [])
 
     pending_tasks = [t for t in tasks if t.get("status") == "pending"]
+    if target_ids:
+        target_set = set(target_ids)
+        pending_tasks = [t for t in pending_tasks if t.get("id") in target_set]
     all_task_ids = {t["id"] for t in tasks}
 
     # Parse prior human feedback if looping back from human_review
@@ -134,9 +143,9 @@ def groomer_node_exec(
                     "phase": t.get("phase", "backlog"),
                     "status": t.get("status"),
                     "depends_on": t.get("depends_on", []),
-                    "requirements": read_task_spec(t["id"], str(progress_file)).get("requirements")
+                    "requirements": read_task_spec(t["id"], plan_id, store=store).get("requirements")
                     or t.get("requirements", []),
-                    "context": read_task_spec(t["id"], str(progress_file)).get("context")
+                    "context": read_task_spec(t["id"], plan_id, store=store).get("context")
                     or t.get("context", []),
                 }
                 for t in pending_tasks
@@ -182,7 +191,7 @@ def groomer_node_exec(
         # Deterministic baseline validation (offline / tests fallback)
         for task in pending_tasks:
             task_id = task["id"]
-            spec = read_task_spec(task_id, str(progress_file))
+            spec = read_task_spec(task_id, plan_id, store=store)
             reqs = spec.get("requirements") or task.get("requirements") or []
             context = spec.get("context") or task.get("context") or []
             deps = task.get("depends_on", [])

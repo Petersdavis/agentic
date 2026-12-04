@@ -7,13 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from plan_store import (
-    PlanStore,
-    STANDARD_STATUS_VALUES,
-    derive_plan_id,
-    migrate_json_plan_to_sqlite,
-    sync_progress_json_to_sqlite_if_changed,
-)
+from plan_store import PlanStore, derive_plan_id
 from store import OrchestratorStore, bootstrap_store, utc_now_iso
 
 
@@ -78,35 +72,15 @@ class ProjectRegistry:
         proj_path = Path(path).resolve()
         proj_id = slugify_project_id(name)
         eff_image = default_image or infer_default_docker_image(proj_path)
-        progress_file = proj_path / "plan" / "progress.json"
-
-        plan_id = derive_plan_id(progress_file if progress_file.is_file() else None, proj_id)
+        plan_id = derive_plan_id(proj_id)
         eff_desc = description.strip()
 
-        if sync_plan and progress_file.is_file():
-            try:
-                raw_json = json.loads(progress_file.read_text(encoding="utf-8"))
-                if not eff_desc and raw_json.get("description"):
-                    eff_desc = str(raw_json["description"]).strip()
-                sync_progress_json_to_sqlite_if_changed(
-                    progress_file,
-                    store=self.store,
-                    include_tasks_dir=(proj_path / "plan" / "tasks").is_dir(),
-                )
-            except Exception:
-                self.plan_store.upsert_plan(
-                    plan_id,
-                    project=proj_id,
-                    description=eff_desc,
-                    source_path=str(progress_file),
-                )
-        else:
-            self.plan_store.upsert_plan(
-                plan_id,
-                project=proj_id,
-                description=eff_desc,
-                source_path=str(progress_file),
-            )
+        self.plan_store.upsert_plan(
+            plan_id,
+            project=proj_id,
+            description=eff_desc,
+            source_path=str(proj_path / "plan"),
+        )
 
         now = utc_now_iso()
         meta_json = json.dumps(metadata or {})
@@ -170,16 +144,6 @@ class ProjectRegistry:
                 encoding="utf-8",
             )
 
-        progress_file = plan_dir / "progress.json"
-        if not progress_file.exists():
-            initial_payload = {
-                "project": slug,
-                "description": description.strip(),
-                "status_values": list(STANDARD_STATUS_VALUES),
-                "tasks": [],
-            }
-            progress_file.write_text(json.dumps(initial_payload, indent=2) + "\n", encoding="utf-8")
-
         return self.register_project(
             name=name.strip(),
             path=proj_dir,
@@ -190,7 +154,7 @@ class ProjectRegistry:
 
     def discover_projects(self, include_root: bool = True) -> List[Dict[str, Any]]:
         """Auto-discover workspace root and `projects/*` directories into the SQLite registry."""
-        if include_root and (self.workspace_root / "plan" / "progress.json").is_file():
+        if include_root and (self.workspace_root / "plan").is_dir():
             self.register_project(
                 name=self.workspace_root.name,
                 path=self.workspace_root,
@@ -205,12 +169,6 @@ class ProjectRegistry:
                 # Skip if path already registered under another name
                 existing_by_path = self.get_project_by_path(child)
                 if existing_by_path is not None:
-                    if (child / "plan" / "progress.json").is_file():
-                        sync_progress_json_to_sqlite_if_changed(
-                            child / "plan" / "progress.json",
-                            store=self.store,
-                            include_tasks_dir=(child / "plan" / "tasks").is_dir(),
-                        )
                     continue
                 self.register_project(
                     name=child.name,
@@ -293,11 +251,6 @@ class ProjectRegistry:
             raise KeyError(f"Unknown project: '{project_id_or_name}'")
         plan_id = proj.get("plan_id") or proj["id"]
 
-        # Ensure latest progress.json edits on disk are reflected before querying
-        progress_path = Path(proj["path"]) / "plan" / "progress.json"
-        if progress_path.is_file():
-            sync_progress_json_to_sqlite_if_changed(progress_path, store=self.store)
-
         all_tasks = self.plan_store.list_tasks(plan_id)
         done_ids = {t["id"] for t in all_tasks if t.get("status") == "done"}
 
@@ -332,4 +285,42 @@ def format_pending_tasks_summary(pending_tasks: List[Dict[str, Any]]) -> str:
             f"  {idx}. [{readiness}] {tid} ({phase}): {title} "
             f"[{len(reqs)} req(s)]{first_req}"
         )
+    return "\n".join(lines)
+
+
+def format_plan_tasks_table(
+    tasks: List[Dict[str, Any]],
+    *,
+    selected_task_ids: Optional[List[str]] = None,
+) -> str:
+    """Format all tasks in a plan with index, status badge, readiness, and selection markers."""
+    if not tasks:
+        return "  (No tasks in SQLite plan)"
+
+    done_ids = {t["id"] for t in tasks if t.get("status") == "done"}
+    selected_set = set(selected_task_ids or [])
+    status_badges = {
+        "pending": "⏳ pending",
+        "in_progress": "🔄 in_progress",
+        "blocked": "🛑 blocked",
+        "review": "🔍 review",
+        "done": "✅ done",
+    }
+
+    lines: List[str] = []
+    for idx, task in enumerate(tasks, start=1):
+        tid = task["id"]
+        status = str(task.get("status") or "pending")
+        badge = status_badges.get(status, status)
+        pick_mark = "🎯 " if tid in selected_set else "   "
+        phase = task.get("phase") or "backlog"
+        title = task.get("title") or tid
+        deps = task.get("depends_on") or []
+        unmet = [d for d in deps if d not in done_ids]
+        dep_note = ""
+        if status == "pending" and unmet:
+            dep_note = f" (waiting on: {', '.join(unmet)})"
+        elif deps:
+            dep_note = f" (deps: {', '.join(deps)})"
+        lines.append(f"{pick_mark}{idx:>2}. [{badge}] {tid} ({phase}) — {title}{dep_note}")
     return "\n".join(lines)

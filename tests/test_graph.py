@@ -1,17 +1,17 @@
-import json
 import subprocess
 import tempfile
 from pathlib import Path
 
-import pytest
 from graph import (
-    AgentState,
+    END,
     OrchestratorEngine,
     create_orchestrator_graph,
-    should_continue_reviewer,
+    get_task_by_id,
     should_continue_planner,
-    END,
+    should_continue_reviewer,
+    update_task_progress,
 )
+from plan_store import PlanStore
 from workspace import WorkspaceManager
 
 
@@ -26,12 +26,10 @@ def _init_git_repo(repo_dir: Path) -> None:
 
 
 def test_should_continue_routing():
-    # Reviewer routing
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "APPROVED"}) == "planner"
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "REJECTED"}) == "code_writer"
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "BLOCKED"}) == END
 
-    # Planner routing
     assert should_continue_planner({"current_task_id": "task-1", "review_status": "PENDING"}) == "code_writer"
     assert should_continue_planner({"current_task_id": "", "review_status": "COMPLETED"}) == END
 
@@ -45,27 +43,24 @@ def test_graph_approval_flow():
         repo_dir.mkdir()
         _init_git_repo(repo_dir)
 
-        # Setup progress.json
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "repo"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(
+            plan_id,
+            {
+                "id": "t1",
+                "title": "Task 1",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Create file t1.txt"],
+                "context": ["t1.txt"],
+                "notes": "",
+            },
+        )
 
-        progress_data = {
-            "tasks": [
-                {
-                    "id": "t1",
-                    "title": "Task 1",
-                    "status": "pending",
-                    "depends_on": [],
-                    "requirements": ["Create file t1.txt"],
-                    "context": ["t1.txt"],
-                    "notes": "",
-                }
-            ]
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
-
-        # Validation runner that simulates successful code writing
         def mock_writer(ws, spec, attempts, feedback):
             (ws.worktree_path / "t1.txt").write_text("done!", encoding="utf-8")
             return "Validation tests passed."
@@ -73,21 +68,17 @@ def test_graph_approval_flow():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=mock_writer,
         )
 
-        final_state = app.invoke({"logs": []})
+        app.invoke({"logs": []})
 
-        # Check task completed and merged into main
         assert (repo_dir / "t1.txt").exists()
         assert (repo_dir / "t1.txt").read_text(encoding="utf-8") == "done!"
-
-        # Check progress.json marked done
-        with open(progress_file, "r", encoding="utf-8") as f:
-            updated_progress = json.load(f)
-        assert updated_progress["tasks"][0]["status"] == "done"
+        assert ps.get_task(plan_id, "t1")["status"] == "done"
 
 
 def test_graph_circuit_breaker():
@@ -101,25 +92,24 @@ def test_graph_circuit_breaker():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "repo"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(
+            plan_id,
+            {
+                "id": "failing-task",
+                "title": "Failing Task",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Pass impossible test"],
+                "context": [],
+                "notes": "",
+            },
+        )
 
-        progress_data = {
-            "tasks": [
-                {
-                    "id": "failing-task",
-                    "title": "Failing Task",
-                    "status": "pending",
-                    "depends_on": [],
-                    "requirements": ["Pass impossible test"],
-                    "context": [],
-                    "notes": "",
-                }
-            ]
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
-
-        # Runner that simulates failing validation
         attempt_log = []
+
         def failing_writer(ws, spec, attempts, feedback):
             attempt_log.append(attempts)
             return f"Error: Tests FAILED on attempt {attempts}"
@@ -127,21 +117,17 @@ def test_graph_circuit_breaker():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=failing_writer,
         )
 
         final_state = app.invoke({"logs": []})
 
-        # Verify circuit breaker hit exactly 3 attempts
         assert attempt_log == [1, 2, 3]
         assert final_state.get("review_status") == "BLOCKED"
-
-        # Check progress.json marked blocked
-        with open(progress_file, "r", encoding="utf-8") as f:
-            updated_progress = json.load(f)
-        assert updated_progress["tasks"][0]["status"] == "blocked"
+        assert ps.get_task(plan_id, "failing-task")["status"] == "blocked"
 
 
 def test_reviewer_zero_diff_rejection():
@@ -156,22 +142,28 @@ def test_reviewer_zero_diff_rejection():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
-
-        task_spec = {"id": "empty-task", "title": "Empty Task", "requirements": ["Do something"], "context": [], "status": "pending", "depends_on": []}
-        progress_file.write_text(
-            json.dumps({"tasks": [task_spec]}),
-            encoding="utf-8",
-        )
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "repo"
+        task_spec = {
+            "id": "empty-task",
+            "title": "Empty Task",
+            "requirements": ["Do something"],
+            "context": [],
+            "status": "pending",
+            "depends_on": [],
+        }
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(plan_id, task_spec)
 
         mgr = WorkspaceManager(repo_root=repo_dir)
         ws = mgr.provision("empty-task")
 
         engine = OrchestratorEngine(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
-            validation_runner=None,  # Real mode without mock validation_runner
+            validation_runner=None,
         )
 
         state = {
@@ -181,7 +173,7 @@ def test_reviewer_zero_diff_rejection():
             "workspace_branch": ws.branch_name,
             "base_branch": ws.base_branch,
             "attempt_count": 1,
-            "diff": "",  # ZERO DIFF
+            "diff": "",
             "validation_output": "I explored the workspace and decided to stop.",
             "logs": [],
         }
@@ -204,27 +196,23 @@ def test_execute_worker_tool_anchoring():
 
         project_dir = repo_dir / "projects" / "my_app"
         project_dir.mkdir(parents=True)
-        plan_dir = project_dir / "plan"
-        plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
-        progress_file.write_text(json.dumps({"tasks": []}), encoding="utf-8")
 
         mgr = WorkspaceManager(repo_root=repo_dir)
         ws = mgr.provision("test-anchor")
 
         engine = OrchestratorEngine(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id="my-app",
             workspace_manager=mgr,
         )
 
         from tools import get_coder_tools
+
         tools = get_coder_tools()
         tool_map = {t.name: t for t in tools}
         effective_project_dir = ws.worktree_path / "projects" / "my_app"
         effective_project_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Test write_file creates file inside worktree
         w_res = engine._execute_worker_tool(
             tool_name="write_file",
             tool_args={"path": "hello.txt", "content": "hello world"},
@@ -234,9 +222,8 @@ def test_execute_worker_tool_anchoring():
         )
         assert "Successfully wrote" in w_res
         assert (effective_project_dir / "hello.txt").exists()
-        assert not (project_dir / "hello.txt").exists()  # Main repo untouched
+        assert not (project_dir / "hello.txt").exists()
 
-        # 2. Test read_file reads from worktree
         r_res = engine._execute_worker_tool(
             tool_name="read_file",
             tool_args={"path": "hello.txt"},
@@ -246,7 +233,6 @@ def test_execute_worker_tool_anchoring():
         )
         assert r_res == "hello world"
 
-        # 3. Test execute_command cwd is in worktree project dir
         cmd_res = engine._execute_worker_tool(
             tool_name="execute_command",
             tool_args={"command": "pwd"},
@@ -259,10 +245,8 @@ def test_execute_worker_tool_anchoring():
         mgr.teardown(ws, delete_branch=True)
 
 
-def test_progress_json_single_source_of_truth_without_tasks_dir():
-    """Verify workflow executes completely with progress.json as sole source of truth (no tasks/ directory)."""
-    from graph import get_task_from_progress, run_jq_update_progress
-
+def test_sqlite_plan_single_source_of_truth_and_target_task_selection():
+    """Verify SQLite PlanStore serves as sole source of truth and supports target_task_ids cherry-picking."""
     cache_root = Path.home() / ".cache"
     cache_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache_root) as tmpdir:
@@ -273,12 +257,21 @@ def test_progress_json_single_source_of_truth_without_tasks_dir():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
-
-        # progress.json is completely self-contained
-        progress_data = {
-            "project": "standalone",
-            "tasks": [
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "standalone"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.replace_plan_tasks(
+            plan_id,
+            [
+                {
+                    "id": "skipped-task",
+                    "title": "Skipped Task",
+                    "phase": "01-core",
+                    "status": "pending",
+                    "requirements": ["Should not run when standalone-task is picked"],
+                    "context": ["skipped.txt"],
+                    "depends_on": [],
+                },
                 {
                     "id": "standalone-task",
                     "title": "Standalone Task",
@@ -286,25 +279,21 @@ def test_progress_json_single_source_of_truth_without_tasks_dir():
                     "status": "pending",
                     "requirements": ["Create output.txt with hello"],
                     "context": ["output.txt"],
-                    "depends_on": [],
-                }
+                    "depends_on": ["skipped-task"],
+                },
             ],
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        )
 
-        # 1. Test get_task_from_progress using jq
-        extracted = get_task_from_progress("standalone-task", progress_file)
+        extracted = get_task_by_id("standalone-task", plan_id, store=ps.store)
         assert extracted is not None
-        assert extracted["id"] == "standalone-task"
         assert extracted["requirements"] == ["Create output.txt with hello"]
 
-        # 2. Test run_jq_update_progress for notes
-        run_jq_update_progress("standalone-task", progress_file, notes="initial note")
-        updated_entry = get_task_from_progress("standalone-task", progress_file)
+        update_task_progress("standalone-task", plan_id, notes="initial note", store=ps.store)
+        updated_entry = get_task_by_id("standalone-task", plan_id, store=ps.store)
         assert updated_entry["notes"] == "initial note"
 
-        # 3. Run complete orchestrator graph WITHOUT passing or creating tasks_dir
         received_specs = []
+
         def mock_writer(ws, spec, attempts, feedback):
             received_specs.append(spec)
             (ws.worktree_path / "output.txt").write_text("hello", encoding="utf-8")
@@ -313,29 +302,21 @@ def test_progress_json_single_source_of_truth_without_tasks_dir():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=mock_writer,
         )
 
-        final_state = app.invoke({"logs": []})
+        # Cherry-pick only standalone-task via target_task_ids
+        final_state = app.invoke({"logs": [], "target_task_ids": ["standalone-task"]})
+        assert final_state.get("review_status") == "COMPLETED"
 
-        # Worker received complete task specification from progress.json
         assert len(received_specs) == 1
         assert received_specs[0]["id"] == "standalone-task"
-        assert received_specs[0]["requirements"] == ["Create output.txt with hello"]
-
-        # Changes committed and merged into main
-        assert (repo_dir / "output.txt").exists()
         assert (repo_dir / "output.txt").read_text(encoding="utf-8") == "hello"
 
-        # progress.json updated to done with notes
-        with open(progress_file, "r", encoding="utf-8") as f:
-            final_progress = json.load(f)
-        task_final = final_progress["tasks"][0]
+        task_final = ps.get_task(plan_id, "standalone-task")
         assert task_final["status"] == "done"
         assert "Approved and merged" in task_final.get("notes", "")
-
-        # Verify no plan/tasks directory was required or created
-        assert not (plan_dir / "tasks").exists()
-
+        assert ps.get_task(plan_id, "skipped-task")["status"] == "pending"

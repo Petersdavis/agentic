@@ -92,26 +92,22 @@ def test_orchestrator_logs_suggested_skills_during_graph_execution():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir()
-        progress_file = plan_dir / "progress.json"
-        progress_file.write_text(
-            json.dumps(
-                {
-                    "project": "skills-demo",
-                    "tasks": [
-                        {
-                            "id": "rust-sqlite-bridge",
-                            "title": "Persist Tokio Events to SQLite",
-                            "status": "pending",
-                            "depends_on": [],
-                            "requirements": ["Use rusqlite with WAL pragma inside Tokio service"],
-                            "context": ["src/db.rs"],
-                            "notes": "",
-                        }
-                    ],
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
+        from plan_store import PlanStore
+
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "skills-demo"
+        ps.upsert_plan(plan_id, project=plan_id)
+        ps.upsert_task(
+            plan_id,
+            {
+                "id": "rust-sqlite-bridge",
+                "title": "Persist Tokio Events to SQLite",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Use rusqlite with WAL pragma inside Tokio service"],
+                "context": ["src/db.rs"],
+                "notes": "",
+            },
         )
 
         observed_task_specs: list[dict] = []
@@ -124,7 +120,8 @@ def test_orchestrator_logs_suggested_skills_during_graph_execution():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=mock_writer,
         )

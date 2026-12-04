@@ -79,11 +79,10 @@ docker run --rm \
    - Specifies target files in `context` (e.g. `src/module.py`, `tests/test_module.py`).
 2. **Code Writer Agent**:
    - Spins up ephemeral worktree.
-   - Updates `status` to `in_progress` in `progress.json`.
+   - Updates `status` to `in_progress` in the SQLite plan store.
    - Modifies code and writes tests.
    - Executes validation in `agentic-pdm:latest`.
-   - Records notes in `plan/tasks/<task_id>.json`.
-   - Sets `status` to `review`.
+   - Records notes and sets `status` to `review` in the SQLite plan store.
 3. **Reviewer Agent**:
    - Inspects `git diff`.
    - Runs `docker run ... agentic-pdm:latest pdm run pytest`.

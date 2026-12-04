@@ -193,7 +193,7 @@ def execute_worker_tool(
 def code_writer_node_exec(
     state: AgentState,
     repo_root: Path,
-    progress_file: Path,
+    plan_id: str,
     workspace_manager: WorkspaceManager,
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
@@ -417,7 +417,7 @@ def code_writer_node_exec(
         task_id,
         f"Attempt {attempts}: Executed changes. Validation: {val_output[:200]}",
         status="review",
-        progress_file=str(progress_file),
+        plan_id=plan_id,
         store=store,
     )
 

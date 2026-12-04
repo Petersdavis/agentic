@@ -427,7 +427,7 @@ class WorkspaceManager:
                     f"{checkout_res.stderr.strip()}"
                 )
 
-        # Commit any orchestrator-side updates (e.g. progress.json / logs) on base_branch
+        # Commit any orchestrator-side updates (e.g. logs or reports) on base_branch
         # so git merge never aborts due to local uncommitted changes.
         self.commit_repo_changes(
             f"chore(plan): pre-merge state for '{workspace.task_id}'"

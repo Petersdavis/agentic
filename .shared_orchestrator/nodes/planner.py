@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 try:
     from memory import format_memories_for_prompt
@@ -12,8 +11,8 @@ try:
         apply_proposed_plan,
         load_plan_data,
         read_task_spec,
-        run_jq_update_status,
         update_task_scratch_notes,
+        update_task_status,
         validate_and_repair_dependencies,
     )
     from skills import format_skill_suggestions_log, suggest_skills_for_task
@@ -24,8 +23,8 @@ except ImportError:
         apply_proposed_plan,
         load_plan_data,
         read_task_spec,
-        run_jq_update_status,
         update_task_scratch_notes,
+        update_task_status,
         validate_and_repair_dependencies,
     )
     from ..skills import format_skill_suggestions_log, suggest_skills_for_task
@@ -35,27 +34,34 @@ from workspace import WorkspaceManager
 
 def planner_node_exec(
     state: AgentState,
-    progress_file: Path,
+    plan_id: str,
     workspace_manager: WorkspaceManager,
     telemetry: Optional[Any] = None,
     memory_subsystem: Optional[Any] = None,
     store: Optional[Any] = None,
     skills_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Reads unified SQLite plan (or progress.json), applies approved changes, and selects next task."""
-    initial_data = load_plan_data(progress_file, store=store)
+    """Reads unified SQLite plan, applies approved changes, and selects the next pending task."""
+    initial_data = load_plan_data(plan_id, store=store)
     if initial_data is None:
         raise FileNotFoundError(
-            f"No plan found in SQLite or at {progress_file}. Planner must initialize the plan."
+            f"No plan '{plan_id}' found in SQLite store. Planner must initialize the plan."
         )
+
+    target_task_ids: List[str] = list(state.get("target_task_ids") or [])
 
     # Apply approved proposed plan if present
     proposed_plan = state.get("proposed_plan")
     if proposed_plan and not proposed_plan.get("applied"):
-        apply_proposed_plan(progress_file, proposed_plan, store=store)
+        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
+        if target_task_ids and expanded:
+            expanded_targets: List[str] = []
+            for tid in target_task_ids:
+                expanded_targets.extend(expanded.get(tid, [tid]))
+            target_task_ids = expanded_targets
 
     # Validate/repair the dependency graph handed off from the groomer.
-    repair_report = validate_and_repair_dependencies(progress_file, store=store)
+    repair_report = validate_and_repair_dependencies(plan_id, store=store)
     repair_logs: list[str] = []
     if repair_report.get("repaired"):
         if repair_report["duplicates_removed"]:
@@ -82,41 +88,57 @@ def planner_node_exec(
             for line in repair_logs:
                 telemetry.log_orchestrator(line)
 
-    data = load_plan_data(progress_file, store=store) or {"tasks": []}
+    data = load_plan_data(plan_id, store=store) or {"tasks": []}
     tasks = data.get("tasks", [])
+    task_by_id = {t["id"]: t for t in tasks if t.get("id")}
 
     # Build set of completed task IDs
     done_ids = {t["id"] for t in tasks if t.get("status") == "done"}
 
-    # Select next pending unblocked task (Strict Serial Order)
     selected_task = None
-    for task in tasks:
-        if task.get("status") == "pending":
-            depends_on = task.get("depends_on", [])
-            if all(dep in done_ids for dep in depends_on):
-                selected_task = task
-                break
+    if target_task_ids:
+        target_set = set(target_task_ids)
+        ordered_candidates = [
+            task_by_id[tid] for tid in target_task_ids if tid in task_by_id
+        ]
+        for task in ordered_candidates:
+            if task.get("status") == "pending":
+                depends_on = task.get("depends_on", [])
+                # Respect ordering among selected tasks without stalling on unselected backlog items
+                if all(dep in done_ids for dep in depends_on if dep in target_set):
+                    selected_task = task
+                    break
+        relevant_pending = [
+            t for t in ordered_candidates if t.get("status") == "pending"
+        ]
+    else:
+        # Select next pending unblocked task (Strict Serial Order)
+        for task in tasks:
+            if task.get("status") == "pending":
+                depends_on = task.get("depends_on", [])
+                if all(dep in done_ids for dep in depends_on):
+                    selected_task = task
+                    break
+        relevant_pending = [t for t in tasks if t.get("status") == "pending"]
 
     if not selected_task:
         workspace_manager.commit_repo_changes("chore(plan): update plan status")
-        pending_tasks = [t for t in tasks if t.get("status") == "pending"]
-        if pending_tasks:
-            # Pending work exists but nothing is selectable -> the graph is stalled.
-            # Report STALLED instead of COMPLETED so broken dependencies are visible.
+        if relevant_pending:
             blockers = {
                 t["id"]: [d for d in t.get("depends_on", []) if d not in done_ids]
-                for t in pending_tasks
+                for t in relevant_pending
             }
             detail = "; ".join(
                 f"{tid} blocked by {deps}" for tid, deps in blockers.items()
             )
             if telemetry:
                 telemetry.log_orchestrator(
-                    f"Plan STALLED: {len(pending_tasks)} pending task(s) have unsatisfied "
+                    f"Plan STALLED: {len(relevant_pending)} pending task(s) have unsatisfied "
                     f"dependencies. {detail}"
                 )
             return {
                 "tasks": tasks,
+                "target_task_ids": target_task_ids,
                 "current_task_id": "",
                 "review_status": "STALLED",
                 "logs": state.get("logs", [])
@@ -128,6 +150,7 @@ def planner_node_exec(
             telemetry.log_orchestrator("No pending unblocked tasks remaining. Plan completed.")
         return {
             "tasks": tasks,
+            "target_task_ids": target_task_ids,
             "current_task_id": "",
             "review_status": "COMPLETED",
             "logs": state.get("logs", [])
@@ -136,21 +159,20 @@ def planner_node_exec(
         }
 
     task_id = selected_task["id"]
-    task_spec = read_task_spec(task_id, str(progress_file), store=store)
+    task_spec = read_task_spec(task_id, plan_id, store=store)
     if not task_spec.get("requirements") and selected_task.get("requirements"):
         task_spec["requirements"] = selected_task["requirements"]
 
-    # Mark in_progress in SQLite + master progress.json
-    run_jq_update_status(task_id, "in_progress", str(progress_file), store=store)
+    # Mark in_progress in SQLite
+    update_task_status(task_id, "in_progress", plan_id, store=store)
     update_task_scratch_notes(
         task_id,
         "Provisioning ephemeral workspace and starting execution.",
         status="in_progress",
-        progress_file=str(progress_file),
+        plan_id=plan_id,
         store=store,
     )
 
-    # Commit planner changes (progress.json, decompositions, etc.) prior to workspacing
     workspace_manager.commit_repo_changes(
         f"chore(plan): start task '{task_id}'"
     )
@@ -203,6 +225,7 @@ def planner_node_exec(
 
     return {
         "tasks": tasks,
+        "target_task_ids": target_task_ids,
         "current_task_id": task_id,
         "current_task": task_spec,
         "workspace_path": str(ws.worktree_path),

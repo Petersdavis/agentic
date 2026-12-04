@@ -1,18 +1,14 @@
-"""Tests for the upgraded CLI project registry, pending-task summaries, and interactive planning handoff."""
+"""Tests for the SQLite project registry, pending-task summaries, and interactive planning handoff."""
 
 from __future__ import annotations
 
-import json
 import subprocess
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from graph import create_orchestrator_graph
 from main import (
     resolve_or_select_project,
-    review_pending_and_prompt_action,
     run_cli,
 )
 from planning_agent import PlanningAgent
@@ -35,51 +31,9 @@ def _init_git_repo(repo_dir: Path) -> None:
 def test_project_registry_discovery_creation_and_pending_summary(tmp_path: Path):
     ws_root = tmp_path / "workspace"
     (ws_root / "plan").mkdir(parents=True)
-    (ws_root / "plan" / "progress.json").write_text(
-        json.dumps({"project": "workspace", "tasks": []}),
-        encoding="utf-8",
-    )
 
     proj_a = ws_root / "projects" / "alpha"
     (proj_a / "plan").mkdir(parents=True)
-    (proj_a / "plan" / "progress.json").write_text(
-        json.dumps(
-            {
-                "project": "alpha",
-                "description": "Alpha service",
-                "tasks": [
-                    {
-                        "id": "alpha-1",
-                        "title": "Done prerequisite",
-                        "phase": "p1",
-                        "status": "done",
-                        "requirements": ["Setup base"],
-                        "context": [],
-                        "depends_on": [],
-                    },
-                    {
-                        "id": "alpha-2",
-                        "title": "Ready pending task",
-                        "phase": "p1",
-                        "status": "pending",
-                        "requirements": ["Add API endpoint"],
-                        "context": ["api.py"],
-                        "depends_on": ["alpha-1"],
-                    },
-                    {
-                        "id": "alpha-3",
-                        "title": "Blocked pending task",
-                        "phase": "p2",
-                        "status": "pending",
-                        "requirements": ["Add integration client"],
-                        "context": ["client.py"],
-                        "depends_on": ["alpha-2"],
-                    },
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
 
     registry = ProjectRegistry(workspace_root=ws_root)
     assert "projects" in set(registry.store.list_tables())
@@ -89,7 +43,41 @@ def test_project_registry_discovery_creation_and_pending_summary(tmp_path: Path)
     assert "alpha" in names
     assert "workspace" in names
 
-    alpha_entry = next(p for p in discovered if p["name"] == "alpha")
+    registry.plan_store.replace_plan_tasks(
+        "alpha",
+        [
+            {
+                "id": "alpha-1",
+                "title": "Done prerequisite",
+                "phase": "p1",
+                "status": "done",
+                "requirements": ["Setup base"],
+                "context": [],
+                "depends_on": [],
+            },
+            {
+                "id": "alpha-2",
+                "title": "Ready pending task",
+                "phase": "p1",
+                "status": "pending",
+                "requirements": ["Add API endpoint"],
+                "context": ["api.py"],
+                "depends_on": ["alpha-1"],
+            },
+            {
+                "id": "alpha-3",
+                "title": "Blocked pending task",
+                "phase": "p2",
+                "status": "pending",
+                "requirements": ["Add integration client"],
+                "context": ["client.py"],
+                "depends_on": ["alpha-2"],
+            },
+        ],
+    )
+
+    refreshed = registry.list_projects()
+    alpha_entry = next(p for p in refreshed if p["name"] == "alpha")
     assert alpha_entry["pending_count"] == 2
     assert alpha_entry["done_count"] == 1
 
@@ -105,11 +93,10 @@ def test_project_registry_discovery_creation_and_pending_summary(tmp_path: Path)
     assert "[READY] alpha-2" in summary
     assert "[WAITING ON: alpha-2] alpha-3" in summary
 
-    # Create a new project via registry
     created = registry.create_project("Beta Web", description="Frontend dashboard")
     assert created["id"] == "beta-web"
     assert Path(created["path"]).is_dir()
-    assert (Path(created["path"]) / "plan" / "progress.json").is_file()
+    assert registry.plan_store.get_plan("beta-web") is not None
 
 
 def test_interactive_project_selection_and_new_project_creation(tmp_path: Path):
@@ -117,7 +104,6 @@ def test_interactive_project_selection_and_new_project_creation(tmp_path: Path):
     (ws_root / "projects" / "svc").mkdir(parents=True)
     registry = ProjectRegistry(workspace_root=ws_root)
 
-    # 1. Select existing project by index "1"
     outputs: list[str] = []
     inputs = iter(["1"])
     selected = resolve_or_select_project(
@@ -129,7 +115,6 @@ def test_interactive_project_selection_and_new_project_creation(tmp_path: Path):
     )
     assert selected["name"] == "svc"
 
-    # 2. Choose 'c' to create a brand-new project interactively
     inputs_create = iter(["c", "Gamma CLI", "CLI tool project"])
     created = resolve_or_select_project(
         registry,
@@ -143,26 +128,18 @@ def test_interactive_project_selection_and_new_project_creation(tmp_path: Path):
     assert any(p["id"] == "gamma-cli" for p in registry.list_projects())
 
 
-def test_planning_agent_intent_translation_refinement_and_persistence(tmp_path: Path):
+def test_planning_agent_intent_translation_and_persistence(tmp_path: Path):
     ws_root = tmp_path / "ws_plan"
     registry = ProjectRegistry(workspace_root=ws_root)
     proj = registry.create_project("orders-api", description="Order management service")
     agent = PlanningAgent(registry.plan_store)
 
-    # Interactive session with one refinement round followed by 'accept'
-    responses = iter(
-        [
-            "Create SQLite schema in models.py; then implement REST handlers in routes.py",
-            "also add rate limiting middleware in middleware.py",
-            "accept",
-        ]
-    )
-    printed: list[str] = []
-    saved = agent.run_interactive_planning(
+    proposed = agent.generate_plan_entries(
+        "Create SQLite schema in models.py; then implement REST handlers in routes.py",
         proj,
-        input_fn=lambda _: next(responses),
-        output_fn=printed.append,
+        refinement_feedback="also add rate limiting middleware in middleware.py",
     )
+    saved = agent.commit_plan_entries(proj, proposed)
 
     assert len(saved) == 3
     assert saved[0]["depends_on"] == []
@@ -172,12 +149,8 @@ def test_planning_agent_intent_translation_refinement_and_persistence(tmp_path: 
     assert "routes.py" in saved[1]["context"]
     assert "middleware.py" in saved[2]["context"]
 
-    # Verify persisted in SQLite and exported to progress.json
     pending_in_db = registry.get_pending_tasks("orders-api")
     assert [t["id"] for t in pending_in_db] == [t["id"] for t in saved]
-
-    exported = json.loads((Path(proj["path"]) / "plan" / "progress.json").read_text(encoding="utf-8"))
-    assert [t["id"] for t in exported["tasks"]] == [t["id"] for t in saved]
 
 
 def test_cli_interactive_planning_handoff_into_orchestrator_execution():
@@ -187,9 +160,6 @@ def test_cli_interactive_planning_handoff_into_orchestrator_execution():
         ws_root = Path(tmpdir) / "cli_handoff_ws"
         (ws_root / "projects").mkdir(parents=True)
 
-        # User creates a new project ('c'), enters interactive planning ('2'),
-        # defines a 2-step feature, accepts plan, starts orchestrator ('y'),
-        # and accepts the groomer human review ('accept')!
         user_inputs = iter(
             [
                 "c",  # create new project
@@ -197,7 +167,7 @@ def test_cli_interactive_planning_handoff_into_orchestrator_execution():
                 "Simple arithmetic module",  # description
                 "2",  # enter interactive planning flow
                 "Create add helper in calc.py; then add subtract helper in calc.py",
-                "accept",  # save proposed tasks to SQLite
+                "accept",  # save proposed tasks / finish planning
                 "y",  # begin orchestrator execution now
                 "accept",  # human_review approval inside LangGraph
             ]

@@ -1,12 +1,11 @@
 """Tests for circuit breaker branch preservation and issue report diagnostics."""
 
-import json
 import subprocess
 import tempfile
 from pathlib import Path
 
-import pytest
 from graph import create_orchestrator_graph
+from plan_store import PlanStore
 from workspace import WorkspaceManager
 
 
@@ -74,33 +73,34 @@ def test_circuit_breaker_preserves_branch_and_issues_md():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir(parents=True)
-        progress_file = plan_dir / "progress.json"
+        db_path = plan_dir / "orchestrator.db"
+        plan_store = PlanStore(db_path=db_path)
 
+        plan_id = "repo"
         task_id = "complex-faulty-task"
-        progress_data = {
-            "tasks": [
-                {
-                    "id": task_id,
-                    "title": "Complex Faulty Task",
-                    "status": "pending",
-                    "depends_on": [],
-                    "requirements": ["Must pass strict assertion A", "Must handle edge case B"],
-                    "context": ["faulty.py"],
-                    "notes": "",
-                }
-            ]
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        plan_store.upsert_plan(plan_id, project=plan_id)
+        plan_store.upsert_task(
+            plan_id,
+            {
+                "id": task_id,
+                "title": "Complex Faulty Task",
+                "status": "pending",
+                "depends_on": [],
+                "requirements": ["Must pass strict assertion A", "Must handle edge case B"],
+                "context": ["faulty.py"],
+                "notes": "",
+            },
+        )
 
         def broken_writer(ws, spec, attempts, feedback):
-            # Write some code that fails
             (ws.worktree_path / "faulty.py").write_text(f"# attempt {attempts} code\n", encoding="utf-8")
             return f"FAILED tests/test_faulty.py::test_case - AssertionError: failed on attempt {attempts}"
 
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=plan_store.store,
             workspace_manager=mgr,
             validation_runner=broken_writer,
         )
@@ -109,9 +109,9 @@ def test_circuit_breaker_preserves_branch_and_issues_md():
 
         assert final_state.get("review_status") == "BLOCKED"
 
-        # 1. Ephemeral worktree is cleanly removed
+        # 1. Ephemeral worktree is preserved for inspection after failure
         ws_path = Path(final_state.get("workspace_path", repo_dir / ".cache" / task_id))
-        assert not ws_path.exists()
+        assert ws_path.exists()
 
         # 2. Persistent branch circuit-breaker/<task_id> exists
         branch_name = f"circuit-breaker/{task_id}"
@@ -134,8 +134,8 @@ def test_circuit_breaker_preserves_branch_and_issues_md():
         assert "AssertionError: failed on attempt 3" in issue_text
         assert "faulty.py" in issue_text
 
-        # 4. Master progress.json marked blocked with notes
-        with open(progress_file, "r", encoding="utf-8") as f:
-            updated_progress = json.load(f)
-        assert updated_progress["tasks"][0]["status"] == "blocked"
-        assert f"issues.{task_id}.md" in updated_progress["tasks"][0]["notes"]
+        # 4. SQLite plan task marked blocked with notes
+        updated_task = plan_store.get_task(plan_id, task_id)
+        assert updated_task is not None
+        assert updated_task["status"] == "blocked"
+        assert f"issues.{task_id}.md" in (updated_task.get("notes") or "")

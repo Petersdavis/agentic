@@ -241,10 +241,14 @@ def test_worker_prompt_injection_and_end_to_end_graph_memory_flow():
 
         plan_dir = repo_dir / "plan"
         plan_dir.mkdir()
-        progress_file = plan_dir / "progress.json"
-        progress_data = {
-            "project": repo_dir.name,
-            "tasks": [
+        from plan_store import PlanStore
+
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "agentic-mem-e2e"
+        ps.upsert_plan(plan_id, project=repo_dir.name)
+        ps.replace_plan_tasks(
+            plan_id,
+            [
                 {
                     "id": "setup-sqlite-pragmas",
                     "title": "Configure SQLite Connection Pragmas",
@@ -264,8 +268,7 @@ def test_worker_prompt_injection_and_end_to_end_graph_memory_flow():
                     "notes": "",
                 },
             ],
-        }
-        progress_file.write_text(json.dumps(progress_data, indent=2), encoding="utf-8")
+        )
         init_telemetry(plan_dir / "logs")
 
         observed_prompts: dict[str, str] = {}
@@ -296,7 +299,8 @@ def test_worker_prompt_injection_and_end_to_end_graph_memory_flow():
         mgr = WorkspaceManager(repo_root=repo_dir)
         app = create_orchestrator_graph(
             repo_root=repo_dir,
-            progress_file=progress_file,
+            plan_id=plan_id,
+            store=ps.store,
             workspace_manager=mgr,
             validation_runner=runner_emitting_and_consuming_memory,
         )

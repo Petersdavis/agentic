@@ -275,7 +275,6 @@ def unpack_f32_vector(blob: bytes) -> List[float]:
 
 def resolve_default_db_path(
     repo_root: Optional[str | Path] = None,
-    progress_file: Optional[str | Path] = None,
     db_path: Optional[str | Path] = None,
 ) -> str | Path:
     """Resolve the canonical SQLite database file path deterministically."""
@@ -289,10 +288,6 @@ def resolve_default_db_path(
         if env_db == ":memory:":
             return ":memory:"
         return Path(env_db).resolve()
-
-    if progress_file is not None:
-        p = Path(progress_file).resolve()
-        return p.parent / DEFAULT_DB_FILENAME
 
     if repo_root is not None:
         return Path(repo_root).resolve() / "plan" / DEFAULT_DB_FILENAME
@@ -928,12 +923,10 @@ def _split_sql_statements(sql: str) -> List[str]:
 def bootstrap_store(
     db_path: Optional[str | Path] = None,
     repo_root: Optional[str | Path] = None,
-    progress_file: Optional[str | Path] = None,
 ) -> OrchestratorStore:
     """Deterministically initialize and bootstrap the primary SQLite store."""
     resolved = resolve_default_db_path(
         repo_root=repo_root,
-        progress_file=progress_file,
         db_path=db_path,
     )
     return OrchestratorStore(db_path=resolved, auto_bootstrap=True)

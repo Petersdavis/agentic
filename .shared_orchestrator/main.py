@@ -43,11 +43,6 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Optional path or name of the project to orchestrate (e.g. 'options', 'projects/options', or '.'). Omit for interactive project selection.",
     )
     parser.add_argument(
-        "--progress",
-        default=None,
-        help="Custom path to progress.json (defaults to <project>/plan/progress.json).",
-    )
-    parser.add_argument(
         "--db",
         default=None,
         help="Custom path to the primary SQLite store (defaults to <workspace_root>/plan/orchestrator.db).",
@@ -243,16 +238,10 @@ def run_cli(
         sys.exit(1)
 
     repo_root = Path(selected_project["path"]).resolve()
-    progress_file = (
-        Path(args.progress).resolve()
-        if args.progress
-        else repo_root / "plan" / "progress.json"
-    )
-
     plan_id = selected_project.get("plan_id") or selected_project["id"]
     has_sqlite_plan = registry.plan_store.get_plan(plan_id) is not None
-    if not progress_file.exists() and not has_sqlite_plan:
-        output_fn(f"Error: progress.json not found at {progress_file} and no SQLite plan exists.")
+    if not has_sqlite_plan:
+        output_fn(f"Error: SQLite plan not found for project '{selected_project['name']}' ({plan_id}).")
         sys.exit(1)
 
     should_execute = review_pending_and_prompt_action(
@@ -268,7 +257,7 @@ def run_cli(
         output_fn("👋 Exiting without launching orchestrator execution.")
         return {"review_status": "SKIPPED", "selected_project": selected_project}
 
-    logs_dir = progress_file.parent / "logs"
+    logs_dir = repo_root / "plan" / "logs"
     init_telemetry(logs_dir)
 
     image_name = args.image
@@ -278,7 +267,7 @@ def run_cli(
     output_fn("==================================================")
     output_fn("🤖 Agentic LangGraph Orchestrator Starting")
     output_fn(f"📁 Repository Root : {repo_root}")
-    output_fn(f"📋 Progress Plan   : {progress_file}")
+    output_fn(f"📋 Plan ID         : {plan_id}")
     output_fn(f"🗄️  SQLite Store    : {registry.store.db_path}")
     output_fn(f"📊 Logs Directory  : {logs_dir}")
     output_fn(f"🐳 Container Image : {image_name}")
@@ -300,7 +289,7 @@ def run_cli(
     workspace_mgr = WorkspaceManager(repo_root=repo_root, default_image=image_name)
     app = graph_factory(
         repo_root=repo_root,
-        progress_file=progress_file,
+        plan_id=plan_id,
         workspace_manager=workspace_mgr,
         interactive=is_interactive,
         store=registry.store,

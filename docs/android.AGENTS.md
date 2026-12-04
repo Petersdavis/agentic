@@ -79,7 +79,7 @@ docker run --rm \
      ```bash
      ./gradlew testDebugUnitTest
      ```
-   - Sets `status` to `review` in `progress.json`.
+   - Sets `status` to `review` in the SQLite plan store.
 3. **Reviewer Agent**:
    - Inspects `git diff`.
    - Runs `docker run ... agentic-android:latest ./gradlew check`.
