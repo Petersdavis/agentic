@@ -8,7 +8,26 @@ This repository manages automated software engineering across multiple sub-proje
 
 ## 🏗️ System Architecture
 
-The Python LangGraph workflow is composed of a small set of routed nodes that operate over shared agent state and a persistent plan store. The chart below reflects the actual logical flow defined in [`.shared_orchestrator/graph.py`](.shared_orchestrator/graph.py:157).
+The Python LangGraph application has two distinct flows:
+
+1. **Planning** — the user talks to an interactive planning agent that updates tasks, records notes, and can seed new memories.
+2. **Execution** — the orchestrated LangGraph workflow that turns approved work into isolated Docker-based task execution.
+
+The execution chart below reflects the logical flow defined in [`.shared_orchestrator/graph.py`](.shared_orchestrator/graph.py:157). In this pipeline, the planner does **not** inject memories directly into the worker process; it retrieves relevant memories, formats them into `memory_context`, and attaches that context to the task spec. The worker then receives that task spec and uses the injected memory context when building the worker prompt.
+
+### Planning pipeline
+
+```mermaid
+flowchart TD
+    U[User] --> M[main.py selection loop]
+    M -->|open planning mode| IP[Interactive planning agent]
+    IP -->|reads / updates| PS[PlanStore / SQLite tasks]
+    IP -->|creates or updates| MS[Memory store]
+    IP -->|returns response text| U
+    U -->|switch to execution mode| E[Execution pipeline]
+```
+
+### Execution pipeline
 
 ```mermaid
 flowchart TD
@@ -45,6 +64,8 @@ flowchart TD
     R -.-> S
 
     P <--> PS
+    P -->|retrieves relevant memories and writes memory_context| MC[task_spec.memory_context]
+    MC --> CW
     CW <--> WS
     R <--> WS
     G <--> T
