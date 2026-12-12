@@ -351,6 +351,41 @@ Helpers in `dag_schema.layout`:
 The frontend save format is the same mapping; the backend re-validates the
 whole document (including `layout`) before persisting.
 
+### 7a. Frontend-editable JSON contract
+
+A drag-and-drop editor does not edit the YAML directly. `dag_schema.ui`
+projects the document into a two-block JSON envelope — `execution` (the YAML
+document minus `layout`) and `layout` (cosmetic metadata only) — and
+`dag_schema.ui_validation` applies the backend save rules. The round trip
+`YAML -> UI JSON -> YAML` preserves execution semantics exactly.
+
+```python
+from dag_schema import (
+    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
+    default_predicate_registry, orchestrator_custom_nodes,
+)
+
+ui = build_ui_document(raw_doc)          # {"ui_schema_version", "schema_version",
+                                         #  "execution": {...}, "layout": {...}}
+ui.node("planner").layout                # {"x": 560.0, "y": 120.0, "group": "execution", ...}
+ui.edges()                               # conditionals flattened to one edge per route
+
+saved = load_ui_document(                # validates the frontend save payload
+    ui.to_dict(),
+    registry=default_predicate_registry(),
+    custom_nodes=orchestrator_custom_nodes(),
+)
+yaml_doc = ui_document_to_yaml_doc(saved)  # canonical YAML mapping to persist
+```
+
+`dag_schema.ui_verbs` names the minimal control-flow verb surface the runtime
+actually implements — `advance`, `branch`, `pause`, `halt`, `retry` — and
+derives which of them a pipeline uses (`derive_control_verbs`) so the editor
+can offer exactly the controls the pipeline needs.
+
+See [`frontend_contract.md`](frontend_contract.md) for the full JSON shape,
+the save format and the complete list of backend validation rules.
+
 ---
 
 ## 8. Python API
@@ -373,6 +408,17 @@ layout.nodes["planner"].x
 result = validate_dag_document(raw_doc, registry=default_predicate_registry())
 if not result.ok:
     print(result.format())   # actionable, path-prefixed errors
+
+# Frontend-editable contract (see §7a and docs/frontend_contract.md)
+from dag_schema import (
+    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
+    derive_control_verbs, validate_control_verbs,
+)
+
+ui = build_ui_document(raw_doc)
+ui.to_dict()["execution"]["entrypoint"]   # "groomer"
+ui.node("planner").layout                 # {"x": 560.0, "y": 120.0, ...}
+derive_control_verbs(raw_doc).verbs()     # ('advance', 'branch', 'halt', 'pause', 'retry')
 ```
 
 ---
@@ -636,6 +682,15 @@ A node whose only outgoing transition targets `END`, or that is listed in
 `terminal_states` / marked `terminal: true`, is not reported as a dead end.
 `dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
 the entrypoint (following both edges and conditional routes).
+
+### Frontend save validation
+
+`validate_ui_document()` (see §7a) reuses the rules above for the `execution`
+block — every path is prefixed with `$.execution` — and adds layout rules
+(non-numeric coordinates, non-positive sizes, unknown groups, cyclic group
+parents, unknown edge styles/label positions, malformed waypoints). Stale
+layout entries and missing node placements are warnings, not errors. The full
+table lives in [`frontend_contract.md`](frontend_contract.md#6-backend-validation-rules).
 
 ---
 

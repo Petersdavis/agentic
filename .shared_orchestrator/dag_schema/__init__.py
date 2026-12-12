@@ -27,6 +27,9 @@ Modules
 ``validator``   structural validation of raw YAML documents
 ``loader``      YAML -> normalized ``Dag``
 ``layout``      UI layout metadata (never mixed into execution metadata)
+``ui``          frontend-editable JSON contract (execution + layout blocks)
+``ui_validation`` backend validation rules for the frontend save format
+``ui_verbs``    minimal control-flow verb surface derived from the pipeline
 ``context``     extra-context injection (``soul.md``, ``skills.md``, ...)
 ``contract``    node model + execution contract (handlers, registry)
 ``handlers``    built-in verb handler implementations
@@ -126,6 +129,38 @@ from .types import (
     Node,
     RetryPolicy,
     TimeoutPolicy,
+)
+from .ui import (
+    EDGE_LABEL_POSITIONS,
+    EDGE_STYLES,
+    UI_DOCUMENT_KEYS,
+    UI_EXECUTION_KEYS,
+    UI_SCHEMA_VERSION,
+    UiContractError,
+    UiDocument,
+    UiEdge,
+    UiNode,
+    build_ui_document,
+    parse_ui_document,
+    ui_document_from_dag,
+    ui_document_to_yaml_doc,
+)
+from .ui_validation import (
+    UiValidationError,
+    UiValidationResult,
+    load_ui_document,
+    validate_ui_document,
+)
+from .ui_verbs import (
+    CONTROL_VERBS,
+    CONTROL_VERB_DESCRIPTIONS,
+    PAUSE_VERBS,
+    ControlVerbReport,
+    ControlVerbUsage,
+    control_verb_catalogue,
+    derive_control_verbs,
+    is_control_verb,
+    validate_control_verbs,
 )
 from .validator import (
     DagValidationError,
@@ -245,4 +280,33 @@ __all__ = [
     "layout_for_dag",
     "merge_layout",
     "strip_layout",
+    # ui contract
+    "EDGE_LABEL_POSITIONS",
+    "EDGE_STYLES",
+    "UI_DOCUMENT_KEYS",
+    "UI_EXECUTION_KEYS",
+    "UI_SCHEMA_VERSION",
+    "UiContractError",
+    "UiDocument",
+    "UiEdge",
+    "UiNode",
+    "build_ui_document",
+    "parse_ui_document",
+    "ui_document_from_dag",
+    "ui_document_to_yaml_doc",
+    # ui validation (frontend save format)
+    "UiValidationError",
+    "UiValidationResult",
+    "load_ui_document",
+    "validate_ui_document",
+    # ui control verbs
+    "CONTROL_VERBS",
+    "CONTROL_VERB_DESCRIPTIONS",
+    "PAUSE_VERBS",
+    "ControlVerbReport",
+    "ControlVerbUsage",
+    "control_verb_catalogue",
+    "derive_control_verbs",
+    "is_control_verb",
+    "validate_control_verbs",
 ]
