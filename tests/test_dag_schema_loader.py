@@ -283,7 +283,11 @@ def test_sample_pipeline_matches_current_graph_wiring(registry, custom_nodes):
     assert planner_route.routes == {"exhausted": END, "has_task": "code_writer"}
 
     reviewer_route = conditionals["reviewer"]
-    assert reviewer_route.routes == {"true": "planner", "false": "code_writer"}
+    assert reviewer_route.routes == {
+        "approved": "planner",
+        "rejected": "code_writer",
+        "blocked": END,
+    }
     assert reviewer_route.default == END
 
 
@@ -324,6 +328,9 @@ def test_sample_pipeline_conditionals_evaluate_against_state(registry, custom_no
 
     rejected = evaluate_condition(reviewer_route.condition, {"review_status": "REJECTED"}, registry)
     assert reviewer_route.routes[rejected] == "code_writer"
+
+    blocked = evaluate_condition(reviewer_route.condition, {"review_status": "BLOCKED"}, registry)
+    assert reviewer_route.routes[blocked] == END
 
     planner_route = dag.conditionals_from("planner")[0]
     exhausted = evaluate_condition(

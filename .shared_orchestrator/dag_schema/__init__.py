@@ -30,10 +30,20 @@ Modules
 ``contract``    node model + execution contract (handlers, registry)
 ``handlers``    built-in verb handler implementations
 ``custom_nodes`` custom node registry + orchestrator custom node specs
+``compiler``    compile a ``Dag`` into a LangGraph ``StateGraph``
 """
 
 from __future__ import annotations
 
+from .compiler import (
+    CHECKPOINTER_MODES,
+    INTERACTIVE_SERVICE,
+    CompiledGraph,
+    CompilerError,
+    DagCompiler,
+    compile_dag,
+    compile_orchestrator_graph,
+)
 from .conditions import (
     ConditionError,
     ConditionKind,
@@ -126,6 +136,14 @@ from .verbs import (
 )
 
 __all__ = [
+    # compiler
+    "CHECKPOINTER_MODES",
+    "INTERACTIVE_SERVICE",
+    "CompiledGraph",
+    "CompilerError",
+    "DagCompiler",
+    "compile_dag",
+    "compile_orchestrator_graph",
     # types
     "END",
     "START",

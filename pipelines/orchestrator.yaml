@@ -207,11 +207,13 @@ conditionals:
       has_task: code_writer
 
   # should_continue_reviewer()
+  #   APPROVED -> planner, REJECTED -> code_writer, anything else (BLOCKED) -> END
   - from: reviewer
-    condition: "review_status == 'APPROVED'"
+    condition: review_outcome
     routes:
-      "true": planner
-      "false": code_writer
+      approved: planner
+      rejected: code_writer
+      blocked: __end__
     default: __end__
 
 # -------------------------------------------------------------------------

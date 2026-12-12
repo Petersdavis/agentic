@@ -155,6 +155,16 @@ conditionals:
       "true": planner
       "false": code_writer
     default: __end__
+
+  # (c) named predicate mirroring should_continue_reviewer() exactly
+  #     (APPROVED -> planner, REJECTED -> code_writer, BLOCKED -> END)
+  - from: reviewer
+    condition: review_outcome
+    routes:
+      approved: planner
+      rejected: code_writer
+      blocked: __end__
+    default: __end__
 ```
 
 Detection rule (`dag_schema.conditions.classify_condition`): a condition is a
@@ -176,6 +186,7 @@ The default registry mirrors the current orchestrator helpers:
 | `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
 | `review_rejected`  | `should_continue_reviewer()` | `rejected` / `not_rejected` |
 | `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
+| `review_outcome`   | `should_continue_reviewer()` | `approved` / `rejected` / `blocked` |
 | `has_current_task` | `should_continue_planner()`  | `has_task` / `no_task` |
 | `plan_exhausted`   | `should_continue_planner()`  | `exhausted` / `has_task` |
 | `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
@@ -431,6 +442,94 @@ result = contract.execute(node, state)   # -> NodeResult(update=..., logs=...)
 # LangGraph adapter: state -> update mapping
 fn = contract.as_node_function(node)
 ```
+
+---
+
+## 8b. The DAG compiler
+
+`dag_schema.compiler` turns a normalized `Dag` into a LangGraph `StateGraph`.
+It is the *only* place that emits graph wiring — `create_orchestrator_graph()`
+in `.shared_orchestrator/graph.py` no longer declares nodes or edges directly.
+
+### 8b.1 What it emits
+
+For every element of the parsed DAG the compiler emits exactly one LangGraph
+verb:
+
+| DAG element | LangGraph call |
+|---|---|
+| `nodes[]` | `add_node(id, fn)` |
+| `entrypoint` | `set_entry_point(id)` |
+| `edges[]` | `add_edge(from, to)` |
+| `conditionals[]` | `add_conditional_edges(from, router, path_map)` |
+
+Node callables come from the `ExecutionContract` (generic verbs and custom
+nodes share one path). Routers evaluate the transition's condition (named
+predicate or expression) and return a *route key* that LangGraph resolves
+through the path map; an unmatched key falls back to the transition's
+`default`, then to `END`.
+
+### 8b.2 Checkpointer behaviour
+
+`DagCompiler.resolve_checkpointer()` preserves the legacy behaviour:
+
+1. an explicit `checkpointer=` argument wins;
+2. `graph.checkpointer: none` → no checkpointer;
+3. `graph.checkpointer: memory` → a `MemorySaver` **only when interactive**,
+   otherwise `None`.
+
+### 8b.3 Interactive vs non-interactive
+
+The interactive flag is threaded into the execution services (`interactive`)
+and, when interactive, an `interrupt` service is injected so the
+`human_review` verb pauses the graph. In non-interactive mode no `interrupt`
+is injected and `human_review` auto-approves — matching the legacy graph.
+LangGraph control-flow exceptions (`GraphInterrupt`) are re-raised untouched so
+the runtime can pause/resume.
+
+### 8b.4 Generic node context payloads
+
+`context_payloads` maps a node id to extra `ContextInjection` entries that are
+appended to the node's declared `context` before execution. This lets a caller
+inject `soul.md`, `skills.md`, free-form blocks or state slices without editing
+the YAML:
+
+```python
+from dag_schema import ContextInjection, compile_dag
+
+compiled = compile_dag(
+    dag,
+    context_payloads={
+        "planner": [ContextInjection(file="soul.md", role="soul", optional=True)],
+    },
+)
+```
+
+The merged bundle is resolved once per invocation and exposed to handlers as
+`invocation.context` (and as the `node_context` service).
+
+### 8b.5 Python API
+
+```python
+from dag_schema import (
+    DagCompiler, compile_dag, compile_orchestrator_graph, CompiledGraph,
+)
+
+# Compile an already-loaded Dag
+compiled = compile_dag(dag, repo_root=".", interactive=False)
+compiled.graph            # the compiled LangGraph app
+compiled.nodes            # ("groomer", "human_review", ...)
+compiled.edges            # (("groomer", "human_review"), ...)
+compiled.conditional_sources()   # ("human_review", "planner", "reviewer")
+compiled.checkpointer     # None (non-interactive) or a MemorySaver
+
+# Load + compile the canonical pipeline in one call
+compiled = compile_orchestrator_graph(repo_root=".", interactive=True)
+```
+
+`CompiledGraph` records the emitted nodes, edges, conditional edges, entrypoint,
+checkpointer and context payloads so tests can assert parity with the legacy
+wiring without running the graph.
 
 ---
 
