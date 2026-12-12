@@ -324,6 +324,116 @@ if not result.ok:
 
 ---
 
+## 8a. Node model and execution contract
+
+The declarative schema above is turned into an *executable* contract by
+`dag_schema.contract`. This is the layer that makes nodes generic: a node is
+described entirely in YAML and resolved to a handler at runtime — no dedicated
+Python function is required per use case.
+
+### 8a.1 The uniform handler signature
+
+Every node — generic verb or custom — executes through one signature:
+
+```python
+def handler(invocation: NodeInvocation) -> NodeResult: ...
+```
+
+* `NodeInvocation` carries `node_id`, `verb`/`custom`, `args`, the runtime
+  `state`, the resolved `context` (`NodeContext`) and injected `services`.
+* `NodeResult` carries a `state` `update` mapping, an optional `route` key and
+  `logs`. A handler may also return a plain mapping (treated as `update`) or
+  `None` (empty update).
+
+### 8a.2 Verb inputs and outputs
+
+Each verb declares the state keys it reads (`inputs`) and writes (`outputs`).
+These are exposed by `dag_schema.verbs.verb_catalogue()` and surfaced on every
+resolved `NodeContract`:
+
+| verb             | inputs | outputs |
+|------------------|--------|---------|
+| `llm_prompt`     | `current_task`, `memory_context`, `feedback` | `logs` (+ `args.output_state_key`) |
+| `memory_lookup`  | `current_task` | `retrieved_memories`, `memory_context` (or `args.output_state_key`) |
+| `sql_query`      | – | `logs` (+ `args.output_state_key`) |
+| `workspace_edit` | `current_task_id`, `current_task`, `workspace_path`, `feedback` | `diff`, `validation_output`, `attempt_count` |
+| `review`         | `diff`, `validation_output`, `attempt_count` | `review_status`, `feedback`, `attempt_count` |
+| `route`          | – | – |
+| `human_review`   | `grooming_report` | `groomer_approved`, `groomer_feedback` |
+| `skill_lookup`   | `current_task` | `suggested_skills` (or `args.output_state_key`) |
+
+The built-in handlers live in `dag_schema.handlers` and are thin adapters over
+injected services (`llm`, `memory`, `store`, `workspace`, `reviewer`,
+`interrupt`, `skills`, `telemetry`). When a service is absent they degrade
+gracefully (log + empty update) so a pipeline can be validated and dry-run
+without a live LLM or database.
+
+### 8a.3 Extra context injection
+
+`dag_schema.context.resolve_context()` turns a node's `context:` entries into a
+`NodeContext` bundle. Each entry resolves exactly one source:
+
+* `file:` — inlined relative to the repo root (`soul.md`, `skills.md`, role
+  prompts, `AGENTS.md`, ...);
+* `text:` — a free-form literal block;
+* `state_key:` — read from runtime state (lists are newline-joined).
+
+`role:` labels the payload (`system_prompt`, `instructions`, `skill`, `soul`,
+`memory`, `feedback`, `diff`, `validation`, `context`); `optional: true` makes a
+missing file/state key resolve to an empty value instead of raising. The bundle
+exposes `by_role()`, `system_blocks()`, `user_blocks()`, `get(label)` and
+`render()` for prompt builders.
+
+### 8a.4 Registering custom nodes
+
+When no generic verb fits, register a `CustomNodeSpec` and reference it from
+YAML with `custom: <name>`:
+
+```python
+from dag_schema import build_default_contract, CustomNodeSpec, NodeResult
+
+contract = build_default_contract(repo_root=".")
+contract.register_custom_node(
+    CustomNodeSpec(name="my_node", callable_path="", inputs=("a",), outputs=("b",)),
+    handler=lambda inv: NodeResult(update={"b": inv.state_value("a")}),
+)
+```
+
+`callable_path` may be a dotted `module:attr` path (imported lazily) or empty
+when a handler is supplied directly. `build_default_contract()` pre-registers
+the orchestrator's custom nodes (`groomer`, `planner`, `memory_agent`).
+
+### 8a.5 Which nodes stay custom
+
+| node | why it stays custom |
+|------|---------------------|
+| `groomer` | Plan-mutation workflow (read plan → propose decompositions → report → loop on human feedback); not a single prompt. |
+| `planner` | Atomic "select task + repair deps + provision worktree + retrieve memory + infer skills" transition; splitting it would break atomicity. |
+| `memory_agent` | Bespoke CREATE/UPDATE/NOOP reconciliation of `[MEMORY]` candidates against the vector store; not a retrieval lookup. |
+
+`human_review`, `code_writer` and `reviewer` are expressed with the generic
+verbs `human_review`, `workspace_edit` and `review`.
+
+### 8a.6 Executing a node
+
+```python
+from dag_schema import build_default_contract, load_dag, default_predicate_registry
+
+contract = build_default_contract(repo_root=".")
+dag = load_dag("pipelines/orchestrator.yaml",
+               registry=default_predicate_registry(),
+               custom_nodes=contract.custom_nodes, allow_cycles=True)
+
+contract.validate_dag(dag)          # () when every node resolves
+node = dag.node("reviewer")
+result = contract.execute(node, state)   # -> NodeResult(update=..., logs=...)
+
+# LangGraph adapter: state -> update mapping
+fn = contract.as_node_function(node)
+```
+
+---
+
 ## 9. How to add a new generic verb or custom node
 
 **New generic verb** (only when it is genuinely reusable):
@@ -332,12 +442,16 @@ if not result.ok:
    `.shared_orchestrator/dag_schema/verbs.py`.
 2. Declare `VERB_REQUIRED_ARGS`, `VERB_OPTIONAL_ARGS`, `VERB_INPUTS` and
    `VERB_OUTPUTS` for it.
-3. Implement the runtime handler in the compiler/executor (Task 4).
-4. Add a test in `tests/test_dag_schema_verbs.py`.
+3. Implement `handle_<verb>(invocation) -> NodeResult` in
+   `.shared_orchestrator/dag_schema/handlers.py` and add it to
+   `builtin_handlers()`.
+4. Add tests in `tests/test_dag_schema_verbs.py` and
+   `tests/test_dag_schema_handlers.py`.
 
 **New custom node** (for special-purpose logic):
 
-1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime.
+1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime
+   (`ExecutionContract.register_custom_node`, optionally with a `handler=`).
 2. Reference it from YAML with `custom: <name>`.
 3. Pass the registry to `load_dag(..., custom_nodes=...)` so unknown names are
    rejected early.

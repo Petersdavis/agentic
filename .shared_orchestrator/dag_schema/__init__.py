@@ -26,6 +26,10 @@ Modules
 ``validator``   structural validation of raw YAML documents
 ``loader``      YAML -> normalized ``Dag``
 ``layout``      UI layout metadata (never mixed into execution metadata)
+``context``     extra-context injection (``soul.md``, ``skills.md``, ...)
+``contract``    node model + execution contract (handlers, registry)
+``handlers``    built-in verb handler implementations
+``custom_nodes`` custom node registry + orchestrator custom node specs
 """
 
 from __future__ import annotations
@@ -41,6 +45,35 @@ from .conditions import (
     evaluate_expression,
     validate_condition,
 )
+from .context import (
+    DEFAULT_CONTEXT_ROLE,
+    SYSTEM_ROLES,
+    USER_ROLES,
+    ContextResolutionError,
+    NodeContext,
+    ResolvedContext,
+    resolve_context,
+    resolve_node_context,
+)
+from .contract import (
+    ContractError,
+    ExecutionContract,
+    NodeContract,
+    NodeExecutionError,
+    NodeHandler,
+    NodeInvocation,
+    NodeResult,
+    VerbHandlerRegistry,
+    build_default_contract,
+)
+from .custom_nodes import (
+    ORCHESTRATOR_CUSTOM_NODES,
+    custom_node_rationale,
+    load_callable,
+    orchestrator_custom_nodes,
+    register_custom_node,
+)
+from .handlers import BUILTIN_HANDLERS, builtin_handlers
 from .layout import (
     EdgeLayout,
     GroupLayout,
@@ -113,6 +146,34 @@ __all__ = [
     "list_verbs",
     "validate_verb_args",
     "verb_catalogue",
+    # context
+    "DEFAULT_CONTEXT_ROLE",
+    "SYSTEM_ROLES",
+    "USER_ROLES",
+    "ContextResolutionError",
+    "NodeContext",
+    "ResolvedContext",
+    "resolve_context",
+    "resolve_node_context",
+    # contract
+    "ContractError",
+    "ExecutionContract",
+    "NodeContract",
+    "NodeExecutionError",
+    "NodeHandler",
+    "NodeInvocation",
+    "NodeResult",
+    "VerbHandlerRegistry",
+    "build_default_contract",
+    # handlers
+    "BUILTIN_HANDLERS",
+    "builtin_handlers",
+    # custom nodes
+    "ORCHESTRATOR_CUSTOM_NODES",
+    "custom_node_rationale",
+    "load_callable",
+    "orchestrator_custom_nodes",
+    "register_custom_node",
     # conditions
     "ConditionError",
     "ConditionKind",
