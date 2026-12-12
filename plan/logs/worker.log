@@ -29066,3 +29066,3848 @@ index 0000000..c89fce5
 [2026-12-12 15:59:53] [WORKER] [MEMORY] {"content": "When invoking a compiled dag_schema graph, the AgentState TypedDict filters out update keys not declared in state.py (e.g. memory_curation), so graph.invoke() may return None or omit those keys; regression tests must assert on declared keys like logs/memory_context or on handler side effects.", "category": "gotcha", "summary": "AgentState filters unknown state keys in compiled graphs", "tags": ["dag_schema", "compiler", "AgentState", "testing"], "scope": "project", "metadata": {}}
 [2026-12-12 15:59:53] [WORKER] [MEMORY] {"content": "dag_schema validator only rejects unknown custom node names when build_dag/load_dag is given a custom_nodes mapping; without it, unknown custom names pass validation and only fail later at contract resolution.", "category": "gotcha", "summary": "Custom node names only validated when custom_nodes passed", "tags": ["dag_schema", "validator", "custom-nodes"], "scope": "project", "metadata": {}}
 [2026-12-12 15:59:53] [WORKER] [MEMORY] {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline because it asserts on a memory 'summary' field while memory.format_memories_for_prompt renders the 'content' field.", "category": "test", "summary": "Pre-existing failing test in test_dag_schema_handlers", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}
+[2026-12-12 16:00:04] [WORKER] Starting work on 'task_9' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_9.
+[2026-12-12 16:00:05] [WORKER] [Tool Call 1] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 16:00:05] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 16:00:06] [WORKER] [Tool Call 2] list_directory -> .shared_orchestrator/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/dag_schema/
+.shared_orchestrator/nodes/
+.shared_orchestrator/roles/
+.shared_orchestrator/tools/
+.shared_orchestrat
+[2026-12-12 16:00:07] [WORKER] [Tool Call 3] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls her
+[2026-12-12 16:00:09] [WORKER] [Tool Call 4] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 16:00:09] [WORKER] [Tool Call 4] read_file -> """Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` calls with a
+[2026-12-12 16:00:10] [WORKER] [Tool Call 5] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 16:00:10] [WORKER] [Tool Call 5] read_file -> """Small, explicit routing API for declarative conditional transitions.
+
+This module is the *public verb surface* for routing.  It sits on top of
+:mod:`dag_schema.conditions` (which owns predicate registration and safe
+expression evaluation) and exposes a deliberately tiny vocabulary so callers
+and
+[2026-12-12 16:00:11] [WORKER] [Tool Call 6] read_file -> """Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registration styl
+[2026-12-12 16:00:11] [WORKER] [Tool Call 6] read_file -> """Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), arguments,
+[2026-12-12 16:00:13] [WORKER] [Tool Call 7] read_file -> """Built-in verb handlers for the YAML DAG runtime.
+
+Each function in this module implements one of the verbs declared in
+:mod:`dag_schema.verbs`.  They all share the uniform handler signature
+``handler(invocation: NodeInvocation) -> NodeResult``.
+
+Handlers are intentionally *thin adapters*: they re
+[2026-12-12 16:00:13] [WORKER] [Tool Call 7] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 16:00:14] [WORKER] [Tool Call 8] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 16:00:14] [WORKER] [Tool Call 8] read_file -> import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    build_orchestrator_compiler,
+    create_orchestrator_graph,
+    get_task_by_id,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace import WorkspaceManager
+
+
+d
+[2026-12-12 16:00:15] [WORKER] [Tool Call 9] read_file -> """Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+from models
+[2026-12-12 16:00:15] [WORKER] [Tool Call 9] read_file -> """Reviewer node execution logic."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from config import config
+from models import get_model_for_role, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+[2026-12-12 16:00:16] [WORKER] [Tool Call 10] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-12 16:00:16] [WORKER] [Tool Call 10] read_file -> """Generic prompt assembly for verb handlers.
+
+Before this module existed, every node built its own prompt in Python: the
+worker had :func:`nodes.worker.build_worker_task_prompt`, the reviewer had an
+inline ``eval_prompt`` f-string, the groomer had a bespoke backlog payload, and
+so on.  That made ea
+[2026-12-12 16:00:18] [WORKER] [Tool Call 11] read_file -> """Parity tests: the migrated YAML/compiler path vs. the legacy wiring.
+
+These tests pin the *contract* of the migration: the declarative pipeline at
+``pipelines/orchestrator.yaml`` compiled by :class:`dag_schema.compiler.DagCompiler`
+must reproduce the behaviour of the hand-wired ``create_orchestra
+[2026-12-12 16:00:18] [WORKER] [Tool Call 11] read_file -> """Behaviour regression tests for the migrated (YAML/compiler) runtime path.
+
+Where ``test_dag_schema_parity.py`` pins the *wiring* (nodes/edges/routes), this
+module pins the *behaviour*: a pipeline compiled from a declarative
+:class:`~dag_schema.types.Dag` must produce the same state transitions th
+[2026-12-12 16:00:19] [WORKER] [Tool Call 12] read_file -> """Tests for the one-time LLM-assisted YAML migration aid.
+
+Covers the three deterministic halves of the process:
+
+* ``dag_schema.migration.workflow_source`` — extracting workflow facts from the
+  Python graph (both the legacy hand-wired shape and the compiled-from-YAML
+  shape);
+* ``dag_schema.migr
+[2026-12-12 16:00:19] [WORKER] [Tool Call 12] read_file -> # Comparable conditional-routing schemas & the minimal verb set
+
+This note answers the two questions pinned to the YAML migration:
+
+1. **What do comparable conditional-routing schemas look like?** — so we can
+   pick one deliberately instead of inventing a bespoke format.
+2. **What is the minimal se
+[2026-12-12 16:00:22] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+47b3150 chore(plan): start task 'task_9'
+87da73f Merge task/task_8 into main
+99db9ce chore(plan): pre-merge state for 'task_8'
+df948da test(dag_schema): add parity, malformed-schema and behavior regression tests
+78f7256 chore(plan): start task 'task_8'
+338d82d Merge task/task_7 into main
+213
+[2026-12-12 16:00:23] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:46:from groomer import groomer_node_exec
+./.shared_orchestrator/graph.py:49:from nodes.planner import planner_node_exec
+./.shared_orchestrator/graph.py:50:from nodes.reviewer import reviewer_node_exec
+./.shared_orchestrator/graph.py:51:from nodes.worker import
+[2026-12-12 16:00:24] [WORKER] [Tool Call 14] read_file -> """CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/main.py pro
+[2026-12-12 16:00:25] [WORKER] [Tool Call 15] read_file ->             plan_id,
+            [
+                {
+                    "id": "setup-sqlite-pragmas",
+                    "title": "Configure SQLite Connection Pragmas",
+                    "status": "pending",
+                    "depends_on": [],
+                    "requirements": ["Configure SQ
+[2026-12-12 16:00:25] [WORKER] [Tool Call 15] read_file -> """Tests for custom node registration (``dag_schema.custom_nodes``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
+from dag_schema.custom_nodes import (
+    LEGACY_NODE_REPLACEMENTS,
+    ORC
+[2026-12-12 16:00:26] [WORKER] [Tool Call 16] read_file -> """Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md`` or a role prompt such
+[2026-12-12 16:00:27] [WORKER] [Tool Call 17] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 16:00:28] [WORKER] [Tool Call 18] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 16:00:30] [WORKER] [Tool Call 19] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 16:00:31] [WORKER] [Tool Call 20] read_file -> """Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+``.shared_orchestrator/graph.py`` with :mod:`ast` — it never imports or
+executes the module — and records the graph wiring it finds:
+
+* ``add_node(name, ...
+[2026-12-12 16:00:32] [WORKER] [Tool Call 21] read_file -> """Review a candidate YAML produced by the LLM conversion step.
+
+The review is the *enforcement* half of the one-time migration aid.  It never
+trusts the LLM output; it runs four independent checks and reports every
+finding with a stable ``code`` so tests and CI can assert on them:
+
+``yaml``
+    The
+[2026-12-12 16:00:34] [WORKER] [Tool Call 22] read_file -> """One-time LLM-assisted migration aid: Python workflow -> YAML DAG.
+
+This package is **not** part of the runtime.  It exists to bootstrap the
+canonical pipeline YAML (``pipelines/orchestrator.yaml``) from the existing
+Python workflow exactly once, and is then retired.  There is deliberately no
+perm
+[2026-12-12 16:00:34] [WORKER] [Tool Call 22] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 16:00:35] [WORKER] [Tool Call 23] read_file -> """Render the LLM conversion prompt for the one-time YAML migration.
+
+The prompt is assembled from three parts:
+
+1. **Schema reference** — the top-level keys, node keys, verb catalogue (with
+   required/optional args and inputs/outputs), context roles, retry/timeout
+   keys and the condition syntax.
+[2026-12-12 16:00:36] [WORKER] [Tool Call 24] read_file -> """Command-line entrypoint for the one-time YAML migration aid.
+
+Usage
+-----
+.. code-block:: bash
+
+    # 1. Render the LLM conversion prompt from the current Python workflow.
+    python -m dag_schema.migration.cli prompt --out /tmp/prompt.md
+
+    # 2. (paste the prompt into an LLM, save the reply as
+[2026-12-12 16:00:38] [WORKER] [Tool Call 25] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-12 16:00:39] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langch
+[2026-12-12 16:01:08] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+[2026-12-12 16:01:12] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+F                                                                        [100%]
+=================================== FAILURES =======================
+[2026-12-12 16:01:14] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+720:def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
+721-    """Format orchestrator-retrieved memories into a clean prompt block for worker injection."""
+722-    if not memories:
+723-        return ""
+724-    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-On
+[2026-12-12 16:01:16] [WORKER] [Tool Call 29] read_file -> """Tests for built-in verb handlers (``dag_schema.handlers``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.context import resolve_context
+from dag_schema.contract import NodeInvocation, NodeResult
+from dag_schema.handlers import (
+    builtin_handlers,
+    handle_human_rev
+[2026-12-12 16:01:23] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+F                                                                        [100%]
+=================================== FAILURES =======================
+[2026-12-12 16:01:31] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+observed_prompts[tid] = prompt
+                observed_memory_context[tid] = spec.get("memory_context", "")
+                if tid == "setup-sqlite-pragmas":
+                    (ws.worktree_path / "db.py").write_text("PRAGMAS = ['WAL', 'foreign_keys=ON']\n", encoding="utf-8")
+[2026-12-12 16:01:33] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+.shared_orchestrator/nodes/planner.py:186:    memory_context = ""
+.shared_orchestrator/nodes/planner.py:189:            retrieved_memories = memory_subsystem.retrieve_for_task(
+.shared_orchestrator/nodes/planner.py:193:            memory_context = format_memories_for_prompt(retrieved_memorie
+[2026-12-12 16:01:35] [WORKER] [Tool Call 33] read_file ->         "Provisioning ephemeral workspace and starting execution.",
+        status="in_progress",
+        plan_id=plan_id,
+        store=store,
+    )
+
+    workspace_manager.commit_repo_changes(
+        f"chore(plan): start task '{task_id}'"
+    )
+
+    # Provision ephemeral Git worktree
+    ws = work
+[2026-12-12 16:01:37] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+699:    def retrieve_for_task(
+700-        self,
+701-        task_spec: Dict[str, Any],
+702-        *,
+703-        project: str = "default",
+704-        top_k: int = 5,
+705-        min_similarity: float = 0.75,
+706-    ) -> List[Dict[str, Any]]:
+707-        """Orchestrator-level retrieval of
+[2026-12-12 16:01:38] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+585:    def search_similar(
+586-        self,
+587-        query: str | Sequence[float],
+588-        *,
+589-        project: Optional[str] = None,
+590-        include_global: bool = True,
+591-        top_k: int = 5,
+592-        min_similarity: float = -1.0,
+593-    ) -> List[Dict[str, Any]]:
+[2026-12-12 16:01:40] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+690:    def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+691-        """Synthesize a semantic retrieval query from a task specification."""
+692-        title = str(task_spec.get("title") or task_spec.get("id") or "").strip()
+693-        reqs = task_spec.get("requirements") or [
+[2026-12-12 16:01:42] [WORKER] [Tool Call 37] execute_command -> STDOUT:
+473:    def store_memory(
+474-        self,
+475-        content: str,
+476-        *,
+477-        memory_id: Optional[str] = None,
+478-        project: str = "default",
+479-        scope: str = "project",
+480-        category: str = "discovery",
+481-        summary: str = "",
+482-        tags
+[2026-12-12 16:01:44] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+512:    def create_memory(
+513-        self,
+514-        content: str,
+515-        *,
+516-        memory_id: Optional[str] = None,
+517-        project: str = "default",
+518-        scope: str = "project",
+519-        category: str = "discovery",
+520-        summary: str = "",
+521-        tag
+[2026-12-12 16:01:46] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+454:    def _sync_vec_entry(
+455-        self,
+456-        conn: sqlite3.Connection,
+457-        memory_id: str,
+458-        vector: Optional[Sequence[float]],
+459-        active: bool = True,
+460-    ) -> None:
+461-        if not self.sqlite_vec_enabled:
+462-            return
+463-        d
+[2026-12-12 16:01:48] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+418:    def _ensure_vec_table(self, conn: sqlite3.Connection, dimensions: int) -> str:
+419-        table_name = self._vec_table_name(dimensions)
+420-        if dimensions in self._initialized_dims:
+421-            return table_name
+422-
+423-        conn.execute(
+424-            f"""
+425-
+[2026-12-12 16:01:50] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+""",
+            (int(dimensions),),
+        ).fetchall()
+        for row in missing_rows:
+            conn.execute(
+                f"INSERT INTO {table_name}(memory_id, embedding) VALUES (?, ?);",
+                (str(row["memory_id"]), bytes(row["vector_blob"])),
+            )
+        sel
+[2026-12-12 16:01:52] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+415:    def _vec_table_name(dimensions: int) -> str:
+416-        return f"memory_vec_{int(dimensions)}"
+417-
+418-    def _ensure_vec_table(self, conn: sqlite3.Connection, dimensions: int) -> str:
+419-        table_name = self._vec_table_name(dimensions)
+420-        if dimensions in self._ini
+[2026-12-12 16:01:54] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+(query_blob, candidate_k),
+                ).fetchall()
+
+                results: List[Dict[str, Any]] = []
+                for kr in knn_rows:
+                    mid = str(kr["memory_id"])
+                    dist = float(kr["distance"])
+                    sim = 1.0 - dist
+[2026-12-12 16:01:56] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+361:def _cosine_similarity(vec_a: Sequence[float], vec_b: Sequence[float]) -> float:
+362-    if len(vec_a) != len(vec_b) or not vec_a:
+363-        return 0.0
+364-    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+365-    norm_a = math.sqrt(sum(a * a for a in vec_a))
+366-    norm_b = math.sqr
+[2026-12-12 16:01:58] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+37:class MemoryEmbedder(Protocol):
+38-    """Protocol for memory text vectorizers."""
+39-
+40-    model_name: str
+41-    quantization: str
+42-    dimensions: int
+43-
+44-    def embed_query(self, text: str) -> List[float]: ...
+45-
+46-    def embed_passage(self, text: str) -> List[float]: ...
+4
+[2026-12-12 16:02:00] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+37:class MemoryEmbedder(Protocol):
+44:    def embed_query(self, text: str) -> List[float]: ...
+46:    def embed_passage(self, text: str) -> List[float]: ...
+48:    def embed_passages(self, texts: Sequence[str]) -> List[List[float]]: ...
+63:class E5BaseV2QuantizedEmbedder:
+180:    def embed_q
+[2026-12-12 16:02:01] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+def _encode_batch(self, formatted_texts: Sequence[str]) -> List[List[float]]:
+        if not formatted_texts:
+            return []
+        self._ensure_loaded()
+        import numpy as np
+
+        encodings = self._tokenizer.encode_batch(list(formatted_texts))
+        input_ids = np.array([
+[2026-12-12 16:02:03] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+144:    def _format_e5_text(text: str, prefix: str) -> str:
+145-        cleaned = " ".join(str(text).strip().split())
+146-        lower = cleaned.lower()
+147-        if lower.startswith("query: ") or lower.startswith("passage: "):
+148-            return cleaned
+149-        return f"{prefix}:
+[2026-12-12 16:02:05] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+281:def parse_structured_memories_from_logs(log_text: str) -> List[CandidateMemory]:
+282-    """Extract structured memory discoveries emitted by workers in orchestration logs.
+283-
+284-    Supports:
+285-      1. `[MEMORY] {"category": "...", "summary": "...", "content": "...", "tags": [...]}
+[2026-12-12 16:02:07] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+if raw_rhs.startswith("{"):
+            try:
+                parsed_obj = json.loads(raw_rhs)
+                cand = _normalize_candidate_payload(parsed_obj, match.group(0))
+                if cand is not None:
+                    positioned.append((pos, cand))
+                continue
+[2026-12-12 16:02:09] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+234:def _normalize_candidate_payload(payload: Any, raw_excerpt: str) -> Optional[CandidateMemory]:
+235-    if isinstance(payload, str):
+236-        content = payload.strip()
+237-        if not content:
+238-            return None
+239-        return CandidateMemory(
+240-            content=co
+[2026-12-12 16:02:10] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+223:_FENCED_MEMORY_RE = re.compile(
+226:_LINE_MEMORY_RE = re.compile(
+312:    for match in _FENCED_MEMORY_RE.finditer(log_text):
+334:    for match in _LINE_MEMORY_RE.finditer(log_text):
+
+EXIT CODE: 0
+[2026-12-12 16:02:12] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+def to_dict(self) -> Dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+_FENCED_MEMORY_RE = re.compile(
+    r"```memory\s*\n(.*?)\n```", re.DOTALL | re.IGNORECASE
+)
+_LINE_MEMORY_RE = re.compile(
+    r"(?:^|\n)\s*(?:\[\d{4}-\d{2}-\d{2}[^\]]*\]\s*)*"
+    r"(?:\[[A-Z_]+\]\s*)*"
+    r"(?:
+[2026-12-12 16:02:17] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+Traceback (most recent call last):
+  File "/tmp/dbg_mem.py", line 9, in <module>
+    with tempfile.TemporaryDirectory(dir=cache_root) as tmpdir:
+[2026-12-12 16:02:19] [WORKER] [Tool Call 55] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+/home/pdavis/dev/agentic/worktrees/task_9/.venv/bin/python: can't open file '/tmp/dbg_mem.py': [Errno 2] No such file or directory
+
+EXIT CODE: 0
+[2026-12-12 16:02:21] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+---
+
+STDERR:
+ls: cannot access '/home/agent/.cache': No such file or directory
+
+EXIT CODE: 0
+[2026-12-12 16:02:40] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+sqlite_vec_enabled True
+cands [CandidateMemory(content='Every SQLite connection in db.py must enable PRAGMA journal_mode=WAL and PRAGMA foreign_keys
+[2026-12-12 16:02:44] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+/home/pdavis/dev/agentic/worktrees/task_9/.venv/bin/python: can't open file '/tmp/dbg/dbg_graph.py': [Errno 2] No such file or directory
+
+STDERR:
+sh
+[2026-12-12 16:02:55] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+observed {'setup-sqlite-pragmas': '', 'implement-sqlite-queries': ''}
+Traceback (most recent call last):
+  File "/tmp/dbg/dbg
+[2026-12-12 16:02:57] [WORKER] [Tool Call 60] execute_command -> STDERR:
+sed: can't read /tmp/dbg/dbg_graph.py: No such file or directory
+
+EXIT CODE: 2
+[2026-12-12 16:02:59] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+361:    def connection(self) -> Iterator[sqlite3.Connection]:
+
+EXIT CODE: 0
+[2026-12-12 16:03:10] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+observed {'setup-sqlite-pragmas': '', 'implement-sqlite-queries': ''}
+memories []
+worker log tail:
+[2026-12-12 21:03:09] [WOR
+[2026-12-12 16:03:12] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+923:def bootstrap_store(
+924-    db_path: Optional[str | Path] = None,
+925-    repo_root: Optional[str | Path] = None,
+926-) -> OrchestratorStore:
+927-    """Deterministically initialize and bootstrap the primary SQLite store."""
+928-    resolved = resolve_default_db_path(
+929-        repo_r
+[2026-12-12 16:03:14] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+276:def resolve_default_db_path(
+277-    repo_root: Optional[str | Path] = None,
+278-    db_path: Optional[str | Path] = None,
+279-) -> str | Path:
+280-    """Resolve the canonical SQLite database file path deterministically."""
+281-    if db_path is not None:
+282-        if str(db_path) ==
+[2026-12-12 16:03:25] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+observed {'setup-sqlite-pragmas': '', 'implement-sqlite-queries': ''}
+store db /home/agent/.cache/tmptw4tmz50/agentic_mem_e2e
+[2026-12-12 16:03:37] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+logs ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-in
+[2026-12-12 16:03:39] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+117:def get_model_for_role(role_name: str, temperature: float = 0.0) -> BaseChatModel:
+118-    """Lookup assigned model configuration and instantiate model for given role."""
+119-    role_cfg = config.get_role_config(role_name)
+120-    return create_model_instance(
+121-        provider=role_
+[2026-12-12 16:03:41] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+61:def create_model_instance(
+62-    provider: str,
+63-    model_name: str,
+64-    temperature: float = 0.0,
+65-    **kwargs,
+66-) -> BaseChatModel:
+67-    """Instantiate a chat model based on provider name."""
+68-    provider_clean = provider.lower().strip()
+69-    kwargs = dict(kwargs)
+70-
+[2026-12-12 16:03:43] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+110:    def validate_keys(self, roles: Optional[List[str]] = None) -> Dict[str, bool]:
+111-        """Validate whether keys are present for requested roles.
+112-        
+113-        Returns a dictionary of role -> status.
+114-        """
+115-        target_roles = roles or ["orchestrator", "
+[2026-12-12 16:03:45] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+94:    def get_role_config(self, role_name: str) -> RoleModelConfig:
+95-        """Lookup model configuration by role name."""
+96-        mapping = {
+97-            "orchestrator": self.orchestrator,
+98-            "planner": self.planner,
+99-            "product": self.product,
+100-
+[2026-12-12 16:03:55] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+
+EXIT CODE: 0
+[2026-12-12 16:04:06] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+memory_curation: None
+
+EXIT CODE: 0
+[2026-12-12 16:04:17] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+final status COMPLETED
+memory_curation: None
+logs: ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review
+[2026-12-12 16:04:19] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+8:class AgentState(TypedDict, total=False):
+9-    """Execution state schema passed across nodes in the StateGraph."""
+10-    tasks: List[dict]
+11-    target_task_ids: List[str]
+
+EXIT CODE: 0
+[2026-12-12 16:04:20] [WORKER] [Tool Call 75] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-12 16:04:30] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+EVENT groomer {'tasks': "[{'id': 'setup-sqlite-pragmas', 'title': 'Configure SQLite C", 'grooming_summary': "{'total_tasks': 2, 'pending_count': 2,
+[2026-12-12 16:04:41] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+INFO: Inside an active virtualenv /home/pdavis/dev/agentic/worktrees/task_9/.venv, reusing it.
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-in
+[2026-12-12 16:04:52] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:03] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:14] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:25] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:36] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:48] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:05:59] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:06:10] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:06:21] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:06:31] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:06:41] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:06:52] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:02] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:13] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:24] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:34] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:45] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:07:56] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:08:07] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:08:18] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:08:28] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:08:38] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:08:49] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:00] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:12] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:23] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:35] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:46] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:09:57] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:10:08] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:10:19] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:10:30] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:10:42] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:10:52] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:11:04] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:11:15] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:11:26] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:11:38] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:11:50] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:12:00] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:12:11] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:12:22] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:12:32] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+Set env var PDM_IGNORE_ACTIVE_VENV to ignore it.
+MEMORY_AGENT EVENT {'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)', '[Planner] Assigned setup-sqlite-pragmas on branch task/setup-sqlite-pragmas.', "[
+[2026-12-12 16:12:32] [WORKER] Attempt 1 completed for 'task_9'. Validation output:
+I'll start by exploring the workspace and understanding the task context.
+No git diff produced.
+[2026-12-12 16:12:32] [WORKER] Starting work on 'task_9' (Attempt 2). Worktree: /home/pdavis/dev/agentic/worktrees/task_9.
+Prior Feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 16:12:34] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+total 188
+drwxrwxr-x 11 agent agent  4096 Dec 12 21:01 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:00 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 21:00 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 21:00 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 21:00 .gitignore
+drwxr-xr-x  3 agent age
+[2026-12-12 16:12:34] [WORKER] [Tool Call 1] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 16:12:35] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+47b3150 chore(plan): start task 'task_9'
+87da73f Merge task/task_8 into main
+99db9ce chore(plan): pre-merge state for 'task_8'
+df948da test(dag_schema): add parity, malformed-schema and behavior regression tests
+78f7256 chore(plan): start task 'task_8'
+338d82d Merge task/task_7 into main
+213
+[2026-12-12 16:12:36] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+pipelines:
+orchestrator.yaml
+
+tests:
+__pycache__
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_compiler.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_hand
+[2026-12-12 16:12:37] [WORKER] [Tool Call 3] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls her
+[2026-12-12 16:12:38] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+.shared_orchestrator/graph.py:242:        # which preserves the legacy non-interactive behaviour.
+.shared_orchestrator/graph.py:253:        YAML.  It is empty by default so the compiled graph matches the legacy
+.shared_orchestrator/planning_agent.py:1119:            # 2. Conversational LLM a
+[2026-12-12 16:12:39] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+248 .shared_orchestrator/dag_schema/__init__.py
+   551 .shared_orchestrator/dag_schema/compiler.py
+   395 .shared_orchestrator/dag_schema/conditions.py
+   327 .shared_orchestrator/dag_schema/context.py
+   471 .shared_orchestrator/dag_schema/contract.py
+   186 .shared_orchestrator/dag_schema/
+[2026-12-12 16:12:40] [WORKER] [Tool Call 5] read_file -> """Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registration styl
+[2026-12-12 16:12:40] [WORKER] [Tool Call 5] read_file -> """One-time LLM-assisted migration aid: Python workflow -> YAML DAG.
+
+This package is **not** part of the runtime.  It exists to bootstrap the
+canonical pipeline YAML (``pipelines/orchestrator.yaml``) from the existing
+Python workflow exactly once, and is then retired.  There is deliberately no
+perm
+[2026-12-12 16:12:41] [WORKER] [Tool Call 6] read_file -> """Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+``.shared_orchestrator/graph.py`` with :mod:`ast` — it never imports or
+executes the module — and records the graph wiring it finds:
+
+* ``add_node(name, ...
+[2026-12-12 16:12:43] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+.shared_orchestrator/graph.py:242:        # which preserves the legacy non-interactive behaviour.
+.shared_orchestrator/graph.py:253:        YAML.  It is empty by default so the compiled graph matches the legacy
+.shared_orchestrator/dag_schema/prompts.py:4:worker had :func:`nodes.worker.build
+[2026-12-12 16:12:43] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+effective_args["path"] = str(target_path)
+
+    # 4. Handle cwd parameter for git tools
+    if "cwd" in effective_args or tool_name in ("git_status", "git_diff", "git_commit"):
+        effective_args["cwd"] = str(ws_root)
+
+    try:
+        res = tool_obj.invoke(effective_args)
+        return
+[2026-12-12 16:12:45] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+"""Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+fro
+[2026-12-12 16:12:46] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+"""Generic prompt assembly for verb handlers.
+
+Before this module existed, every node built its own prompt in Python: the
+worker had :func:`nodes.worker.build_worker_task_prompt`, the reviewer had an
+inline ``eval_prompt`` f-string, the groomer had a bespoke backlog payload, and
+so on.  That
+[2026-12-12 16:12:47] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    build_orchestrator_compiler,
+    create_orchestrator_graph,
+    get_task_by_id,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace import WorkspaceMan
+[2026-12-12 16:12:48] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+"""Parity tests: the migrated YAML/compiler path vs. the legacy wiring.
+
+These tests pin the *contract* of the migration: the declarative pipeline at
+``pipelines/orchestrator.yaml`` compiled by :class:`dag_schema.compiler.DagCompiler`
+must reproduce the behaviour of the hand-wired ``create_o
+[2026-12-12 16:12:50] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:48:from memory_agent import MinimalContextMemoryAgent
+./.shared_orchestrator/graph.py:88:        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+./.shared_orchestrator/graph.py:115:        self.memory_agent = memory_agent or MinimalContextMemoryAgent
+[2026-12-12 16:12:51] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:118:    def _write_issue_report(self, *args: Any, **kwargs: Any) -> None:
+./.shared_orchestrator/graph.py:121:    def _apply_proposed_plan(self, proposed_plan: Dict[str, Any]) -> None:
+./.shared_orchestrator/graph.py:124:    def _execute_worker_tool(
+./.shared
+[2026-12-12 16:12:52] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+project: str = "default",
+        task_id: Optional[str] = None,
+        attempt: Optional[int] = None,
+        log_stream: str = "worker.log",
+        source_type: str = "worker_log",
+        telemetry: Optional[Any] = None,
+    ) -> List[MemoryActionResult]:
+        """Parse structured `[M
+[2026-12-12 16:12:53] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+12:# selection transition.  `code_writer`, `reviewer` and `memory_agent` are all
+149:  # Replaces the legacy `memory_agent` custom node: the curation prompt is the
+153:  - id: memory_agent
+173:      legacy_function: memory_agent_node_exec
+212:    to: memory_agent
+213:  - from: memory_agent
+2
+[2026-12-12 16:12:55] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+.shared_orchestrator/graph.py:23:``memory_agent``  -> ``llm_prompt`` verb
+.shared_orchestrator/graph.py:48:from memory_agent import MinimalContextMemoryAgent
+.shared_orchestrator/graph.py:88:        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+.shared_orchestrator/graph.py:115:
+[2026-12-12 16:12:56] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Built-in verb handlers for the YAML DAG runtime.
+
+Each function in this module implements one of the verbs declared in
+:mod:`dag_schema.verbs`.  They all share the uniform handler signature
+``handler(invocation: NodeInvocation) -> NodeResult``.
+
+Handlers are intentionally *thin adapters*:
+[2026-12-12 16:12:57] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+now = datetime.datetime.now().strftime("%H:%M:%S")
+                    if node_name == "groomer":
+                        summary = state_update.get("grooming_summary", {})
+                        decomp = summary.get("decompositions", [])
+                        creds = summary.get("missing
+[2026-12-12 16:12:58] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` call
+[2026-12-12 16:13:00] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/__init__.py:82:    custom_node_rationale,
+./.shared_orchestrator/dag_schema/__init__.py:202:    "custom_node_rationale",
+./.shared_orchestrator/dag_schema/custom_nodes.py:92:_CUSTOM_NODE_RATIONALE: Dict[str, str] = {
+./.shared_orchestrator/dag_schema/custom_
+[2026-12-12 16:13:00] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+def test_sample_pipeline_loads(registry, custom_nodes):
+    dag, layout = load_dag_with_layout(
+        SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes
+    )
+    assert dag.schema_version == SCHEMA_VERSION
+    assert dag.graph.id == "orchestrator"
+    assert dag.entrypoint == "
+[2026-12-12 16:13:02] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Tests for custom node registration (``dag_schema.custom_nodes``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
+from dag_schema.custom_nodes import (
+    LEGACY_NODE_REPLACEMENTS,
+[2026-12-12 16:13:03] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Tests for the one-time LLM-assisted YAML migration aid.
+
+Covers the three deterministic halves of the process:
+
+* ``dag_schema.migration.workflow_source`` — extracting workflow facts from the
+  Python graph (both the legacy hand-wired shape and the compiled-from-YAML
+  shape);
+* ``dag_sch
+[2026-12-12 16:13:04] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+"planner",
+        "code_writer",
+        "memory_agent",
+        "reviewer",
+    )
+    assert facts.entrypoint == "groomer"
+    assert set(facts.edges) == {
+        ("groomer", "human_review"),
+        ("code_writer", "memory_agent"),
+        ("memory_agent", "reviewer"),
+    }
+
+
+def test_e
+[2026-12-12 16:13:05] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+"""Review a candidate YAML produced by the LLM conversion step.
+
+The review is the *enforcement* half of the one-time migration aid.  It never
+trusts the LLM output; it runs four independent checks and reports every
+finding with a stable ``code`` so tests and CI can assert on them:
+
+``yaml``
+[2026-12-12 16:13:08] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/migration/review.py:14:    :class:`~dag_schema.migration.workflow_source.WorkflowFacts` extracted from
+./.shared_orchestrator/dag_schema/migration/__init__.py:23:    ``python -m dag_schema.migration.cli {prompt,review,check}``.
+./.shared_orchestrator/dag_sch
+[2026-12-12 16:13:09] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+"""Command-line entrypoint for the one-time YAML migration aid.
+
+Usage
+-----
+.. code-block:: bash
+
+    # 1. Render the LLM conversion prompt from the current Python workflow.
+    python -m dag_schema.migration.cli prompt --out /tmp/prompt.md
+
+    # 2. (paste the prompt into an LLM, save the
+[2026-12-12 16:13:11] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+| warning | cause |
+|---|---|
+| `node 'x' is not reachable from entrypoint 'y'` | a declared node can never run |
+| `node 'x' has no outgoing edge or route and is not a terminal state` | the run would dead-end at `x` |
+
+A node whose only outgoing transition targets `END`, or that is listed i
+[2026-12-12 16:13:11] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+# One-time LLM-assisted conversion of the Python workflow into YAML
+
+> **This is a migration aid, not a permanent exporter.**
+> It exists to bootstrap `pipelines/orchestrator.yaml` once. There is no
+> `graph.py → YAML` exporter in the codebase and there must not be one: the
+> YAML is the can
+[2026-12-12 16:13:13] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:118:    def _write_issue_report(self, *args: Any, **kwargs: Any) -> None:
+./.shared_orchestrator/graph.py:121:    def _apply_proposed_plan(self, proposed_plan: Dict[str, Any]) -> None:
+./.shared_orchestrator/graph.py:124:    def _execute_worker_tool(
+./.shared
+[2026-12-12 16:13:14] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+f"Task ID: {task_id}\n"
+        f"Title: {task_spec.get('title')}\n"
+        f"Requirements:\n"
+        + "\n".join(f"- {r}" for r in task_spec.get("requirements", []))
+        + f"\nContext globs: {normalized_context}\n"
+        f"Execution Environment: Isolated Docker Container ({ws.docker
+[2026-12-12 16:13:16] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+"""Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md`` or a role prom
+[2026-12-12 16:13:17] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+value = str(raw_value)
+    return ResolvedContext(
+        role=injection.role or DEFAULT_CONTEXT_ROLE,
+        source="state_key",
+        value=value,
+        label=injection.label,
+        origin=key,
+    )
+
+
+def _stringify_blob(raw_value: Any) -> str:
+    """Render an arbitrary blob payl
+[2026-12-12 16:13:18] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+if include_unknown:
+        for entry in context.entries:
+            if entry.role not in seen and entry.value:
+                blocks.append(entry.value)
+    return blocks
+
+
+def render_state_slices(
+    slices: Optional[Mapping[str, Any]],
+    *,
+    heading: str = "## {key}",
+) -> str:
+[2026-12-12 16:13:20] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+logs=tuple(logs),
+    )
+
+
+def handle_sql_query(invocation: NodeInvocation) -> NodeResult:
+    """Execute a SQL statement against the orchestrator SQLite store.
+
+    Inputs: none (statement + params come from ``args``).
+    Outputs: ``logs`` plus ``args.output_state_key`` when set.
+    """
+[2026-12-12 16:13:22] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), ar
+[2026-12-12 16:13:23] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+verb: Optional[str] = None
+    custom: Optional[str] = None
+    args: Mapping[str, Any] = field(default_factory=dict)
+    inputs: Tuple[str, ...] = ()
+    outputs: Tuple[str, ...] = ()
+    required_args: Tuple[str, ...] = ()
+    optional_args: Mapping[str, Any] = field(default_factory=dict)
+[2026-12-12 16:13:25] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+if node.is_custom:
+            name = str(node.custom)
+            spec = self.custom_nodes.get(name)
+            if spec is None:
+                raise ContractError(
+                    f"node {node.id!r} references unknown custom node {name!r}; "
+                    f"registered: {sorted(
+[2026-12-12 16:13:27] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+"""Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogu
+[2026-12-12 16:13:29] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+"""Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``rev
+[2026-12-12 16:13:29] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+"""Small, explicit routing API for declarative conditional transitions.
+
+This module is the *public verb surface* for routing.  It sits on top of
+:mod:`dag_schema.conditions` (which owns predicate registration and safe
+expression evaluation) and exposes a deliberately tiny vocabulary so call
+[2026-12-12 16:13:31] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+"""Render the LLM conversion prompt for the one-time YAML migration.
+
+The prompt is assembled from three parts:
+
+1. **Schema reference** — the top-level keys, node keys, verb catalogue (with
+   required/optional args and inputs/outputs), context roles, retry/timeout
+   keys and the condition
+[2026-12-12 16:13:32] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+lines.append(", ".join(GRAPH_METADATA_KEYS))
+    lines.append("```")
+    lines.append("")
+    lines.append("### Node keys")
+    lines.append("")
+    lines.append("```")
+    lines.append(", ".join(NODE_KEYS))
+    lines.append("```")
+    lines.append("")
+    lines.append("### Edge keys")
+    l
+[2026-12-12 16:13:33] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+def errors(self) -> List[ReviewFinding]:
+        return [f for f in self.findings if f.severity == "error"]
+
+    @property
+    def warnings(self) -> List[ReviewFinding]:
+        return [f for f in self.findings if f.severity == "warning"]
+
+    @property
+    def ok(self) -> bool:
+        retu
+[2026-12-12 16:13:35] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+review = sub.add_parser(
+        "review",
+        help="review a candidate YAML: parse + validate + parity + compile dry run",
+    )
+    review.add_argument("--candidate", required=True, help="candidate YAML file")
+    review.add_argument("--graph", default=DEFAULT_GRAPH, help="path to the
+[2026-12-12 16:13:36] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+1:"""Tests for the one-time LLM-assisted YAML migration aid.
+5:* ``dag_schema.migration.workflow_source`` — extracting workflow facts from the
+8:* ``dag_schema.migration.prompt`` — rendering the LLM conversion prompt from
+10:* ``dag_schema.migration.review`` — parsing, validating, parity-che
+[2026-12-12 16:13:37] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+"--repo-root",
+            str(REPO_ROOT),
+        ]
+    )
+    assert code == 0
+    assert "ok" in capsys.readouterr().out
+
+
+def test_cli_review_fails_for_divergent_candidate(tmp_path, capsys):
+    candidate = tmp_path / "candidate.yaml"
+    candidate.write_text(
+        """
+schema_version:
+[2026-12-12 16:13:38] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+"attempt_count": 1,
+            "diff": "",
+            "validation_output": "I explored the workspace and decided to stop.",
+            "logs": [],
+        }
+
+        res = engine.reviewer_node(state)
+        assert res["review_status"] == "REJECTED"
+        assert "No git diff or code mod
+[2026-12-12 16:13:41] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+.shared_orchestrator/graph.py:4:``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+.shared_orchestrator/graph.py:11::mod:`dag_schema.custom_nodes`):
+.shared_orchestrator/graph.py:45:from dag_schema import Dag, DagCompiler
+.shared_orchestrator/graph.py:73:    interfa
+[2026-12-12 16:13:41] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+===
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "la
+[2026-12-12 16:13:44] [WORKER] [Tool Call 33] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: graph.py, dag_schema, migration aid, tests, docs
+  baseline. [~] (in_progress) Run baseline test suite to confirm green starting point
+  compat-module. [ ] (pending) Add dag_schema/compat.py: temporary legacy fallback path (legacy graph fac
+[2026-12-12 16:14:10] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error execut
+[2026-12-12 16:14:17] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_memory_lookup_retrieves_and_formats ___________________
+
+    def test_memory_lookup_retrieves_and_formats(
+[2026-12-12 16:14:24] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+task_id=tid,
+                    task_spec=spec,
+                    ws=ws,
+                    repo_root=repo_dir,
+                    feedback=feedback,
+                    memory_context=spec.get("memory_context", ""),
+                )
+                observed_prompts[tid] = prompt
+[2026-12-12 16:14:26] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+9:    from memory import format_memories_for_prompt
+21:    from ..memory import format_memories_for_prompt
+186:    memory_context = ""
+189:            retrieved_memories = memory_subsystem.retrieve_for_task(
+193:            memory_context = format_memories_for_prompt(retrieved_memories)
+208:
+[2026-12-12 16:14:28] [WORKER] [Tool Call 37] execute_command -> STDOUT:
+# Provision ephemeral Git worktree
+    ws = workspace_manager.provision(task_id=task_id)
+
+    # Orchestrator-level memory retrieval & context preparation
+    project_name = str(data.get("project") or workspace_manager.repo_root.name or "default")
+    retrieved_memories = []
+    memory_contex
+[2026-12-12 16:14:30] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+699:    def retrieve_for_task(
+700-        self,
+701-        task_spec: Dict[str, Any],
+702-        *,
+703-        project: str = "default",
+704-        top_k: int = 5,
+705-        min_similarity: float = 0.75,
+706-    ) -> List[Dict[str, Any]]:
+707-        """Orchestrator-level retrieval of
+[2026-12-12 16:14:32] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+690:    def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+691-        """Synthesize a semantic retrieval query from a task specification."""
+692-        title = str(task_spec.get("title") or task_spec.get("id") or "").strip()
+693-        reqs = task_spec.get("requirements") or [
+[2026-12-12 16:14:33] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+585:    def search_similar(
+586-        self,
+587-        query: str | Sequence[float],
+588-        *,
+589-        project: Optional[str] = None,
+590-        include_global: bool = True,
+591-        top_k: int = 5,
+592-        min_similarity: float = -1.0,
+593-    ) -> List[Dict[str, Any]]:
+[2026-12-12 16:14:35] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+continue
+
+                    mem_dict = dict(mem_row)
+                    mem_dict["tags"] = json.loads(mem_dict.get("tags_json") or "[]")
+                    mem_dict["metadata"] = json.loads(mem_dict.get("metadata_json") or "{}")
+                    mem_dict["distance"] = dist
+[2026-12-12 16:14:37] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+264:    def reconcile_candidate(
+265-        self,
+266-        candidate: CandidateMemory,
+267-        *,
+268-        project: str = "default",
+269-        task_id: Optional[str] = None,
+270-        attempt: Optional[int] = None,
+271-        log_stream: str = "worker.log",
+272-        source
+[2026-12-12 16:14:38] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+206:    def _decide_deterministically(
+207-        self,
+208-        candidate: CandidateMemory,
+209-        neighbors: Sequence[Dict[str, Any]],
+210-    ) -> MemoryCurationDecision:
+211-        if not neighbors:
+212-            return MemoryCurationDecision(
+213-                action="CREA
+[2026-12-12 16:14:40] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+142:    def _decide_with_llm(
+143-        self,
+144-        candidate: CandidateMemory,
+145-        neighbors: Sequence[Dict[str, Any]],
+146-        minimal_prompt: str,
+147-    ) -> Optional[MemoryCurationDecision]:
+148-        if not config.validate_keys(["memory"]).get("memory", False):
+1
+[2026-12-12 16:14:42] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+512:    def create_memory(
+513-        self,
+514-        content: str,
+515-        *,
+516-        memory_id: Optional[str] = None,
+517-        project: str = "default",
+518-        scope: str = "project",
+519-        category: str = "discovery",
+520-        summary: str = "",
+521-        tag
+[2026-12-12 16:14:43] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+effective_summary,
+                    tags_str,
+                    meta_str,
+                    now,
+                    now,
+                ),
+            )
+
+            if embedding is not None:
+                self._upsert_embedding_in_tx(
+                    conn,
+[2026-12-12 16:14:45] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+715:    def _upsert_embedding_in_tx(
+716-        self,
+717-        conn: sqlite3.Connection,
+718-        *,
+719-        memory_id: str,
+720-        vector: Sequence[float],
+721-        model_name: str,
+722-        quantization: str,
+723-        now: str,
+724-    ) -> None:
+725-        blob,
+[2026-12-12 16:14:47] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+418:    def _ensure_vec_table(self, conn: sqlite3.Connection, dimensions: int) -> str:
+419-        table_name = self._vec_table_name(dimensions)
+420-        if dimensions in self._initialized_dims:
+421-            return table_name
+422-
+423-        conn.execute(
+424-            f"""
+425-
+[2026-12-12 16:14:49] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+415:    def _vec_table_name(dimensions: int) -> str:
+416-        return f"memory_vec_{int(dimensions)}"
+417-
+418-    def _ensure_vec_table(self, conn: sqlite3.Connection, dimensions: int) -> str:
+419-        table_name = self._vec_table_name(dimensions)
+420-        if dimensions in self._ini
+[2026-12-12 16:14:51] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+scope=scope,
+            category=category,
+            summary=summary,
+            tags=tags,
+            metadata=metadata,
+            embedding=emb,
+            model_name=self.embedder.model_name,
+            quantization=self.embedder.quantization,
+            provenance=provenance,
+[2026-12-12 16:14:52] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+454:    def _sync_vec_entry(
+455-        self,
+456-        conn: sqlite3.Connection,
+457-        memory_id: str,
+458-        vector: Optional[Sequence[float]],
+459-        active: bool = True,
+460-    ) -> None:
+461-        if not self.sqlite_vec_enabled:
+462-            return
+463-        d
+[2026-12-12 16:14:54] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+"""Tests for the production memory subsystem: parsing, quantized E5 + sqlite-vec retrieval,
+minimal-context memory agent CREATE/UPDATE/NOOP curation, and orchestrator prompt injection.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import tempfile
+from pat
+[2026-12-12 16:14:56] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+mgr = WorkspaceManager(repo_root=repo_dir)
+        app = create_orchestrator_graph(
+            repo_root=repo_dir,
+            plan_id=plan_id,
+            store=ps.store,
+            workspace_manager=mgr,
+            validation_runner=runner_emitting_and_consuming_memory,
+        )
+[2026-12-12 16:14:58] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+392:    def _attach_sqlite_vec(self) -> bool:
+393-        try:
+394-            import sqlite_vec
+395-        except ImportError:
+396-            return False
+397-
+398-        def _hook(conn: sqlite3.Connection) -> None:
+399-            if hasattr(conn, "enable_load_extension"):
+400-
+[2026-12-12 16:15:00] [WORKER] [Tool Call 55] execute_command -> STDOUT:
+sqlite_vec /home/pdavis/dev/agentic/worktrees/task_9/.venv/lib/python3.14/site-packages/sqlite_vec/__init__.py
+ok
+0.1.9
+
+EXIT CODE: 0
+[2026-12-12 16:15:19] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+vec enabled: True
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[MemoryActionResult(action='CREATE', memory_id='f9a5e9e6-85d1-4ede-968c-dbe230658fbd', version=1, similarity_score=None, reason='This is
+[2026-12-12 16:15:31] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+tests/test_memory_subsystem.py:320: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+1 failed in 3.19s
+--- rerun
+
+tests/test_memory_subsystem.py
+[2026-12-12 16:15:41] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+status COMPLETED
+seen {'t1': '', 't2': ''}
+Traceback (most recent call last):
+  File "<stdin>", line 39, in <module>
+AttributeError: 'OrchestratorStore' object has no attribute 'query'
+
+EXIT CODE: 0
+[2026-12-12 16:15:51] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+status COMPLETED
+seen {'t1': '', 't2': ''}
+memories []
+emb []
+
+EXIT CODE: 0
+[2026-12-12 16:15:53] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+44:    def log_worker(self, message: str) -> None:
+45-        """Log a code writer / worker agent event."""
+46-        self._append(self.worker_log, "WORKER", message)
+47-
+48-    def log_memory(self, message: str) -> None:
+49-        """Log a memory store or memory agent event."""
+50-
+[2026-12-12 16:15:54] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+245:        telemetry.log_worker(
+284:            collected_outputs: List[str] = []
+293:                    collected_outputs.append(err_msg)
+298:                    collected_outputs.append(resp_text)
+325:                        telemetry.log_worker(warn_log)
+358:                        tel
+[2026-12-12 16:15:56] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+"2. Then implement the functions in smaller, focused passes using `replace_file_content` "
+                                "(or split into cohesive submodules if appropriate).\n"
+                                "3. Update your `todo_write` checklist after each pass."
+[2026-12-12 16:15:58] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+31:    def _append(self, file_path: Path, tag: str, message: str) -> None:
+32-        timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+33-        entry = f"[{timestamp}] [{tag}] {message.strip()}\n"
+34-        with self._lock:
+35-            file_path.parent.mkdir(parents=Tr
+[2026-12-12 16:16:07] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+status COMPLETED
+seen {'t1': '', 't2': ''}
+worker log: [2026-12-12 21:16:06] [WORKER] Starting work on 't1' (Attempt 1). Worktree: /tmp/tmpydj_9opz/repo/worktrees/t1.
+Orchestrator-Suggested Skills: sqlite
+[2026-12-12 21:16:06] [WORKER] Attempt 1 completed for 't1'. Validation output:
+Tests p
+[2026-12-12 16:16:09] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+396:    def ingest_logs(
+397-        self,
+398-        log_text: str,
+399-        *,
+400-        project: str = "default",
+401-        task_id: Optional[str] = None,
+402-        attempt: Optional[int] = None,
+403-        log_stream: str = "worker.log",
+404-        source_type: str = "worker_
+[2026-12-12 16:16:28] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[MemoryActionResult(action='CREATE', memory_id='54c725e7-4ddb-4cf2-92a1-1af1f70f9476', version=1, similarity_score=None, reason='This is a distinct conven
+[2026-12-12 16:16:29] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+923:def bootstrap_store(
+924-    db_path: Optional[str | Path] = None,
+925-    repo_root: Optional[str | Path] = None,
+926-) -> OrchestratorStore:
+927-    """Deterministically initialize and bootstrap the primary SQLite store."""
+928-    resolved = resolve_default_db_path(
+929-        repo_r
+[2026-12-12 16:16:31] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+276:def resolve_default_db_path(
+277-    repo_root: Optional[str | Path] = None,
+278-    db_path: Optional[str | Path] = None,
+279-) -> str | Path:
+280-    """Resolve the canonical SQLite database file path deterministically."""
+281-    if db_path is not None:
+282-        if str(db_path) ==
+[2026-12-12 16:16:37] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+store db /tmp/tmpir3txpto/repo/plan/orchestrator.db
+mem store db /tmp/tmpir3txpto/repo/plan/orchestrator.db
+same? True
+
+EXIT CODE: 0
+[2026-12-12 16:16:57] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[MemoryActionResult(action='CREATE', memory_id='0add1978-abf1-4959-a55b-97904865362f', version=1, similarity_score=None, reason='This is a distinct conven
+[2026-12-12 16:17:18] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+
+EXIT CODE: 0
+[2026-12-12 16:17:38] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:17:59] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:18:21] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:18:43] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:19:04] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:19:24] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:19:43] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:20:03] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:20:22] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:20:42] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:21:02] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:21:21] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:21:40] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:21:58] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:22:17] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:22:38] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:22:57] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:23:17] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:23:36] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:23:56] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:24:16] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:24:34] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:24:54] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:25:13] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:25:34] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:25:54] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:26:14] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:26:32] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:26:52] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:27:11] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:27:31] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:27:50] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:28:09] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:28:30] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:28:50] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:29:09] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:29:29] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:29:49] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:30:09] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:30:29] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:30:48] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:31:06] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:31:25] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:31:44] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:32:04] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:32:22] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:32:43] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:33:02] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:33:21] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+count 1
+retrieved 1
+planner memory_context: 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] Every SQLite connection in db.py
+[2026-12-12 16:33:21] [WORKER] Attempt 2 completed for 'task_9'. Validation output:
+I'll start by exploring the workspace and understanding the task context.
+
+Now let me establish the todo list and run the baseline test suite.
+No git diff produced.
+[2026-12-12 16:33:21] [WORKER] Starting work on 'task_9' (Attempt 3). Worktree: /home/pdavis/dev/agentic/worktrees/task_9.
+Prior Feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 16:33:22] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+# AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+[2026-12-12 16:33:23] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+# YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion s
+[2026-12-12 16:33:24] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+47b3150 chore(plan): start task 'task_9'
+87da73f Merge task/task_8 into main
+99db9ce chore(plan): pre-merge state for 'task_8'
+df948da test(dag_schema): add parity, malformed-schema and behavior regression tests
+78f7256 chore(plan): start task 'task_8'
+338d82d Merge task/task_7 into main
+213
+[2026-12-12 16:33:25] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+"""Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+c
+[2026-12-12 16:33:27] [WORKER] [Tool Call 3] execute_command -> STDOUT:
+248 .shared_orchestrator/dag_schema/__init__.py
+   551 .shared_orchestrator/dag_schema/compiler.py
+   395 .shared_orchestrator/dag_schema/conditions.py
+   327 .shared_orchestrator/dag_schema/context.py
+   471 .shared_orchestrator/dag_schema/contract.py
+   186 .shared_orchestrator/dag_schema/
+[2026-12-12 16:33:27] [WORKER] [Tool Call 3] execute_command -> STDOUT:
+"""Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``rev
+[2026-12-12 16:33:29] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:242:        # which preserves the legacy non-interactive behaviour.
+./.shared_orchestrator/graph.py:253:        YAML.  It is empty by default so the compiled graph matches the legacy
+./.shared_orchestrator/planning_agent.py:1119:            # 2. Conversational
+[2026-12-12 16:33:29] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+# Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the
+[2026-12-12 16:33:31] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+"""Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registrat
+[2026-12-12 16:33:32] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    build_orchestrator_compiler,
+    create_orchestrator_graph,
+    get_task_by_id,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace import WorkspaceMan
+[2026-12-12 16:33:33] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+},
+        }
+
+
+class DagCompiler:
+    """Compiles a :class:`Dag` into a LangGraph ``StateGraph``.
+
+    Parameters
+    ----------
+    dag:
+        The normalized pipeline definition to compile.
+    contract:
+        The :class:`ExecutionContract` used to resolve nodes to handlers.  When
+[2026-12-12 16:33:36] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:48:from memory_agent import MinimalContextMemoryAgent
+./.shared_orchestrator/graph.py:88:        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+./.shared_orchestrator/graph.py:115:        self.memory_agent = memory_agent or MinimalContextMemoryAgent
+[2026-12-12 16:33:36] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+"""Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository fi
+[2026-12-12 16:33:38] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+project: str = "default",
+        task_id: Optional[str] = None,
+        attempt: Optional[int] = None,
+        log_stream: str = "worker.log",
+        source_type: str = "worker_log",
+        telemetry: Optional[Any] = None,
+    ) -> List[MemoryActionResult]:
+        """Parse structured `[M
+[2026-12-12 16:33:40] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:23:``memory_agent``  -> ``llm_prompt`` verb
+./.shared_orchestrator/graph.py:48:from memory_agent import MinimalContextMemoryAgent
+./.shared_orchestrator/graph.py:88:        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+./.shared_orchestrator/graph.
+[2026-12-12 16:33:40] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+)
+        logs.append(f"[llm_prompt:{invocation.node_id}] response: {response[:200]}")
+
+    update: Dict[str, Any] = {}
+    output_key = invocation.arg("output_state_key")
+    if output_key:
+        update[str(output_key)] = response
+    _log(invocation, logs[-1])
+    return NodeResult(updat
+[2026-12-12 16:33:42] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+now = datetime.datetime.now().strftime("%H:%M:%S")
+                    if node_name == "groomer":
+                        summary = state_update.get("grooming_summary", {})
+                        decomp = summary.get("decompositions", [])
+                        creds = summary.get("missing
+[2026-12-12 16:33:43] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+``.shared_orchestrator/graph.py`` with :mod:`ast` — it never imports or
+executes the module — and records the graph wiring it finds:
+
+* ``add_node(n
+[2026-12-12 16:33:44] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"""Parity tests: the migrated YAML/compiler path vs. the legacy wiring.
+
+These tests pin the *contract* of the migration: the declarative pipeline at
+``pipelines/orchestrator.yaml`` compiled by :class:`dag_schema.compiler.DagCompiler`
+must reproduce the behaviour of the hand-wired ``create_o
+[2026-12-12 16:33:45] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"""Tests for custom node registration (``dag_schema.custom_nodes``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
+from dag_schema.custom_nodes import (
+    LEGACY_NODE_REPLACEMENTS,
+[2026-12-12 16:33:47] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), ar
+[2026-12-12 16:33:48] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogu
+[2026-12-12 16:33:50] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+class ExecutionContract:
+    """Runtime registry resolving nodes to handlers and executing them."""
+
+    def __init__(
+        self,
+        *,
+        verb_handlers: Optional[VerbHandlerRegistry] = None,
+        custom_nodes: Optional[Mapping[str, CustomNodeSpec]] = None,
+        services:
+[2026-12-12 16:33:50] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+routes={"approved": "planner", "rejected": "code_writer", "blocked": "__end__"},
+)
+resolve_route(rule, {"review_status": "REJECTED"}, registry)       # -> "code_writer"
+
+# The whole pipeline's routing, as data.
+table = build_routing_table(load_dag("pipelines/orchestrator.yaml"))
+table.resolv
+[2026-12-12 16:33:52] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+./.shared_orchestrator/graph.py:42:from langgraph.graph import END
+./.shared_orchestrator/graph.py:260:        from langgraph.types import interrupt
+./.shared_orchestrator/main.py:23:from graph import create_orchestrator_graph
+./.shared_orchestrator/main.py:24:from langgraph.types import Com
+[2026-12-12 16:33:53] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+tests/test_plan_sqlite_migration.py:9:from graph import create_orchestrator_graph
+tests/test_groomer.py:8:from graph import OrchestratorEngine, create_orchestrator_graph
+tests/test_circuit_breaker.py:7:from graph import create_orchestrator_graph
+tests/test_skill_suggestions.py:10:from graph
+[2026-12-12 16:33:55] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+assert table.resolve("planner", {"current_task_id": "t1"}, registry) == "code_writer"
+    assert table.resolve("planner", {"current_task_id": ""}, registry) == END
+    # reviewer -> review_outcome
+    assert table.resolve("reviewer", {"review_status": "APPROVED"}, registry) == "planner"
+[2026-12-12 16:33:55] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""One-time LLM-assisted migration aid: Python workflow -> YAML DAG.
+
+This package is **not** part of the runtime.  It exists to bootstrap the
+canonical pipeline YAML (``pipelines/orchestrator.yaml``) from the existing
+Python workflow exactly once, and is then retired.  There is deliberately
+[2026-12-12 16:33:57] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/migration/review.py:44:class ReviewFinding:
+.shared_orchestrator/dag_schema/migration/review.py:58:    def __str__(self) -> str:
+.shared_orchestrator/dag_schema/migration/review.py:62:    def to_dict(self) -> Dict[str, str]:
+.shared_orchestrator/dag_schema/mig
+[2026-12-12 16:33:59] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+def conditional_sources(self) -> Tuple[str, ...]:
+        return tuple(c.source for c in self.conditionals)
+
+    def conditional_for(self, source: str) -> Optional[ConditionalFact]:
+        for conditional in self.conditionals:
+            if conditional.source == source:
+                ret
+[2026-12-12 16:34:01] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+name = _call_name(call)
+            if name is None:
+                continue
+            args = call.args  # type: ignore[attr-defined]
+            if name == "add_node" and args:
+                node_id = _target_name(args[0])
+                if node_id and node_id not in nodes:
+[2026-12-12 16:34:02] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+{"approved": "groomer", "rejected": "reviewer", "blocked": END},
+    )
+    return workflow.compile()
+'''
+
+
+# ---------------------------------------------------------------------------
+# workflow_source: legacy hand-wired graph
+# --------------------------------------------------------------
+[2026-12-12 16:34:04] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+assert "Output" in prompt
+    # Rules are numbered and present.
+    assert "1. Emit exactly one YAML document" in prompt
+
+
+def test_conversion_prompt_is_deterministic():
+    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
+    assert build_conversion_prompt(facts) == build_con
+[2026-12-12 16:34:06] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+assert "one-time migration" in out.read_text(encoding="utf-8")
+
+
+def test_cli_prompt_prints_to_stdout(capsys):
+    code = migration_cli.main(
+        ["prompt", "--graph", str(GRAPH_PATH), "--repo-root", str(REPO_ROOT)]
+    )
+    assert code == 0
+    captured = capsys.readouterr()
+    assert
+[2026-12-12 16:34:07] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+review = sub.add_parser(
+        "review",
+        help="review a candidate YAML: parse + validate + parity + compile dry run",
+    )
+    review.add_argument("--candidate", required=True, help="candidate YAML file")
+    review.add_argument("--graph", default=DEFAULT_GRAPH, help="path to the
+[2026-12-12 16:34:09] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+def _render_facts(facts: WorkflowFacts) -> str:
+    """Render the extracted workflow facts as a readable block."""
+    lines: List[str] = ["## Workflow facts (extracted from the Python graph)", ""]
+    lines.append(f"Source: `{facts.source_path}`")
+    lines.append(f"Factory: `{facts.factory
+[2026-12-12 16:34:11] [WORKER] [Tool Call 24] todo_write -> Current Todo List:
+  1. [x] (completed) Explore workspace: graph.py, dag_schema, pipelines YAML, tests, docs
+  2. [~] (in_progress) Add temporary fallback path module (dag_schema/fallback.py) with env-var opt-in + deprecation warning
+  3. [ ] (pending) Wire fallback into graph.py factory (build_orch
+[2026-12-12 16:34:17] [WORKER] [Tool Call 25] write_file -> Successfully wrote 6343 characters to '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/fallback.py'.
+[2026-12-12 16:34:20] [WORKER] [Tool Call 26] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:34:22] [WORKER] [Tool Call 27] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:34:23] [WORKER] [Tool Call 28] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:34:25] [WORKER] [Tool Call 29] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:34:26] [WORKER] [Tool Call 30] read_file ->             self._last_update = update
+        return str(update.get("diff", ""))
+
+
+class _ReviewService:
+    """``review`` service backed by the engine's reviewer implementation."""
+
+    def __init__(self, engine: OrchestratorEngine) -> None:
+        self._engine = engine
+
+    def __call__(self, in
+[2026-12-12 16:34:28] [WORKER] [Tool Call 31] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:34:29] [WORKER] [Tool Call 32] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls her
+[2026-12-12 16:34:31] [WORKER] [Tool Call 33] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/memory_agent.py'.
+[2026-12-12 16:34:33] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+if not candidates:
+            return []
+
+        outcomes: List[MemoryActionResult] = []
+        for cand in candidates:
+            outcomes.append(
+                self.reconcile_candidate(
+                    cand,
+                    project=project,
+                    task_id=task_id,
+[2026-12-12 16:34:35] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+source_type=source_type,
+                    telemetry=telemetry,
+                )
+            )
+        return outcomes
+16:from pathlib import Path
+
+EXIT CODE: 0
+[2026-12-12 16:34:37] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+16:from pathlib import Path
+
+EXIT CODE: 0
+[2026-12-12 16:34:38] [WORKER] [Tool Call 37] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/memory_agent.py'.
+[2026-12-12 16:34:40] [WORKER] [Tool Call 38] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/custom_nodes.py'.
+[2026-12-12 16:34:43] [WORKER] [Tool Call 39] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/custom_nodes.py'.
+[2026-12-12 16:34:44] [WORKER] [Tool Call 40] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/custom_nodes.py'.
+[2026-12-12 16:34:46] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/custom_nodes.py:45:The old ``memory_agent_node_exec`` helper and the ``LEGACY_NODE_REPLACEMENTS``
+./tests/test_dag_schema_custom_nodes.py:9:    LEGACY_NODE_REPLACEMENTS,
+./tests/test_dag_schema_custom_nodes.py:12:    legacy_node_replacements,
+./tests/test_da
+[2026-12-12 16:34:47] [WORKER] [Tool Call 42] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/tests/test_dag_schema_custom_nodes.py'.
+[2026-12-12 16:34:49] [WORKER] [Tool Call 43] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/tests/test_dag_schema_custom_nodes.py'.
+[2026-12-12 16:34:51] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+tests/test_dag_schema_custom_nodes.py:42:    assert not hasattr(custom_nodes, "LEGACY_NODE_REPLACEMENTS")
+tests/test_dag_schema_custom_nodes.py:43:    assert not hasattr(custom_nodes, "legacy_node_replacements")
+.shared_orchestrator/dag_schema/custom_nodes.py:45:The old ``memory_agent_node_e
+[2026-12-12 16:34:53] [WORKER] [Tool Call 45] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 16:34:54] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 16:34:56] [WORKER] [Tool Call 47] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 16:34:57] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+94:    routers:
+113:    routers: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+143:            "routers": {name: list(keys) for name, keys in self.routers.items()},
+272:    routers = _extract_routers(tree)
+313:                        for key in routers.get(router or "", ()):
+33
+[2026-12-12 16:34:58] [WORKER] [Tool Call 49] read_file -> 
+
+def _extract_from_ast(
+    tree: ast.Module,
+    *,
+    source_path: str,
+    repo_root: Optional[PathLike],
+) -> WorkflowFacts:
+    """Extract facts from a parsed module, handling both graph shapes."""
+    factory = _find_factory(tree, "create_orchestrator_graph")
+    routers = _extract_routers(t
+[2026-12-12 16:35:02] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+37:from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
+62:    routes: Mapping[str, str] = field(default_factory=dict)
+94:    routers:
+113:    routers: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+143:            "routers": {name: list(keys) for name, keys in se
+[2026-12-12 16:35:04] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+Node ids in declaration order.
+    edges:
+        ``(source, target)`` pairs for unconditional edges.
+    conditionals:
+        :class:`ConditionalFact` entries for conditional transitions.
+    entrypoint:
+        The graph entrypoint node id, when declared.
+    terminal_states:
+        Term
+[2026-12-12 16:35:08] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+97:    assert facts.routers == {}
+
+EXIT CODE: 0
+[2026-12-12 16:35:09] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+269:        lines.append("### Routing helpers")
+270-        lines.append("")
+271-        for name, keys in facts.routers.items():
+272-            rendered = ", ".join(f"`{k}`" for k in keys) or "(delegates)"
+273-            lines.append(f"* `{name}` returns {rendered}")
+274-    if facts.note
+[2026-12-12 16:35:11] [WORKER] [Tool Call 54] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/migration/prompt.py'.
+[2026-12-12 16:35:13] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/tests/conftest.py'.
+[2026-12-12 16:35:14] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+tests/conftest.py:33:def custom_nodes():
+tests/test_dag_schema_compiler.py:49:def sample_dag(registry, custom_nodes):
+tests/test_dag_schema_compiler.py:53:        custom_nodes=custom_nodes,
+tests/test_dag_schema_contract.py:161:    contract = build_default_contract(custom_nodes={})
+tests/tes
+[2026-12-12 16:35:21] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_graph.py _____________________
+ImportError while importing test module '/home/pdavis/dev/agentic/worktrees/task_9/tests/test_graph.py'.
+Hint: make sure your test
+[2026-12-12 16:35:23] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+51:tests/test_graph.py-6-    END,
+55:tests/test_graph.py-10-    get_task_by_id,
+56:tests/test_graph.py-11-    update_task_progress,
+81:tests/test_plan_sqlite_migration.py-10-from plan_manager import get_task_by_id
+
+EXIT CODE: 0
+[2026-12-12 16:35:24] [WORKER] [Tool Call 59] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/tests/test_graph.py'.
+[2026-12-12 16:35:46] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+cache_root = Path.home() / ".cache"
+        cache_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache_root) as tmpdir:
+            base = Path(tmpdir)
+            repo_dir = base / "repo"
+            repo_dir.mkdir()
+            _init_temp_git_repo(repo
+[2026-12-12 16:35:50] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_memory_lookup_retrieves_and_formats ___________________
+
+    def test_memory_lookup_retrieves_and_formats(
+[2026-12-12 16:36:17] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+Saved working directory and index state WIP on task/task_9: 47b3150 chore(plan): start task 'task_9'
+            base = Path(tmpdir)
+            repo_dir = base / "repo"
+            repo_dir.mkdir()
+            _init_temp_git_repo(repo_dir)
+    
+            mgr = WorkspaceManager(repo_root=r
+[2026-12-12 16:36:23] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+bundled_pipeline: PathLike,
+        *,
+        environ: Optional[dict] = None,
+    ) -> Path:
+        """Resolve which pipeline YAML to load, applying the temporary fallback.
+    
+        Parameters
+        ----------
+        project_pipeline:
+            The project-specific pipeline path (
+[2026-12-12 16:36:26] [WORKER] [Tool Call 64] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/fallback.py'.
+[2026-12-12 16:36:28] [WORKER] [Tool Call 65] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/fallback.py'.
+[2026-12-12 16:36:55] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error execut
+[2026-12-12 16:37:01] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+observed_prompts[tid] = prompt
+                observed_memory_context[tid] = spec.get("memory_context", "")
+                if tid == "setup-sqlite-pragmas":
+                    (ws.worktree_path / "db.py").write_text("PRAGMAS = ['WAL', 'foreign_keys=ON']\n", encoding="utf-8")
+[2026-12-12 16:37:03] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+subprocess.run(["git", "commit", "-m", "Initial commit"], cwd=repo_dir, check=True, capture_output=True)
+
+        plan_dir = repo_dir / "plan"
+        plan_dir.mkdir()
+        from plan_store import PlanStore
+
+        ps = PlanStore(db_path=plan_dir / "orchestrator.db")
+        plan_id = "ag
+[2026-12-12 16:37:05] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+.shared_orchestrator/nodes/planner.py:186:    memory_context = ""
+.shared_orchestrator/nodes/planner.py:193:            memory_context = format_memories_for_prompt(retrieved_memories)
+.shared_orchestrator/nodes/planner.py:208:    if memory_context:
+.shared_orchestrator/nodes/planner.py:210:
+[2026-12-12 16:37:06] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+workspace_manager.commit_repo_changes(
+        f"chore(plan): start task '{task_id}'"
+    )
+
+    # Provision ephemeral Git worktree
+    ws = workspace_manager.provision(task_id=task_id)
+
+    # Orchestrator-level memory retrieval & context preparation
+    project_name = str(data.get("project"
+[2026-12-12 16:37:08] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+699:    def retrieve_for_task(
+700-        self,
+701-        task_spec: Dict[str, Any],
+702-        *,
+703-        project: str = "default",
+704-        top_k: int = 5,
+705-        min_similarity: float = 0.75,
+706-    ) -> List[Dict[str, Any]]:
+707-        """Orchestrator-level retrieval of
+[2026-12-12 16:37:10] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+690:    def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+691-        """Synthesize a semantic retrieval query from a task specification."""
+692-        title = str(task_spec.get("title") or task_spec.get("id") or "").strip()
+693-        reqs = task_spec.get("requirements") or [
+[2026-12-12 16:37:12] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+585:    def search_similar(
+586-        self,
+587-        query: str | Sequence[float],
+588-        *,
+589-        project: Optional[str] = None,
+590-        include_global: bool = True,
+591-        top_k: int = 5,
+592-        min_similarity: float = -1.0,
+593-    ) -> List[Dict[str, Any]]:
+[2026-12-12 16:37:14] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+mid = str(kr["memory_id"])
+                    dist = float(kr["distance"])
+                    sim = 1.0 - dist
+                    if sim < min_similarity:
+                        continue
+                    mem_row = conn.execute(
+                        "SELECT * FROM memories WHERE id
+[2026-12-12 16:37:15] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+44:    def embed_query(self, text: str) -> List[float]: ...
+45-
+46-    def embed_passage(self, text: str) -> List[float]: ...
+47-
+48-    def embed_passages(self, texts: Sequence[str]) -> List[List[float]]: ...
+49-
+50-
+51-def _cpu_supports_avx512_vnni() -> bool:
+52-    """Detect whether the h
+[2026-12-12 16:37:17] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+151:    def _encode_batch(self, formatted_texts: Sequence[str]) -> List[List[float]]:
+152-        if not formatted_texts:
+153-            return []
+154-        self._ensure_loaded()
+155-        import numpy as np
+156-
+157-        encodings = self._tokenizer.encode_batch(list(formatted_texts)
+[2026-12-12 16:37:20] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+106:    def _ensure_loaded(self) -> None:
+107-        if self._session is not None and self._tokenizer is not None:
+108-            return
+109-        with self._lock:
+110-            if self._session is not None and self._tokenizer is not None:
+111-                return
+112-            fro
+[2026-12-12 16:37:21] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+197:def get_default_embedder() -> E5BaseV2QuantizedEmbedder:
+198-    """Return process-wide lazy singleton for 8-bit quantized `intfloat/e5-base-v2`."""
+199-    global _DEFAULT_EMBEDDER
+200-    if _DEFAULT_EMBEDDER is None:
+201-        with _DEFAULT_EMBEDDER_LOCK:
+202-            if _DEFAULT
+[2026-12-12 16:37:23] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+372:class MemorySubsystem:
+373-    """Orchestrator-level SQLite + sqlite-vec semantic memory subsystem."""
+374-
+375-    def __init__(
+376-        self,
+377-        store: Optional[OrchestratorStore] = None,
+378-        db_path: Optional[str | Path] = None,
+379-        embedder: Optional[Memo
+[2026-12-12 16:37:25] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+"""Tests for the production memory subsystem: parsing, quantized E5 + sqlite-vec retrieval,
+minimal-context memory agent CREATE/UPDATE/NOOP curation, and orchestrator prompt injection.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import tempfile
+from pat
+[2026-12-12 16:37:26] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+262:    def reconcile_candidate(
+263-        self,
+264-        candidate: CandidateMemory,
+265-        *,
+266-        project: str = "default",
+267-        task_id: Optional[str] = None,
+268-        attempt: Optional[int] = None,
+269-        log_stream: str = "worker.log",
+270-        source
+[2026-12-12 16:37:28] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+140:    def _decide_with_llm(
+141-        self,
+142-        candidate: CandidateMemory,
+143-        neighbors: Sequence[Dict[str, Any]],
+144-        minimal_prompt: str,
+145-    ) -> Optional[MemoryCurationDecision]:
+146-        if not config.validate_keys(["memory"]).get("memory", False):
+1
+[2026-12-12 16:37:32] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+204:    def _decide_deterministically(
+205-        self,
+206-        candidate: CandidateMemory,
+207-        neighbors: Sequence[Dict[str, Any]],
+208-    ) -> MemoryCurationDecision:
+209-        if not neighbors:
+210-            return MemoryCurationDecision(
+211-                action="CREA
+[2026-12-12 16:37:34] [WORKER] [Tool Call 84] execute_command -> EXIT CODE: 0
+[2026-12-12 16:37:36] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+473:    def store_memory(
+512:    def update_memory(
+690:    def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+
+EXIT CODE: 0
+[2026-12-12 16:37:38] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+def store_memory(
+        self,
+        content: str,
+        *,
+        memory_id: Optional[str] = None,
+        project: str = "default",
+        scope: str = "project",
+        category: str = "discovery",
+        summary: str = "",
+        tags: Optional[Sequence[str]] = None,
+        me
+[2026-12-12 16:37:39] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+512:    def create_memory(
+513-        self,
+514-        content: str,
+515-        *,
+516-        memory_id: Optional[str] = None,
+517-        project: str = "default",
+518-        scope: str = "project",
+519-        category: str = "discovery",
+520-        summary: str = "",
+521-        tag
+[2026-12-12 16:37:41] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+454:    def _sync_vec_entry(
+455-        self,
+456-        conn: sqlite3.Connection,
+457-        memory_id: str,
+458-        vector: Optional[Sequence[float]],
+459-        active: bool = True,
+460-    ) -> None:
+461-        if not self.sqlite_vec_enabled:
+462-            return
+463-        d
+[2026-12-12 16:37:43] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+418:    def _ensure_vec_table(self, conn: sqlite3.Connection, dimensions: int) -> str:
+419-        table_name = self._vec_table_name(dimensions)
+420-        if dimensions in self._initialized_dims:
+421-            return table_name
+422-
+423-        conn.execute(
+424-            f"""
+425-
+[2026-12-12 16:37:45] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+""",
+            (int(dimensions),),
+        ).fetchall()
+        for row in missing_rows:
+            conn.execute(
+                f"INSERT INTO {table_name}(memory_id, embedding) VALUES (?, ?);",
+                (str(row["memory_id"]), bytes(row["vector_blob"])),
+            )
+        sel
+[2026-12-12 16:37:52] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+Traceback (most recent call last):
+  File "/tmp/dbg_mem.py", line 10, in <module>
+    with tempfile.TemporaryDirectory(dir=cache_root) as tmpdir:
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/tempfile.py", line 907, in __init__
+    self.name = mkdtemp(suffi
+[2026-12-12 16:37:54] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+.venv/bin/python: can't open file '/tmp/dbg_mem.py': [Errno 2] No such file or directory
+
+EXIT CODE: 0
+[2026-12-12 16:38:04] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+status COMPLETED
+memctx {'setup-sqlite-pragmas': '', 'implement-sqlite-queries': ''}
+Traceback (most recent call last):
+  File "/tmp/dbg_mem.py", line 42, in <module>
+    print("memories", ps.store.query("SELECT id, project, scope, content FROM memories"))
+                      ^^^^^^^^^^^^^
+[2026-12-12 16:38:06] [WORKER] [Tool Call 94] execute_command -> STDERR:
+sed: can't read /tmp/dbg_mem.py: No such file or directory
+
+EXIT CODE: 2
+[2026-12-12 16:38:08] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+---
+ls: cannot access '/tmp/dbg_mem.py': No such file or directory
+
+EXIT CODE: 2
+[2026-12-12 16:38:18] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+status COMPLETED
+memctx {'setup-sqlite-pragmas': '', 'implement-sqlite-queries': ''}
+memories []
+
+EXIT CODE: 0
+[2026-12-12 16:38:20] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+105-        template=invocation.arg("prompt_template"),
+106-        state_slices=_state_slices(invocation),
+107-    )
+108-
+109-
+110:def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
+111-    """Render a prompt (role + injected context) and call an LLM.
+112-
+113-    Inputs: ``cu
+[2026-12-12 16:38:22] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+140:    def _decide_with_llm(
+141-        self,
+142-        candidate: CandidateMemory,
+143-        neighbors: Sequence[Dict[str, Any]],
+144-        minimal_prompt: str,
+145-    ) -> Optional[MemoryCurationDecision]:
+394:    def ingest_logs(
+395-        self,
+396-        log_text: str,
+397-
+[2026-12-12 16:38:24] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+140:    def _decide_with_llm(
+141-        self,
+142-        candidate: CandidateMemory,
+143-        neighbors: Sequence[Dict[str, Any]],
+            category = cat_raw if cat_raw in VALID_MEMORY_CATEGORIES else candidate.category
+            content = str(obj.get("content") or candidate.cont
+[2026-12-12 16:38:25] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+140:    def _decide_with_llm(
+141-        self,
+142-        candidate: CandidateMemory,
+143-        neighbors: Sequence[Dict[str, Any]],
+144-        minimal_prompt: str,
+145-    ) -> Optional[MemoryCurationDecision]:
+146-        if not config.validate_keys(["memory"]).get("memory", False):
+1
+[2026-12-12 16:38:27] [WORKER] [Tool Call 101] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/memory_agent.py'.
+[2026-12-12 16:38:29] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+140:    def _decide_with_llm(
+141-        self,
+142-        candidate: CandidateMemory,
+143-        neighbors: Sequence[Dict[str, Any]],
+144-        minimal_prompt: str,
+145-    ) -> Optional[MemoryCurationDecision]:
+146-        if not config.validate_keys(["memory"]).get("memory", False):
+1
+[2026-12-12 16:38:32] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+self.decision_fn = decision_fn
+
+    def _decide_with_llm(
+        self,
+        candidate: CandidateMemory,
+        neighbors: Sequence[Dict[str, Any]],
+        minimal_prompt: str,
+    ) -> Optional[MemoryCurationDecision]:
+        """Ask the memory-curator LLM to decide CREATE/UPDATE/NOOP.
+[2026-12-12 16:38:34] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+reason = str(obj.get("reason") or "Curated by minimal-context memory LLM").strip()
+
+            return MemoryCurationDecision(
+                action=action,
+                target_memory_id=target_id_str,
+                category=category,
+                summary=summary,
+                co
+[2026-12-12 16:38:36] [WORKER] [Tool Call 105] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/memory_agent.py'.
+[2026-12-12 16:38:38] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+best = neighbors[0]
+        best_id = str(best["id"])
+        sim = float(best.get("similarity", 0.0))
+        norm_cand = " ".join(candidate.content.lower().split())
+        norm_best = " ".join(str(best.get("content", "")).lower().split())
+
+        if norm_cand == norm_best or sim >= self.
+[2026-12-12 16:38:40] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+)
+
+    def reconcile_candidate(
+        self,
+        candidate: CandidateMemory,
+        *,
+        project: str = "default",
+        task_id: Optional[str] = None,
+        attempt: Optional[int] = None,
+        log_stream: str = "worker.log",
+        source_type: str = "worker_log",
+[2026-12-12 16:38:43] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+467:    def ingest_logs(
+468-        self,
+469-        log_text: str,
+470-        *,
+471-        project: str = "default",
+472-        task_id: Optional[str] = None,
+473-        attempt: Optional[int] = None,
+474-        log_stream: str = "worker.log",
+475-        source_type: str = "worker_
+[2026-12-12 16:38:45] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+self,
+        log_text: str,
+        *,
+        project: str = "default",
+        task_id: Optional[str] = None,
+        attempt: Optional[int] = None,
+        log_stream: str = "worker.log",
+        source_type: str = "worker_log",
+        telemetry: Optional[Any] = None,
+    ) -> List[Memo
+[2026-12-12 16:38:49] [WORKER] [Tool Call 110] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/dag_schema/handlers.py'.
+[2026-12-12 16:38:52] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+}
+
+#: Verb name -> optional ``args`` keys with their default values.
+VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
+    "llm_prompt": {
+        "prompt_template": None,
+        "temperature": 0.0,
+        "max_tokens": None,
+        "output_state_key": None,
+        "tools": (),
+        "
+[2026-12-12 16:38:54] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
+    "llm_prompt": {
+        "prompt_template": None,
+        "temperature": 0.0,
+        "max_tokens": None,
+        "output_state_key": None,
+        "tools": (),
+        "state_inputs": (),
+        "curate_memories": False,
+        "source_
+[2026-12-12 16:38:56] [WORKER] [Tool Call 113] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/pipelines/orchestrator.yaml'.
+[2026-12-12 16:38:58] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+./pipelines/orchestrator.yaml:67:      legacy_function: groomer_node_exec
+./pipelines/orchestrator.yaml:107:      legacy_function: planner_node_exec
+./pipelines/orchestrator.yaml:144:      legacy_function: code_writer_node_exec
+./pipelines/orchestrator.yaml:205:      legacy_function: reviewe
+[2026-12-12 16:39:00] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+29:  metadata:
+30-    source: .shared_orchestrator/graph.py
+31-    migrated_from: create_orchestrator_graph
+32-    # The orchestrator intentionally contains bounded loops:
+--
+66:    metadata:
+67-
+68-  # ---------------------------------------------------------------------
+69-  # Human-in-the
+[2026-12-12 16:39:02] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+29:  metadata:
+290:  metadata:
+      plan_id: "${plan_id}"
+    context:
+      - file: .shared_orchestrator/roles/groomer.md
+        role: system_prompt
+      - state_key: target_task_ids
+        role: context
+        optional: true
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds:
+[2026-12-12 16:39:05] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+plan_id: "${plan_id}"
+    context:
+      - file: .shared_orchestrator/roles/groomer.md
+        role: system_prompt
+      - state_key: target_task_ids
+        role: context
+        optional: true
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds: 600
+
+  # ---------------------------
+[2026-12-12 16:39:06] [WORKER] [Tool Call 118] read_file ->             self.repo_root,
+            self.plan_id,
+            self.workspace_manager,
+            self.validation_runner,
+            self.telemetry,
+            store=self.store,
+            prompt=prompt,
+            system_prompt=system_prompt,
+        )
+
+    # -- DAG compiler integration ---
+[2026-12-12 16:39:08] [WORKER] [Tool Call 119] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:39:10] [WORKER] [Tool Call 120] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_9/.shared_orchestrator/graph.py'.
+[2026-12-12 16:39:10] [WORKER] Attempt 3 completed for 'task_9'. Validation output:
+I'll start by exploring the workspace and understanding the task context.
+
+Now let me set up my todo list and start implementing.
+
+Now let me wire the fallback into `graph.py` and remove the dead code there.
+
+Now the pipeline path resolution and factory wiring:
+
+Now let me remove the obsolete helper
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/custom_nodes.py b/.shared_orchestrator/dag_schema/custom_nodes.py
+index 4edb95c..1fa304f 100644
+--- a/.shared_orchestrator/dag_schema/custom_nodes.py
++++ b/.shared_orchestrator/dag_schema/custom_nodes.py
+@@ -30,7 +30,7 @@ lossy to express as a generic verb:
+ Everything else is expressed with generic verbs:
+ 
+ ======================  ==============================================
+-legacy node             generic replacement
++node                    generic verb
+ ======================  ==============================================
+ ``human_review``        ``human_review`` verb
+ ``code_writer``         ``workspace_edit`` verb (context-driven prompt)
+@@ -42,6 +42,9 @@ The ``memory_agent`` node used to be a custom node wrapping
+ :class:`memory_agent.MinimalContextMemoryAgent`.  Its only job was to render a
+ bounded curation prompt and call an LLM, which is exactly what ``llm_prompt``
+ does once the prompt material arrives through the node's ``context:`` bundle.
++The old ``memory_agent_node_exec`` helper and the ``LEGACY_NODE_REPLACEMENTS``
++mapping were deleted in the migration cleanup phase; the pipeline YAML is the
++single source of truth for which verb each node uses.
+ """
+ 
+ from __future__ import annotations
+@@ -100,15 +103,6 @@ _CUSTOM_NODE_RATIONALE: Dict[str, str] = {
+     ),
+ }
+ 
+-#: Legacy node name -> generic verb that replaced it (documentation + tests).
+-LEGACY_NODE_REPLACEMENTS: Dict[str, str] = {
+-    "human_review": "human_review",
+-    "code_writer": "workspace_edit",
+-    "reviewer": "review",
+-    "memory_agent": "llm_prompt",
+-}
+-
+-
+ def orchestrator_custom_nodes() -> Dict[str, CustomNodeSpec]:
+     """Return a fresh mapping of the orchestrator's custom node specs."""
+     return dict(ORCHESTRATOR_CUSTOM_NODES)
+@@ -119,11 +113,6 @@ def custom_node_rationale() -> Dict[str, str]:
+     return dict(_CUSTOM_NODE_RATIONALE)
+ 
+ 
+-def legacy_node_replacements() -> Dict[str, str]:
+-    """Return ``legacy node -> generic verb`` for the migrated nodes."""
+-    return dict(LEGACY_NODE_REPLACEMENTS)
+-
+-
+ def load_callable(callable_path: str) -> NodeHandler:
+     """Import and return the callable named by a dotted ``module:attr`` path.
+ 
+@@ -176,10 +165,8 @@ def register_custom_node(
+ 
+ 
+ __all__ = [
+-    "LEGACY_NODE_REPLACEMENTS",
+     "ORCHESTRATOR_CUSTOM_NODES",
+     "custom_node_rationale",
+-    "legacy_node_replacements",
+     "load_callable",
+     "orchestrator_custom_nodes",
+     "register_custom_node",
+diff --git a/.shared_orchestrator/dag_schema/fallback.py b/.shared_orchestrator/dag_schema/fallback.py
+new file mode 100644
+index 0000000..828e220
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/fallback.py
+@@ -0,0 +1,182 @@
++"""Temporary compatibility fallback for the YAML DAG migration.
++
++The YAML pipeline at ``pipelines/orchestrator.yaml`` compiled by
++:class:`dag_schema.compiler.DagCompiler` is the *primary* implementation of the
++orchestrator workflow.  This module is the **only** remaining piece of
++migration scaffolding: a deliberately small, opt-in escape hatch that lets an
++operator fall back to the bundled pipeline when a project ships a broken or
++incompatible ``pipelines/orchestrator.yaml``.
++
++Design rules
++------------
++1. **Opt-in for the loud path.**  Setting :data:`FALLBACK_ENV_VAR` to a truthy
++   value (``1``/``true``/``yes``/``on``) makes every fallback activation emit a
++   :class:`DeprecationWarning` so it cannot silently become permanent.
++   :func:`fallback_status` exposes the configuration for tests and diagnostics.
++2. **No legacy graph.**  The fallback does *not* resurrect the hand-wired
++   ``add_node`` / ``add_edge`` graph that the migration deleted.  It re-loads
++   the pipeline bundled with the orchestrator package, so there is still a
++   single source of truth (YAML) and a single execution path (the compiler).
++3. **Never breaks a project.**  A project that ships its own
++   ``pipelines/orchestrator.yaml`` always uses it.  A project without one keeps
++   working against the bundled pipeline (the pre-migration behaviour); the
++   warning is what marks that substitution as temporary.
++4. **Removal is a one-liner.**  When parity is confirmed for every project,
++   delete this module and the ``resolve_pipeline_path`` call in ``graph.py``;
++   nothing else depends on it.
++
++Usage
++-----
++.. code-block:: bash
++
++    # Temporary escape hatch during migration:
++    AGENTIC_DAG_FALLBACK=1 pdm run python .shared_orchestrator/main.py options
++
++.. code-block:: python
++
++    from dag_schema.fallback import fallback_enabled, resolve_pipeline_path
++
++    path = resolve_pipeline_path(project_pipeline, bundled_pipeline)
++"""
++
++from __future__ import annotations
++
++import os
++import warnings
++from dataclasses import dataclass
++from pathlib import Path
++from typing import Optional, Union
++
++PathLike = Union[str, Path]
++
++#: Environment variable that opts into the temporary fallback path.
++FALLBACK_ENV_VAR = "AGENTIC_DAG_FALLBACK"
++
++#: Values accepted as "enabled" for :data:`FALLBACK_ENV_VAR`.
++TRUTHY_VALUES = frozenset({"1", "true", "yes", "on", "y", "t"})
++
++#: Warning category used for every fallback activation.
++FALLBACK_WARNING_CATEGORY = DeprecationWarning
++
++#: Human-readable notice emitted whenever the fallback is used.
++FALLBACK_NOTICE = (
++    "YAML DAG fallback path activated: the project pipeline could not be used, "
++    "so the pipeline bundled with the orchestrator package was loaded instead. "
++    "This compatibility path is temporary and will be removed once the YAML "
++    f"pipeline is stable for every project (unset {FALLBACK_ENV_VAR} to disable)."
++)
++
++
++class FallbackError(RuntimeError):
++    """Raised when the fallback is requested but cannot be satisfied."""
++
++
++@dataclass(frozen=True)
++class FallbackStatus:
++    """Snapshot of the fallback configuration.
++
++    Attributes
++    ----------
++    enabled:
++        Whether the fallback is opted in via :data:`FALLBACK_ENV_VAR`.
++    env_var:
++        The environment variable consulted.
++    raw_value:
++        The raw environment value (``None`` when unset).
++    """
++
++    enabled: bool
++    env_var: str = FALLBACK_ENV_VAR
++    raw_value: Optional[str] = None
++
++    def to_dict(self) -> dict:
++        return {
++            "enabled": self.enabled,
++            "env_var": self.env_var,
++            "raw_value": self.raw_value,
++        }
++
++
++def fallback_enabled(environ: Optional[dict] = None) -> bool:
++    """Return True when the temporary fallback path is opted in.
++
++    ``environ`` defaults to :data:`os.environ`; tests pass an explicit mapping
++    so they never mutate the real environment.
++    """
++    source = os.environ if environ is None else environ
++    raw = source.get(FALLBACK_ENV_VAR)
++    if raw is None:
++        return False
++    return str(raw).strip().lower() in TRUTHY_VALUES
++
++
++def fallback_status(environ: Optional[dict] = None) -> FallbackStatus:
++    """Return a :class:`FallbackStatus` describing the current configuration."""
++    source = os.environ if environ is None else environ
++    raw = source.get(FALLBACK_ENV_VAR)
++    return FallbackStatus(
++        enabled=fallback_enabled(source),
++        env_var=FALLBACK_ENV_VAR,
++        raw_value=raw,
++    )
++
++
++def warn_fallback(reason: str = "") -> None:
++    """Emit the deprecation warning that marks the fallback as temporary."""
++    message = FALLBACK_NOTICE if not reason else f"{FALLBACK_NOTICE} Reason: {reason}"
++    warnings.warn(message, FALLBACK_WARNING_CATEGORY, stacklevel=3)
++
++
++def resolve_pipeline_path(
++    project_pipeline: Optional[PathLike],
++    bundled_pipeline: PathLike,
++    *,
++    environ: Optional[dict] = None,
++) -> Path:
++    """Resolve which pipeline YAML to load, applying the temporary fallback.
++
++    Parameters
++    ----------
++    project_pipeline:
++        The project-specific pipeline path (``<repo_root>/pipelines/orchestrator.yaml``)
++        or ``None`` when the project does not ship one.
++    bundled_pipeline:
++        The pipeline bundled with the orchestrator package.  Used when
++        ``project_pipeline`` is missing.
++    environ:
++        Environment mapping consulted for :data:`FALLBACK_ENV_VAR`.
++
++    Returns
++    -------
++    Path
++        The pipeline to load.  A project pipeline that exists always wins.
++        When it is missing the bundled pipeline is used: silently when the
++        fallback is disabled (the pre-migration behaviour, so projects without
++        their own pipeline keep working) and with a
++        :class:`DeprecationWarning` when it is explicitly enabled.
++    """
++    bundled = Path(bundled_pipeline)
++    if project_pipeline is not None:
++        candidate = Path(project_pipeline)
++        if candidate.exists():
++            return candidate
++        if fallback_enabled(environ):
++            warn_fallback(f"project pipeline {candidate} is missing")
++        return bundled
++    if not bundled.exists():
++        raise FallbackError(f"bundled pipeline {bundled} does not exist")
++    return bundled
++
++
++__all__ = [
++    "FALLBACK_ENV_VAR",
++    "FALLBACK_NOTICE",
++    "FALLBACK_WARNING_CATEGORY",
++    "TRUTHY_VALUES",
++    "FallbackError",
++    "FallbackStatus",
++    "fallback_enabled",
++    "fallback_status",
++    "resolve_pipeline_path",
++    "warn_fallback",
++]
+diff --git a/.shared_orchestrator/dag_schema/handlers.py b/.shared_orchestrator/dag_schema/handlers.py
+index 834bca5..8515214 100644
+--- a/.shared_orchestrator/dag_schema/handlers.py
++++ b/.shared_orchestrator/dag_schema/handlers.py
+@@ -117,6 +117,12 @@ def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
+     (``file`` / ``text`` / ``state_key`` / ``blob`` entries), the optional
+     ``prompt_template`` and any ``state_inputs`` slices.  This is what lets one
+     verb stand in for several legacy node-specific prompt builders.
++
++    ``args.curate_memories: true`` turns the verb into the memory-curation
++    node: the ``[MEMORY]`` candidates in ``args.source_state_key`` (default
++    ``validation_output``) are reconciled against the memory store through the
++    ``memory_agent`` service.  That is the generic replacement for the deleted
++    ``memory_agent_node_exec`` helper.
+     """
+     role = invocation.arg("role")
+     prompt = _render_prompt(invocation)
+@@ -144,10 +150,66 @@ def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
+     output_key = invocation.arg("output_state_key")
+     if output_key:
+         update[str(output_key)] = response
++
++    if invocation.arg("curate_memories", False):
++        curation_logs = _curate_memories(invocation, response)
++        if curation_logs:
++            update["logs"] = list(invocation.state.get("logs") or []) + curation_logs
++            logs.extend(curation_logs)
++
+     _log(invocation, logs[-1])
+     return NodeResult(update=update, logs=tuple(logs))
+ 
+ 
++def _curate_memories(invocation: NodeInvocation, llm_response: str) -> List[str]:
++    """Reconcile ``[MEMORY]`` candidates from the node's source state key.
++
++    Returns the log lines to append (empty when there is nothing to curate or
++    no ``memory_agent`` service was injected).
++    """
++    agent = invocation.service("memory_agent")
++    if agent is None:
++        return []
++    source_key = str(invocation.arg("source_state_key", "validation_output"))
++    log_text = str(invocation.state_value(source_key, "") or "")
++    if not log_text:
++        return []
++
++    project = str(
++        invocation.arg("project")
++        or invocation.state_value("project")
++        or invocation.state_value("selected_project")
++        or "default"
++    )
++    task_id = invocation.state_value("current_task_id") or None
++    attempt = invocation.state_value("attempt_count")
++
++    decision_fn = None
++    if llm_response.strip() and hasattr(agent, "parse_decision"):
++        from memory import parse_structured_memories_from_logs
++
++        candidates = parse_structured_memories_from_logs(log_text)
++        if candidates:
++            parsed = agent.parse_decision(llm_response, candidates[0], [])
++            if parsed is not None:
++                decision_fn = lambda cand, neighbors, prompt: parsed  # noqa: E731
++
++    results = agent.curate_logs(
++        log_text,
++        project=project,
++        task_id=task_id,
++        attempt=attempt,
++        log_stream="worker.log",
++        source_type="worker_log",
++        telemetry=invocation.service("telemetry"),
++        decision_fn=decision_fn,
++    )
++    if not results:
++        return []
++    summary = ", ".join(f"{r.action}:{r.memory_id}(v{r.version})" for r in results)
++    return [f"[Memory Agent] Processed {len(results)} discovery item(s): {summary}"]
++
++
+ def handle_memory_lookup(invocation: NodeInvocation) -> NodeResult:
+     """Retrieve relevant memories for the current task into state.
+ 
+diff --git a/.shared_orchestrator/dag_schema/migration/prompt.py b/.shared_orchestrator/dag_schema/migration/prompt.py
+index ec9acac..2ffc979 100644
+--- a/.shared_orchestrator/dag_schema/migration/prompt.py
++++ b/.shared_orchestrator/dag_schema/migration/prompt.py
+@@ -265,6 +265,8 @@ def _render_facts(facts: WorkflowFacts) -> str:
+         "* terminal states: " + ", ".join(f"`{t}`" for t in facts.terminal_states)
+     )
+     if facts.routers:
++        # Only populated for legacy hand-wired sources; the current workflow
++        # routes declaratively through the pipeline YAML.
+         lines.append("")
+         lines.append("### Routing helpers")
+         lines.append("")
+diff --git a/.shared_orchestrator/dag_schema/migration/workflow_source.py b/.shared_orchestrator/dag_schema/migration/workflow_source.py
+index 672464c..b27b2b8 100644
+--- a/.shared_orchestrator/dag_schema/migration/workflow_source.py
++++ b/.shared_orchestrator/dag_schema/migration/workflow_source.py
+@@ -7,12 +7,15 @@ executes the module — and records the graph wiring it finds:
+ * ``add_node(name, ...)`` calls;
+ * ``add_edge(source, target)`` calls;
+ * ``add_conditional_edges(source, router, path_map)`` calls, including the
+-  route keys of the ``path_map`` and the route keys the router helper returns;
++  route keys of the ``path_map``;
+ * ``set_entry_point(name)`` / ``set_conditional_entry_point(...)``;
+ * ``END`` targets (normalized to ``__end__``);
+-* the ``should_continue_*`` routing helpers and the keys they return;
+ * checkpointer behaviour (``MemorySaver`` only when interactive).
+ 
++The extractor deliberately does **not** look for ``should_continue_*`` routing
++helpers: those were deleted from ``graph.py`` in the migration cleanup phase
++and routing now lives in the pipeline YAML's ``conditionals:`` block.
++
+ Two source shapes are understood:
+ 
+ 1. **Legacy hand-wired graph** — ``create_orchestrator_graph()`` builds a
+@@ -89,7 +92,10 @@ class WorkflowFacts:
+     terminal_states:
+         Terminal markers (always includes ``__end__``).
+     routers:
+-        ``router name -> tuple of route keys it can return``.
++        ``router name -> tuple of route keys it can return``.  Always empty:
++        the ``should_continue_*`` helpers were removed in the migration cleanup
++        phase, so routing is read from the pipeline YAML instead.  The field is
++        kept so the facts JSON shape stays stable for the conversion prompt.
+     compiled_from_yaml:
+         True when the factory delegates to the YAML compiler.
+     pipeline_path:
+@@ -256,29 +262,6 @@ def _routes_from_dict_literal(node: Optional[ast.AST]) -> Dict[str, str]:
+     return routes
+ 
+ 
+-def _extract_routers(tree: ast.Module) -> Dict[str, Tuple[str, ...]]:
+-    """Return ``router name -> route keys`` for every ``should_continue_*`` helper.
+-
+-    Route keys are the string literals the helper returns.  Helpers that do not
+-    return string literals (e.g. they delegate to a routing table) yield an
+-    empty tuple.
+-    """
+-    routers: Dict[str, Tuple[str, ...]] = {}
+-    for node in tree.body:
+-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+-            continue
+-        if not node.name.startswith("should_continue"):
+-            continue
+-        keys: List[str] = []
+-        for child in ast.walk(node):
+-            if isinstance(child, ast.Return) and child.value is not None:
+-                value = _literal(child.value)
+-                if isinstance(value, str) and value not in keys:
+-                    keys.append(value)
+-        routers[node.name] = tuple(keys)
+-    return routers
+-
+-
+ def _extract_from_ast(
+     tree: ast.Module,
+     *,
+@@ -287,7 +270,6 @@ def _extract_from_ast(
+ ) -> WorkflowFacts:
+     """Extract facts from a parsed module, handling both graph shapes."""
+     factory = _find_factory(tree, "create_orchestrator_graph")
+-    routers = _extract_routers(tree)
+ 
+     nodes: List[str] = []
+     edges: List[Tuple[str, str]] = []
+@@ -323,13 +305,10 @@ def _extract_from_ast(
+                 if len(args) >= 3:
+                     # Recover route keys from the dict literal (always possible)
+                     # and targets where they are literals or ``END`` markers.
++                    # A non-literal path map (e.g. a module-level constant) is
++                    # reported as an empty route map; the reviewer then flags
++                    # the missing routes instead of guessing them.
+                     routes = _routes_from_dict_literal(args[2])
+-                    if not routes:
+-                        # The path map is not a dict literal (e.g. a module-level
+-                        # constant).  Fall back to the route keys the router
+-                        # helper returns, mapping each to an unknown target.
+-                        for key in routers.get(router or "", ()):
+-                            routes.setdefault(key, "")
+                 conditionals.append(
+                     ConditionalFact(source=source, router=router, routes=routes)
+                 )
+@@ -348,7 +327,6 @@ def _extract_from_ast(
+             pipeline_path,
+             source_path=source_path,
+             repo_root=repo_root,
+-            routers=routers,
+             notes=tuple(notes),
+         )
+ 
+@@ -365,7 +343,6 @@ def _extract_from_ast(
+         conditionals=tuple(conditionals),
+         entrypoint=entrypoint,
+         terminal_states=(END,),
+-        routers=routers,
+         compiled_from_yaml=False,
+         pipeline_path=pipeline_path,
+         notes=tuple(notes),
+@@ -422,7 +399,6 @@ def _facts_from_pipeline(
+     *,
+     source_path: str,
+     repo_root: Optional[PathLike],
+-    routers: Optional[Mapping[str, Tuple[str, ...]]] = None,
+     notes: Tuple[str, ...] = (),
+ ) -> WorkflowFacts:
+     """Read :class:`WorkflowFacts` from a pipeline YAML document."""
+@@ -452,7 +428,6 @@ def _facts_from_pipeline(
+         conditionals=conditionals,
+         entrypoint=dag.entrypoint,
+         terminal_states=tuple(dag.terminal_states) or (END,),
+-        routers=dict(routers or {}),
+         compiled_from_yaml=True,
+         pipeline_path=str(pipeline_path),
+         notes=notes,
+diff --git a/.shared_orchestrator/dag_schema/verbs.py b/.shared_orchestrator/dag_schema/verbs.py
+index 9754d38..92792ef 100644
+--- a/.shared_orchestrator/dag_schema/verbs.py
++++ b/.shared_orchestrator/dag_schema/verbs.py
+@@ -68,6 +68,9 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
+         "output_state_key": None,
+         "tools": (),
+         "state_inputs": (),
++        "curate_memories": False,
++        "source_state_key": "validation_output",
++        "project": None,
+     },
+     "memory_lookup": {
+         "top_k": 5,
+@@ -106,7 +109,7 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
+ 
+ #: Verb name -> state keys the verb reads.
+ VERB_INPUTS: Dict[str, Tuple[str, ...]] = {
+-    "llm_prompt": ("current_task", "memory_context", "feedback"),
++    "llm_prompt": ("current_task", "memory_context", "feedback", "validation_output"),
+     "memory_lookup": ("current_task",),
+     "sql_query": (),
+     "workspace_edit": ("current_task_id", "current_task", "workspace_path", "feedback"),
+@@ -118,7 +121,7 @@ VERB_INPUTS: Dict[str, Tuple[str, ...]] = {
+ 
+ #: Verb name -> state keys the verb writes.
+ VERB_OUTPUTS: Dict[str, Tuple[str, ...]] = {
+-    "llm_prompt": ("logs",),
++    "llm_prompt": ("logs", "memory_curation"),
+     "memory_lookup": ("retrieved_memories", "memory_context"),
+     "sql_query": ("logs",),
+     "workspace_edit": ("diff", "validation_output", "attempt_count"),
+diff --git a/.shared_orchestrator/graph.py b/.shared_orchestrator/graph.py
+index b885218..76170be 100644
+--- a/.shared_orchestrator/graph.py
++++ b/.shared_orchestrator/graph.py
+@@ -26,6 +26,14 @@ its YAML ``context:`` payloads and ``args:``:
+ The engine below only supplies the *services* those verbs call (LLM, workspace,
+ reviewer, memory, store, telemetry, ...).  It contains no per-node prompt
+ building and no per-node routing helpers.
++
++Compatibility
++-------------
++:mod:`dag_schema.fallback` provides the single remaining piece of migration
++scaffolding: an opt-in (``AGENTIC_DAG_FALLBACK=1``) path that loads the
++pipeline bundled with the orchestrator package when a project's
++``pipelines/orchestrator.yaml`` is missing.  It is temporary and is removed
++once the YAML pipeline is stable for every project.
+ """
+ 
+ from __future__ import annotations
+@@ -39,25 +47,16 @@ pkg_dir = str(Path(__file__).resolve().parent)
+ if pkg_dir not in sys.path:
+     sys.path.insert(0, pkg_dir)
+ 
+-from langgraph.graph import END
+-
+ from circuit_breaker import write_circuit_breaker_issue
+ from dag_schema import Dag, DagCompiler
++from dag_schema.fallback import resolve_pipeline_path
+ from groomer import groomer_node_exec
+ from memory import MemoryEmbedder, MemorySubsystem
+ from memory_agent import MinimalContextMemoryAgent
+ from nodes.planner import planner_node_exec
+ from nodes.reviewer import reviewer_node_exec
+ from nodes.worker import code_writer_node_exec, execute_worker_tool
+-from plan_manager import (
+-    DEFAULT_PLAN_ID,
+-    apply_proposed_plan,
+-    get_task_by_id,
+-    read_task_spec,
+-    update_task_progress,
+-    update_task_scratch_notes,
+-    update_task_status,
+-)
++from plan_manager import apply_proposed_plan
+ from plan_store import PlanStore, derive_plan_id
+ from state import AgentState
+ from store import OrchestratorStore, bootstrap_store
+@@ -193,18 +192,6 @@ class OrchestratorEngine:
+             system_prompt=system_prompt,
+         )
+ 
+-    def memory_agent_node(self, state: AgentState) -> Dict[str, Any]:
+-        """Curate ``[MEMORY]`` candidates from worker output.
+-
+-        Kept as a direct helper for callers that want the deterministic
+-        curation path; the pipeline itself uses the generic ``llm_prompt`` verb.
+-        """
+-        from memory_agent import memory_agent_node_exec
+-
+-        return memory_agent_node_exec(
+-            state, self.repo_root, self.memory_agent, self.telemetry
+-        )
+-
+     # -- DAG compiler integration ---------------------------------------
+     def node_handlers(self) -> Dict[str, Any]:
+         """Return the custom-node handlers keyed by their YAML ``custom`` name.
+@@ -228,6 +215,7 @@ class OrchestratorEngine:
+             "interactive": self.interactive,
+             "workspace": _WorkspaceEditService(self),
+             "reviewer": _ReviewService(self),
++            "llm": _llm_service,
+             "memory": self.memory,
+             "memory_agent": self.memory_agent,
+             "store": self.store,
+@@ -244,17 +232,6 @@ class OrchestratorEngine:
+             services["interrupt"] = self._interrupt
+         return services
+ 
+-    def context_payloads(self) -> Dict[str, tuple]:
+-        """Return generic node context payloads attached by the compiler.
+-
+-        The pipeline YAML already declares each node's role prompts and state
+-        slices.  This hook lets the engine attach *additional* generic payloads
+-        (``soul.md``, ``skills.md``, free-form blocks, ...) without editing the
+-        YAML.  It is empty by default so the compiled graph matches the legacy
+-        wiring exactly; callers may extend it via ``context_payloads=``.
+-        """
+-        return {}
+-
+     def _interrupt(self, payload: Any) -> Any:
+         """Human-in-the-loop interrupt used by the ``human_review`` verb."""
+         from langgraph.types import interrupt
+@@ -262,6 +239,27 @@ class OrchestratorEngine:
+         return interrupt(payload)
+ 
+ 
++def _llm_service(messages: Any, role: Optional[str] = None, args: Optional[Dict[str, Any]] = None) -> str:
++    """``llm`` service backing the generic ``llm_prompt`` verb.
++
++    Resolves the model for ``role`` through :func:`models.get_model_for_role`
++    and invokes it with the rendered messages.  When no API key is configured
++    for the role (offline / tests) it returns an empty string so the verb
++    degrades gracefully instead of raising.
++    """
++    from config import config
++    from models import get_model_for_role
++
++    role_name = str(role or "memory")
++    if not config.validate_keys([role_name]).get(role_name, False):
++        return ""
++    options = dict(args or {})
++    temperature = float(options.get("temperature", 0.0) or 0.0)
++    model = get_model_for_role(role_name, temperature=temperature)
++    response = model.invoke(list(messages or []))
++    return str(getattr(response, "content", response))
++
++
+ def _state_handler(fn: Any) -> Any:
+     """Adapt an engine ``state -> update`` method to ``handler(NodeInvocation)``.
+ 
+@@ -315,18 +313,26 @@ class _ReviewService:
+         return self._engine.reviewer_node(dict(invocation.state), prompt=prompt)
+ 
+ 
++def _bundled_pipeline_path() -> Path:
++    """Return the pipeline YAML bundled with the orchestrator package."""
++    return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
++
++
+ def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
+-    """Return the canonical orchestrator pipeline YAML path.
++    """Return the orchestrator pipeline YAML path to load.
+ 
+-    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` when it exists (so a
+-    project can ship its own pipeline), otherwise falls back to the pipeline
+-    bundled with the orchestrator package.
++    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` (so a project can ship
++    its own pipeline).  When the project does not ship one, the pipeline
++    bundled with the orchestrator package is used; that substitution is the
++    temporary compatibility fallback documented in :mod:`dag_schema.fallback`
++    and is only taken when ``AGENTIC_DAG_FALLBACK`` is enabled.
+     """
+-    if repo_root is not None:
+-        candidate = Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
+-        if candidate.exists():
+-            return candidate
+-    return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
++    project_pipeline = (
++        Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
++        if repo_root is not None
++        else None
++    )
++    return resolve_pipeline_path(project_pipeline, _bundled_pipeline_path())
+ 
+ 
+ def build_orchestrator_compiler(
+@@ -381,10 +387,6 @@ def build_orchestrator_compiler(
+     for name, handler in engine.node_handlers().items():
+         contract.register_custom_handler(name, handler)
+ 
+-    payloads = dict(engine.context_payloads())
+-    if context_payloads:
+-        payloads.update(context_payloads)
+-
+     return DagCompiler(
+         dag,
+         contract=contract,
+@@ -392,7 +394,7 @@ def build_orchestrator_compiler(
+         repo_root=context_root,
+         interactive=interactive,
+         checkpointer=checkpointer,
+-        context_payloads=payloads,
++        context_payloads=context_payloads,
+         state_schema=AgentState,
+     )
+ 
+diff --git a/.shared_orchestrator/memory_agent.py b/.shared_orchestrator/memory_agent.py
+index 715b665..da7bf4d 100644
+--- a/.shared_orchestrator/memory_agent.py
++++ b/.shared_orchestrator/memory_agent.py
+@@ -13,7 +13,6 @@ import dataclasses
+ import json
+ import re
+ from dataclasses import dataclass, field
+-from pathlib import Path
+ from typing import Any, Callable, Dict, List, Optional, Sequence
+ 
+ from config import config
+@@ -24,7 +23,6 @@ from memory import (
+     parse_structured_memories_from_logs,
+ )
+ from models import get_model_for_role, load_role_prompt
+-from state import AgentState
+ 
+ 
+ @dataclass
+@@ -145,6 +143,13 @@ class MinimalContextMemoryAgent:
+         neighbors: Sequence[Dict[str, Any]],
+         minimal_prompt: str,
+     ) -> Optional[MemoryCurationDecision]:
++        """Ask the memory-curator LLM to decide CREATE/UPDATE/NOOP.
++
++        The prompt is the curator role prompt plus the bounded minimal-context
++        payload (candidate + nearest neighbours).  When no LLM is configured
++        (offline / tests) this returns ``None`` so the deterministic reconciler
++        takes over.
++        """
+         if not config.validate_keys(["memory"]).get("memory", False):
+             return None
+         try:
+@@ -152,6 +157,25 @@ class MinimalContextMemoryAgent:
+             model = get_model_for_role("memory", temperature=0.0)
+             resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
+             raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
++            return self.parse_decision(raw_text, candidate, neighbors)
++        except Exception:
++            return None
++
++    def parse_decision(
++        self,
++        raw_text: str,
++        candidate: CandidateMemory,
++        neighbors: Sequence[Dict[str, Any]],
++    ) -> Optional[MemoryCurationDecision]:
++        """Parse a curator LLM reply into a :class:`MemoryCurationDecision`.
++
++        This is the deterministic half of :meth:`_decide_with_llm` and is what
++        the generic ``llm_prompt`` verb calls: the verb renders the prompt and
++        invokes the LLM, then hands the raw reply here so the curation rules
++        (action normalization, neighbour targeting, category/tag validation)
++        live in exactly one place.
++        """
++        try:
+             obj = _extract_json_object(raw_text)
+             if not obj:
+                 return None
+@@ -203,6 +227,46 @@ class MinimalContextMemoryAgent:
+         except Exception:
+             return None
+ 
++    def curate_logs(
++        self,
++        log_text: str,
++        *,
++        project: str = "default",
++        task_id: Optional[str] = None,
++        attempt: Optional[int] = None,
++        log_stream: str = "worker.log",
++        source_type: str = "worker_log",
++        telemetry: Optional[Any] = None,
++        decision_fn: Optional[DecisionCallback] = None,
++    ) -> List[MemoryActionResult]:
++        """Curate every ``[MEMORY]`` candidate found in ``log_text``.
++
++        This is the entry point used by the generic ``llm_prompt`` verb: the
++        verb renders the curator prompt and calls the LLM, then hands the raw
++        reply to :meth:`parse_decision`; this method owns the deterministic
++        parse -> reconcile -> persist pipeline so the curation rules are not
++        duplicated in a node-specific helper.
++        """
++        candidates = parse_structured_memories_from_logs(log_text)
++        if not candidates:
++            return []
++
++        outcomes: List[MemoryActionResult] = []
++        for cand in candidates:
++            outcomes.append(
++                self.reconcile_candidate(
++                    cand,
++                    project=project,
++                    task_id=task_id,
++                    attempt=attempt,
++                    log_stream=log_stream,
++                    source_type=source_type,
++                    telemetry=telemetry,
++                    decision_fn=decision_fn,
++                )
++            )
++        return outcomes
++
+     def _decide_deterministically(
+         self,
+         candidate: CandidateMemory,
+@@ -271,8 +335,14 @@ class MinimalContextMemoryAgent:
+         log_stream: str = "worker.log",
+         source_type: str = "worker_log",
+         telemetry: Optional[Any] = None,
++        decision_fn: Optional[DecisionCallback] = None,
+     ) -> MemoryActionResult:
+-        """Embed a single candidate, retrieve nearest neighbors, and execute CREATE/UPDATE/NOOP."""
++        """Embed a single candidate, retrieve nearest neighbors, and execute CREATE/UPDATE/NOOP.
++
++        ``decision_fn`` overrides the agent-level callback for this call; it is
++        how the generic ``llm_prompt`` verb feeds an already-parsed LLM decision
++        into the deterministic reconciler.
++        """
+         cand_vec = self.memory.embedder.embed_passage(candidate.content)
+         neighbors = self.memory.search_similar(
+             cand_vec,
+@@ -284,8 +354,9 @@ class MinimalContextMemoryAgent:
+         minimal_prompt = build_minimal_curation_prompt(candidate, neighbors)
+ 
+         decision: Optional[MemoryCurationDecision] = None
+-        if self.decision_fn is not None:
+-            decision = self.decision_fn(candidate, neighbors, minimal_prompt)
++        callback = decision_fn or self.decision_fn
++        if callback is not None:
++            decision = callback(candidate, neighbors, minimal_prompt)
+         if decision is None:
+             decision = self._decide_with_llm(candidate, neighbors, minimal_prompt)
+         if decision is None:
+@@ -405,58 +476,12 @@ class MinimalContextMemoryAgent:
+         telemetry: Optional[Any] = None,
+     ) -> List[MemoryActionResult]:
+         """Parse structured `[MEMORY]` discoveries from logs and curate each in SQLite."""
+-        candidates = parse_structured_memories_from_logs(log_text)
+-        if not candidates:
+-            return []
+-
+-        outcomes: List[MemoryActionResult] = []
+-        for cand in candidates:
+-            outcomes.append(
+-                self.reconcile_candidate(
+-                    cand,
+-                    project=project,
+-                    task_id=task_id,
+-                    attempt=attempt,
+-                    log_stream=log_stream,
+-                    source_type=source_type,
+-                    telemetry=telemetry,
+-                )
+-            )
+-        return outcomes
+-
+-
+-def memory_agent_node_exec(
+-    state: AgentState,
+-    repo_root: Path,
+-    memory_agent: MinimalContextMemoryAgent,
+-    telemetry: Optional[Any] = None,
+-) -> Dict[str, Any]:
+-    """LangGraph node executing minimal-context memory curation over worker output."""
+-    val_output = state.get("validation_output", "")
+-    if not val_output:
+-        return {}
+-
+-    project_name = repo_root.name or "default"
+-    task_id = state.get("current_task_id") or None
+-    attempt = state.get("attempt_count")
+-
+-    results = memory_agent.ingest_logs(
+-        val_output,
+-        project=project_name,
+-        task_id=task_id,
+-        attempt=attempt,
+-        log_stream="worker.log",
+-        source_type="worker_log",
+-        telemetry=telemetry,
+-    )
+-    if not results:
+-        return {}
+-
+-    summary_parts = [f"{r.action}:{r.memory_id}(v{r.version})" for r in results]
+-    msg = f"[Memory Agent] Processed {len(results)} discovery item(s): {', '.join(summary_parts)}"
+-    if telemetry:
+-        telemetry.log_orchestrator(msg)
+-
+-    return {
+-        "logs": state.get("logs", []) + [msg],
+-    }
++        return self.curate_logs(
++            log_text,
++            project=project,
++            task_id=task_id,
++            attempt=attempt,
++            log_stream=log_stream,
++            source_type=source_type,
++            telemetry=telemetry,
++        )
+diff --git a/pipelines/orchestrator.yaml b/pipelines/orchestrator.yaml
+index 16b82af..9567e92 100644
+--- a/pipelines/orchestrator.yaml
++++ b/pipelines/orchestrator.yaml
+@@ -63,8 +63,6 @@ nodes:
+       max_attempts: 1
+     timeout:
+       seconds: 600
+-    metadata:
+-      legacy_function: groomer_node_exec
+ 
+   # ---------------------------------------------------------------------
+   # Human-in-the-loop approval of the grooming proposal (generic verb)
+@@ -103,8 +101,6 @@ nodes:
+       backoff_multiplier: 2.0
+     timeout:
+       seconds: 900
+-    metadata:
+-      legacy_function: planner_node_exec
+ 
+   # ---------------------------------------------------------------------
+   # Code writing in the ephemeral worktree (generic verb)
+@@ -140,15 +136,15 @@ nodes:
+       on_exhausted: blocked
+     timeout:
+       seconds: 3600
+-    metadata:
+-      legacy_function: code_writer_node_exec
+ 
+   # ---------------------------------------------------------------------
+   # Memory curation over worker output (generic verb)
+   #
+   # Replaces the legacy `memory_agent` custom node: the curation prompt is the
+-  # memory-curator role prompt plus the worker validation output, and the
+-  # response is written back to `memory_curation`.
++  # memory-curator role prompt plus the worker validation output, the response
++  # is written back to `memory_curation`, and `curate_memories: true` makes the
++  # verb reconcile the `[MEMORY]` candidates against the memory store (the job
++  # the deleted `memory_agent_node_exec` helper used to do).
+   # ---------------------------------------------------------------------
+   - id: memory_agent
+     verb: llm_prompt
+@@ -157,6 +153,8 @@ nodes:
+     args:
+       role: memory
+       output_state_key: memory_curation
++      curate_memories: true
++      source_state_key: validation_output
+       state_inputs:
+         - validation_output
+     context:
+@@ -169,8 +167,6 @@ nodes:
+       max_attempts: 1
+     timeout:
+       seconds: 300
+-    metadata:
+-      legacy_function: memory_agent_node_exec
+ 
+   # ---------------------------------------------------------------------
+   # Review + merge / reject (generic verb)
+@@ -199,9 +195,6 @@ nodes:
+       max_attempts: 1
+     timeout:
+       seconds: 1800
+-    metadata:
+-      legacy_function: reviewer_node_exec
+-
+ # -------------------------------------------------------------------------
+ # Unconditional edges
+ # -------------------------------------------------------------------------
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 9ee999e..16ef1ad 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -31,14 +31,18 @@ def registry():
+ 
+ @pytest.fixture
+ def custom_nodes():
+-    """Custom node specs used by the sample orchestrator pipeline."""
++    """Custom node specs used by the sample orchestrator pipeline.
++
++    Only ``groomer`` and ``planner`` are custom; ``memory_agent`` is the
++    generic ``llm_prompt`` verb since the migration cleanup phase.
++    """
+     return {
+         name: CustomNodeSpec(
+             name=name,
+             callable_path=f"nodes.{name}:{name}_node_exec",
+             description=f"custom {name} node",
+         )
+-        for name in ("groomer", "planner", "memory_agent")
++        for name in ("groomer", "planner")
+     }
+ 
+ 
+diff --git a/tests/test_dag_schema_custom_nodes.py b/tests/test_dag_schema_custom_nodes.py
+index 9771876..9e57f77 100644
+--- a/tests/test_dag_schema_custom_nodes.py
++++ b/tests/test_dag_schema_custom_nodes.py
+@@ -6,10 +6,8 @@ import pytest
+ 
+ from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
+ from dag_schema.custom_nodes import (
+-    LEGACY_NODE_REPLACEMENTS,
+     ORCHESTRATOR_CUSTOM_NODES,
+     custom_node_rationale,
+-    legacy_node_replacements,
+     load_callable,
+     orchestrator_custom_nodes,
+     register_custom_node,
+@@ -31,20 +29,18 @@ def test_orchestrator_custom_nodes_are_only_the_special_purpose_two():
+ def test_memory_agent_is_no_longer_a_custom_node():
+     """The memory curator is now the generic ``llm_prompt`` verb."""
+     assert "memory_agent" not in orchestrator_custom_nodes()
+-    assert legacy_node_replacements()["memory_agent"] == "llm_prompt"
+-
+-
+-def test_legacy_node_replacements_cover_generic_migrations():
+-    replacements = legacy_node_replacements()
+-    assert replacements == {
+-        "human_review": "human_review",
+-        "code_writer": "workspace_edit",
+-        "reviewer": "review",
+-        "memory_agent": "llm_prompt",
+-    }
+-    # The mapping is a copy, not the module-level dict.
+-    replacements.pop("reviewer")
+-    assert "reviewer" in LEGACY_NODE_REPLACEMENTS
++
++
++def test_legacy_node_replacement_mapping_is_gone():
++    """The migration bookkeeping mapping was deleted in the cleanup phase.
++
++    The pipeline YAML is the single source of truth for which verb each node
++    uses, so a Python-side ``legacy node -> verb`` table is dead weight.
++    """
++    import dag_schema.custom_nodes as custom_nodes
++
++    assert not hasattr(custom_nodes, "LEGACY_NODE_REPLACEMENTS")
++    assert not hasattr(custom_nodes, "legacy_node_replacements")
+ 
+ 
+ def test_orchestrator_custom_nodes_returns_copy():
+diff --git a/tests/test_dag_schema_migration.py b/tests/test_dag_schema_migration.py
+index b234148..b56aebe 100644
+--- a/tests/test_dag_schema_migration.py
++++ b/tests/test_dag_schema_migration.py
+@@ -86,16 +86,20 @@ def test_extract_legacy_conditional_routes_and_end():
+     }
+ 
+ 
+-def test_extract_legacy_router_keys():
++def test_extract_legacy_router_helpers_are_not_scraped():
++    """The ``should_continue_*`` scraping was deleted in the cleanup phase.
++
++    Routing helpers no longer exist in ``graph.py``, so the extractor must not
++    carry dead code that looks for them.  The router *name* is still recorded
++    on the conditional fact (it is just an identifier in the source).
++    """
+     facts = extract_workflow_facts_from_source(LEGACY_GRAPH_SOURCE)
+-    assert set(facts.routers["should_continue_reviewer"]) == {
+-        "approved",
+-        "rejected",
+-        "blocked",
+-    }
++    assert facts.routers == {}
++    assert facts.conditional_for("reviewer").router == "should_continue_reviewer"
+ 
+ 
+-def test_extract_legacy_non_literal_path_map_falls_back_to_router_keys():
++def test_extract_legacy_non_literal_path_map_yields_no_routes():
++    """A non-literal path map is reported as empty instead of guessed."""
+     source = '''
+ from langgraph.graph import END, StateGraph
+ 
+@@ -117,7 +121,7 @@ def create_orchestrator_graph():
+     facts = extract_workflow_facts_from_source(source)
+     conditional = facts.conditional_for("reviewer")
+     assert conditional is not None
+-    assert "approved" in conditional.routes
++    assert conditional.routes == {}
+ 
+ 
+ def test_extract_missing_factory_is_reported():
+diff --git a/tests/test_graph.py b/tests/test_graph.py
+index f07d108..58434d4 100644
+--- a/tests/test_graph.py
++++ b/tests/test_graph.py
+@@ -3,13 +3,11 @@ import tempfile
+ from pathlib import Path
+ 
+ from graph import (
+-    END,
+     OrchestratorEngine,
+     build_orchestrator_compiler,
+     create_orchestrator_graph,
+-    get_task_by_id,
+-    update_task_progress,
+ )
++from plan_manager import get_task_by_id, update_task_progress
+ from plan_store import PlanStore
+ from workspace import WorkspaceManager
