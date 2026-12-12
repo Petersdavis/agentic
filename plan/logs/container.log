@@ -2560,3 +2560,1537 @@ STDOUT:
 .......................................................                  [100%]
 199 passed in 2.91s
 reachable_nodes exported: True
+[2026-12-12 15:18:53] [CONTAINER] Image: agentic-pdm:latest
+Command: pwd && ls -la && cat /home/pdavis/dev/agentic/AGENTS.md 2>/dev/null | head -100
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_4
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:18 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:18 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:18 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:18 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 20:18 .gitignore
+-rw-rw-r--  1 agent agent  1173 Dec 12 20:18 .roomodes
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:18 .shared_orchestrator
+drwxrwxr-x  5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent  4917 Dec 12 20:18 AGENTS.md
+-rw-rw-r--  1 agent agent  6683 Dec 12 20:18 README.md
+-rw-rw-r--  1 agent agent  8777 Dec 12 20:18 dag_plan.md
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:18 docker
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:18 docs
+-rw-rw-r--  1 agent agent 94482 Dec 12 20:18 pdm.lock
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:18 pipelines
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:18 plan
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:18 projects
+-rw-rw-r--  1 agent agent   783 Dec 12 20:18 pyproject.toml
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:18 tests
+# AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.shared_orchestrator/`](file:///home/pdavis/dev/agentic/.shared_orchestrator) | LangGraph-based workflow orchestrator | Orchestrator / Planner agents |
+| [`.shared_orchestrator/graph.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/graph.py) | Master StateGraph definition | Orchestrator agents |
+| [`.shared_orchestrator/plan_store.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/plan_store.py) | Unified SQLite plan & task repository (`plans`, `tasks`, `task_dependencies`, `task_notes`) | Planner & Orchestrator |
+| [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles) | Role prompts & constraints for worker/reviewer/planner agents | System definitions |
+| [`plan/orchestrator.db`](file:///home/pdavis/dev/agentic/plan/orchestrator.db) | Primary SQLite database storing project registry, plans, tasks, dependencies, notes & memories | Sole source of truth |
+| [`plan/logs/`](file:///home/pdavis/dev/agentic/plan/logs) | Multi-stream execution telemetry logs | Orchestrator / Worker / Containers |
+| [`projects/`](file:///home/pdavis/dev/agentic/projects) | Individual application repositories | Sub-project workspaces |
+| [`docker/`](file:///home/pdavis/dev/agentic/docker) | Dockerfiles and container configurations for task isolation | Shared infrastructure |
+
+---
+
+## 🔒 Golden Rules of Engagement
+
+### 1. Serial Execution & Explicit Task Targeting
+Work on any project plan proceeds **serially** (or across user-selected target tasks in interactive mode). Unless specific tasks are explicitly picked by the user, always check:
+- Are all dependencies in `depends_on` marked `done`?
+
+### 2. State & Database Modification Boundaries
+- **Single Source of Truth**: `plan/orchestrator.db` (`plans`, `tasks`, `task_dependencies`, `task_notes`, `projects`) is authoritative for the entire roadmap, task specifications, requirements, context globs, and execution status.
+- **Planner Ownership & Task Delivery**: The Planner / Orchestrator manages SQLite plans via `PlanStore`, queries the current task specification, and passes the localized task specification directly to the worker in its execution state and prompt.
+- **Atomic SQLite Updates**: Task `status`, `notes`, and note history are updated atomically inside SQLite transactions via `PlanStore`.
+
+### 3. Docker Containers & Ephemeral Git Workspaces
+- All task development occurs inside isolated **Docker containers**.
+- Each task operates in an ephemeral Git workspace (e.g., git worktree on an isolated feature branch).
+- Never leave untracked temporary files or dirty states in the main branch.
+- Once a task passes review and is committed, clean up the ephemeral workspace.
+
+### 4. Role Responsibilities
+- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on.
+- **Planner / Orchestrator**: Queries `PlanStore`, selects the next pending unblocked (or user-selected) task, provisions the workspace, and triggers the worker.
+- **Code Writer**: Receives the task specification directly from the orchestrator, modifies code within the `context` globs, executes validation tests, and requests review.
+- **Reviewer / QA**: Inspects `git diff`, ensures acceptance criteria are satisfied, verifies tests pass, and marks `done` (or rejects with actionable feedback). Circuit breaker halts execution after 3 failed attempts.
+
+---
+
+## 🛠️ Tooling & Command Patterns (SQLite & Pytest)
+
+Inspecting and querying the SQLite plan store:
+
+```bash
+# 1. List projects and pending counts via sqlite3
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT id, name, plan_id FROM projects ORDER BY name;"
+
+# 2. List tasks for a project plan
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT position, id, status, phase, title FROM tasks WHERE plan_id = 'options' ORDER BY position;"
+
+# 3. Launch interactive planning mode for a project
+pdm run python .shared_orchestrator/main.py options --plan
+```
+
+### Running Orchestrator Tests
+
+`pyproject.toml` configures `pytest` to collect `./tests` and exclude `projects/`:
+
+```bash
+pdm run pytest
+```
+
+---
+
+## ⚙️ Antigravity CLI Permissions Note
+
+Antigravity CLI enforces a permission boundary. Agents cannot modify their own permissions file (`~/.gemini/antigravity-cli/settings.json`).
+Users can authorize CLI commands (such as `sqlite3`, `git`, `docker`, `pdm`, read/write utilities) by configuring `~/.gemini/antigravity-cli/settings.json` or by running the `/permissions` slash command in the CLI.
+[2026-12-12 15:19:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && ls tests/ && cat pyproject.toml && git log --oneline -5 && git status
+Exit Code: 0
+STDOUT:
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema_loader.py
+test_dag_schema_validator.py
+test_dag_schema_verbs.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.py
+test_telemetry.py
+test_tools.py
+test_workspace.py
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-openai>=1.7.2", "sqlite-vec>=0.1.9", "numpy>=2.5.5", "onnxruntime>=1.32.0", "tokenizers>=0.23.3", "huggingface-hub>=2.5.0"]
+requires-python = "==3.14.*"
+readme = "README.md"
+license = {text = "MIT"}
+
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+
+644a264 chore(plan): start task 'task_4'
+e5ca61b Merge task/task_3 into main
+ea9559d chore(plan): pre-merge state for 'task_3'
+d87f49d feat(dag-schema): detect unreachable and dead-end nodes in validator
+e0abd82 chore(plan): start task 'task_3'
+On branch task/task_4
+nothing to commit, working tree clean
+[2026-12-12 15:19:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && head -60 tests/test_dag_schema_contract.py
+Exit Code: 0
+STDOUT:
+"""Tests for the node model and execution contract (``dag_schema.contract``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.contract import (
+    ContractError,
+    ExecutionContract,
+    NodeContract,
+    NodeExecutionError,
+    NodeInvocation,
+    NodeResult,
+    VerbHandlerRegistry,
+    build_default_contract,
+)
+from dag_schema.types import ContextInjection, Node
+from dag_schema.verbs import CustomNodeSpec, list_verbs
+
+
+# ---------------------------------------------------------------------------
+# NodeResult / NodeInvocation
+# ---------------------------------------------------------------------------
+def test_node_result_defaults():
+    result = NodeResult()
+    assert result.update == {}
+    assert result.route is None
+    assert result.logs == ()
+    assert result.to_dict() == {"update": {}, "route": None, "logs": []}
+
+
+def test_node_invocation_accessors():
+    inv = NodeInvocation(
+        node_id="n",
+        verb="route",
+        args={"a": 1},
+        state={"k": "v"},
+        context=None,  # type: ignore[arg-type]
+        services={"svc": 42},
+    )
+    assert inv.arg("a") == 1
+    assert inv.arg("missing", "d") == "d"
+    assert inv.state_value("k") == "v"
+    assert inv.service("svc") == 42
+    assert inv.service("nope", "d") == "d"
+
+
+# ---------------------------------------------------------------------------
+# VerbHandlerRegistry
+# ---------------------------------------------------------------------------
+def test_verb_registry_register_and_get():
+    reg = VerbHandlerRegistry()
+    handler = lambda inv: NodeResult()  # noqa: E731
+    reg.register("route", handler)
+    assert reg.has("route")
+    assert reg.get("route") is handler
+    assert "route" in reg.verbs()
+
+
+def test_verb_registry_rejects_unknown_verb():
+[2026-12-12 15:19:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+_init_temp_git_repo(repo_dir)
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 265 passed in 22.64s
+[2026-12-12 15:19:35] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && sed -n 1,80p .shared_orchestrator/state.py && echo ---- && grep -n "create_orchestrator_graph\|graph_factory" -r tests/ .shared_orchestrator/ | head -40
+Exit Code: 0
+STDOUT:
+"""State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[str]
+    current_task_id: str
+    current_task: dict
+    workspace_path: str
+    workspace_branch: str
+    base_branch: str
+    review_status: str  # "APPROVED" | "REJECTED" | "BLOCKED" | "PENDING" | "COMPLETED"
+    attempt_count: int
+    feedback: str
+    diff: str
+    validation_output: str
+    grooming_summary: Dict[str, Any]
+    grooming_report: str
+    proposed_plan: Dict[str, Any]
+    groomer_feedback: str
+    groomer_approved: bool
+    db_path: str
+    retrieved_memories: List[Dict[str, Any]]
+    memory_context: str
+    suggested_skills: List[str]
+    logs: List[str]
+    messages: List[Any]
+----
+tests/test_plan_sqlite_migration.py:9:from graph import create_orchestrator_graph
+tests/test_plan_sqlite_migration.py:168:        app = create_orchestrator_graph(
+tests/test_groomer.py:8:from graph import OrchestratorEngine, create_orchestrator_graph
+tests/test_groomer.py:254:        app = create_orchestrator_graph(
+tests/test_groomer.py:315:        app = create_orchestrator_graph(
+tests/test_dag_schema_loader.py:264:    """The YAML must reproduce create_orchestrator_graph()'s edges exactly."""
+tests/test_circuit_breaker.py:7:from graph import create_orchestrator_graph
+tests/test_circuit_breaker.py:100:        app = create_orchestrator_graph(
+tests/test_skill_suggestions.py:10:from graph import create_orchestrator_graph
+tests/test_skill_suggestions.py:121:        app = create_orchestrator_graph(
+tests/test_memory_subsystem.py:15:from graph import create_orchestrator_graph
+tests/test_memory_subsystem.py:300:        app = create_orchestrator_graph(
+tests/test_e2e_autonomous.py:7:from graph import create_orchestrator_graph
+tests/test_e2e_autonomous.py:86:        app = create_orchestrator_graph(
+tests/test_e2e_autonomous.py:148:        app = create_orchestrator_graph(
+tests/test_telemetry.py:9:from graph import create_orchestrator_graph
+tests/test_telemetry.py:94:        app = create_orchestrator_graph(
+tests/test_feedback.py:8:from graph import create_orchestrator_graph
+tests/test_feedback.py:140:        app = create_orchestrator_graph(
+tests/test_cli_planning_agent.py:9:from graph import create_orchestrator_graph
+tests/test_cli_planning_agent.py:177:        def graph_factory_with_mock_writer(**kwargs):
+tests/test_cli_planning_agent.py:183:            return create_orchestrator_graph(validation_runner=mock_writer, **kwargs)
+tests/test_cli_planning_agent.py:190:            graph_factory=graph_factory_with_mock_writer,
+tests/test_graph.py:8:    create_orchestrator_graph,
+tests/test_graph.py:69:        app = create_orchestrator_graph(
+tests/test_graph.py:118:        app = create_orchestrator_graph(
+tests/test_graph.py:303:        app = create_orchestrator_graph(
+.shared_orchestrator/graph.py:157:def create_orchestrator_graph(
+.shared_orchestrator/graph.py:196:app = create_orchestrator_graph()
+.shared_orchestrator/main.py:23:from graph import create_orchestrator_graph
+.shared_orchestrator/main.py:213:    graph_factory: Callable[..., Any] = create_orchestrator_graph,
+.shared_orchestrator/main.py:290:    app = graph_factory(
+STDERR:
+grep: tests/__pycache__/test_feedback.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_groomer.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_dag_schema_loader.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_plan_sqlite_migration.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_e2e_autonomous.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_skill_suggestions.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_cli_planning_agent.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_memory_subsystem.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_circuit_breaker.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_graph.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: tests/__pycache__/test_telemetry.cpython-314-pytest-9.1.1.pyc: binary file matches
+grep: .shared_orchestrator/__pycache__/main.cpython-314.pyc: binary file matches
+grep: .shared_orchestrator/__pycache__/graph.cpython-314.pyc: binary file matches
+[2026-12-12 15:19:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && sed -n 1,60p tests/test_dag_schema_loader.py && echo ==== && grep -n "def test" tests/test_dag_schema_loader.py
+Exit Code: 0
+STDOUT:
+"""Tests for the YAML loader, normalized model, layout separation and sample pipeline."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+import pytest
+
+from dag_schema import (
+    END,
+    SCHEMA_VERSION,
+    Dag,
+    DagLoadError,
+    DagValidationError,
+    build_dag,
+    extract_layout,
+    layout_for_dag,
+    load_dag,
+    load_dag_with_layout,
+    merge_layout,
+    parse_yaml,
+    read_yaml,
+    strip_layout,
+)
+from dag_schema.types import normalize_route_key, normalize_target
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
+
+
+# ---------------------------------------------------------------------------
+# Normalization helpers
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (None, END),
+        ("END", END),
+        ("end", END),
+        ("__end__", END),
+        ("planner", "planner"),
+    ],
+)
+def test_normalize_target(raw, expected):
+    assert normalize_target(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (True, "true"),
+        (False, "false"),
+        ("yes", "true"),
+        ("no", "false"),
+        ("APPROVED", "approved"),
+    ],
+)
+def test_normalize_route_key(raw, expected):
+    assert normalize_route_key(raw) == expected
+====
+45:def test_normalize_target(raw, expected):
+59:def test_normalize_route_key(raw, expected):
+66:def test_build_dag_normalizes_minimal_document(minimal_doc, registry):
+78:def test_build_dag_raises_on_invalid(minimal_doc, registry):
+86:def test_build_dag_normalizes_retry_timeout_context(minimal_doc, registry):
+107:def test_build_dag_normalizes_conditionals(minimal_doc, registry):
+125:def test_dag_to_dict_roundtrip(minimal_doc, registry):
+136:def test_node_kind_and_lookup(minimal_doc, registry, custom_nodes):
+147:def test_parse_yaml_invalid_raises():
+152:def test_read_yaml_missing_file(tmp_path):
+157:def test_load_dag_from_file(tmp_path, minimal_doc, registry):
+166:def test_load_dag_non_mapping_root(tmp_path, registry):
+176:def test_layout_is_stripped_from_execution_model(minimal_doc, registry):
+193:def test_extract_layout_absent_returns_empty(minimal_doc):
+200:def test_extract_layout_full_block(minimal_doc):
+218:def test_merge_and_strip_layout(minimal_doc):
+227:def test_layout_for_dag_fills_missing_nodes(minimal_doc, registry):
+238:def test_sample_pipeline_exists():
+242:def test_sample_pipeline_loads(registry, custom_nodes):
+263:def test_sample_pipeline_matches_current_graph_wiring(registry, custom_nodes):
+290:def test_sample_pipeline_uses_generic_and_custom_nodes(registry, custom_nodes):
+298:def test_sample_pipeline_declares_retry_and_timeout(registry, custom_nodes):
+307:def test_sample_pipeline_context_injection(registry, custom_nodes):
+316:def test_sample_pipeline_conditionals_evaluate_against_state(registry, custom_nodes):
+[2026-12-12 15:19:39] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "def groomer_node_exec\|def human_review_node_exec" -A 30 .shared_orchestrator/groomer.py | head -80
+Exit Code: 0
+STDOUT:
+83:def groomer_node_exec(
+84-    state: AgentState,
+85-    plan_id: str,
+86-    telemetry: Optional[Any] = None,
+87-    store: Optional[Any] = None,
+88-) -> Dict[str, Any]:
+89-    """Pre-flight backlog groomer node execution."""
+90-    # If looping back with prior proposed plan and human feedback, apply approved plan updates first
+91-    proposed_plan = state.get("proposed_plan")
+92-    human_feedback = state.get("groomer_feedback", "").strip()
+93-    target_ids = list(state.get("target_task_ids") or [])
+94-    if proposed_plan and not proposed_plan.get("applied") and human_feedback:
+95-        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
+96-        if target_ids and expanded:
+97-            updated_targets: List[str] = []
+98-            for tid in target_ids:
+99-                updated_targets.extend(expanded.get(tid, [tid]))
+100-            target_ids = updated_targets
+101-
+102-    data = load_plan_data(plan_id, store=store)
+103-    if data is None:
+104-        return {
+105-            "logs": state.get("logs", [])
+106-            + ["[Groomer] No plan found in SQLite; skipping grooming pre-flight."],
+107-        }
+108-    tasks = data.get("tasks", [])
+109-
+110-    pending_tasks = [t for t in tasks if t.get("status") == "pending"]
+111-    if target_ids:
+112-        target_set = set(target_ids)
+113-        pending_tasks = [t for t in pending_tasks if t.get("id") in target_set]
+--
+381:def human_review_node_exec(
+382-    state: AgentState,
+383-    interactive: bool = False,
+384-) -> Dict[str, Any]:
+385-    """Human-in-the-loop review interrupt node execution."""
+386-    report = state.get("grooming_report", "Backlog grooming complete.")
+387-
+388-    if interactive:
+389-        user_response = interrupt(report)
+390-        user_clean = str(user_response).strip().lower()
+391-        if user_clean in ("", "accept", "yes", "y", "ok", "proceed", "1"):
+392-            return {
+393-                "groomer_approved": True,
+394-                "groomer_feedback": "",
+395-                "logs": state.get("logs", [])
+396-                + ["[Human Review] Backlog grooming approved by user."],
+397-            }
+398-        else:
+399-            return {
+400-                "groomer_approved": False,
+401-                "groomer_feedback": str(user_response).strip(),
+402-                "logs": state.get("logs", [])
+403-                + [f"[Human Review] User provided feedback: {user_response}"],
+404-            }
+405-    else:
+406-        feedback = state.get("groomer_feedback", "")
+407-        if feedback and not state.get("groomer_approved"):
+408-            return {
+409-                "groomer_approved": True,
+410-                "logs": state.get("logs", [])
+411-                + ["[Human Review] Feedback incorporated and approved in test mode."],
+[2026-12-12 15:19:40] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "def planner_node_exec" -A 20 .shared_orchestrator/nodes/planner.py && grep -n "def code_writer_node_exec" -A 20 .shared_orchestrator/nodes/worker.py && grep -n "def reviewer_node_exec" -A 20 .shared_orchestrator/nodes/reviewer.py && grep -n "def memory_agent_node_exec" -A 15 .shared_orchestrator/memory_agent.py
+Exit Code: 0
+STDOUT:
+35:def planner_node_exec(
+36-    state: AgentState,
+37-    plan_id: str,
+38-    workspace_manager: WorkspaceManager,
+39-    telemetry: Optional[Any] = None,
+40-    memory_subsystem: Optional[Any] = None,
+41-    store: Optional[Any] = None,
+42-    skills_dir: Optional[Path] = None,
+43-) -> Dict[str, Any]:
+44-    """Reads unified SQLite plan, applies approved changes, and selects the next pending task."""
+45-    initial_data = load_plan_data(plan_id, store=store)
+46-    if initial_data is None:
+47-        raise FileNotFoundError(
+48-            f"No plan '{plan_id}' found in SQLite store. Planner must initialize the plan."
+49-        )
+50-
+51-    target_task_ids: List[str] = list(state.get("target_task_ids") or [])
+52-
+53-    # Apply approved proposed plan if present
+54-    proposed_plan = state.get("proposed_plan")
+55-    if proposed_plan and not proposed_plan.get("applied"):
+193:def code_writer_node_exec(
+194-    state: AgentState,
+195-    repo_root: Path,
+196-    plan_id: str,
+197-    workspace_manager: WorkspaceManager,
+198-    validation_runner: Optional[Any] = None,
+199-    telemetry: Optional[Any] = None,
+200-    store: Optional[Any] = None,
+201-) -> Dict[str, Any]:
+202-    """Executes code writing, tool calling, and validation in ephemeral workspace."""
+203-    task_id = state.get("current_task_id", "")
+204-    if not task_id:
+205-        return {"logs": state.get("logs", []) + ["No active task for code_writer."]}
+206-
+207-    attempts = state.get("attempt_count", 0) + 1
+208-    task_spec = state.get("current_task", {})
+209-    ws_path = Path(state["workspace_path"])
+210-    ws = EphemeralWorkspace(
+211-        task_id=task_id,
+212-        repo_root=repo_root,
+213-        worktree_path=ws_path,
+28:def reviewer_node_exec(
+29-    state: AgentState,
+30-    repo_root: Path,
+31-    plan_id: str,
+32-    workspace_manager: WorkspaceManager,
+33-    validation_runner: Optional[Any] = None,
+34-    telemetry: Optional[Any] = None,
+35-    store: Optional[Any] = None,
+36-) -> Dict[str, Any]:
+37-    """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
+38-    task_id = state.get("current_task_id", "")
+39-    attempts = state.get("attempt_count", 1)
+40-    task_spec = state.get("current_task") or read_task_spec(task_id, plan_id, store=store)
+41-    ws_path = Path(state["workspace_path"])
+42-    ws = EphemeralWorkspace(
+43-        task_id=task_id,
+44-        repo_root=repo_root,
+45-        worktree_path=ws_path,
+46-        branch_name=state.get("workspace_branch", f"task/{task_id}"),
+47-        base_branch=state.get("base_branch", "main"),
+48-    )
+428:def memory_agent_node_exec(
+429-    state: AgentState,
+430-    repo_root: Path,
+431-    memory_agent: MinimalContextMemoryAgent,
+432-    telemetry: Optional[Any] = None,
+433-) -> Dict[str, Any]:
+434-    """LangGraph node executing minimal-context memory curation over worker output."""
+435-    val_output = state.get("validation_output", "")
+436-    if not val_output:
+437-        return {}
+438-
+439-    project_name = repo_root.name or "default"
+440-    task_id = state.get("current_task_id") or None
+441-    attempt = state.get("attempt_count")
+442-
+443-    results = memory_agent.ingest_logs(
+[2026-12-12 15:19:42] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && sed -n 405,430p .shared_orchestrator/groomer.py
+Exit Code: 0
+STDOUT:
+else:
+        feedback = state.get("groomer_feedback", "")
+        if feedback and not state.get("groomer_approved"):
+            return {
+                "groomer_approved": True,
+                "logs": state.get("logs", [])
+                + ["[Human Review] Feedback incorporated and approved in test mode."],
+            }
+        return {
+            "groomer_approved": True,
+            "groomer_feedback": "",
+            "logs": state.get("logs", [])
+            + ["[Human Review] Auto-accepted in non-interactive mode."],
+        }
+[2026-12-12 15:19:44] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "def \|class " .shared_orchestrator/plan_store.py | head -40 && grep -n "def bootstrap_store" -A 20 .shared_orchestrator/store.py
+Exit Code: 0
+STDOUT:
+25:def derive_plan_id(project_name: Optional[str] = None) -> str:
+34:class PlanStore:
+37:    def __init__(
+46:    def upsert_plan(
+84:    def get_plan(self, plan_id: str) -> Optional[Dict[str, Any]]:
+94:    def list_plans(self, project: Optional[str] = None) -> List[Dict[str, Any]]:
+113:    def _upsert_task_in_tx(
+201:    def upsert_task(
+242:    def update_task(
+298:    def delete_task(
+331:    def reorder_tasks(
+353:    def replace_plan_tasks(
+396:    def update_task_status_and_notes(
+443:    def _hydrate_tasks(
+482:    def get_task(self, plan_id: str, task_id: str) -> Optional[Dict[str, Any]]:
+492:    def list_tasks(
+519:    def get_task_notes_history(self, plan_id: str, task_id: str) -> List[Dict[str, Any]]:
+531:    def export_to_dict(self, plan_id: str) -> Dict[str, Any]:
+549:    def execute_sql(
+618:def validate_plan(
+923:def bootstrap_store(
+924-    db_path: Optional[str | Path] = None,
+925-    repo_root: Optional[str | Path] = None,
+926-) -> OrchestratorStore:
+927-    """Deterministically initialize and bootstrap the primary SQLite store."""
+928-    resolved = resolve_default_db_path(
+929-        repo_root=repo_root,
+930-        db_path=db_path,
+931-    )
+932-    return OrchestratorStore(db_path=resolved, auto_bootstrap=True)
+[2026-12-12 15:20:15] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python -c "
+import sys; sys.path.insert(0, '.shared_orchestrator')
+from dag_schema import compile_orchestrator_graph, load_dag, default_predicate_registry
+from dag_schema.custom_nodes import orchestrator_custom_nodes
+dag = load_dag('pipelines/orchestrator.yaml', registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes(), allow_cycles=True)
+print('nodes', dag.node_ids())
+cg = compile_orchestrator_graph(dag=dag, repo_root='.', interactive=False)
+print('compiled nodes', cg.nodes)
+print('edges', cg.edges)
+print('cond', cg.conditional_edges)
+print('entry', cg.entrypoint, 'checkpointer', cg.checkpointer)
+print(cg.to_dict())
+"
+Exit Code: 0
+STDOUT:
+nodes ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+compiled nodes ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+edges (('groomer', 'human_review'), ('code_writer', 'memory_agent'), ('memory_agent', 'reviewer'))
+cond (('human_review', 'groomer_approved'), ('planner', 'plan_exhausted'), ('reviewer', "review_status == 'APPROVED'"))
+entry groomer checkpointer None
+{'nodes': ['groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer'], 'edges': [['groomer', 'human_review'], ['code_writer', 'memory_agent'], ['memory_agent', 'reviewer']], 'conditional_edges': [['human_review', 'groomer_approved'], ['planner', 'plan_exhausted'], ['reviewer', "review_status == 'APPROVED'"]], 'entrypoint': 'groomer', 'interactive': False, 'checkpointer': None, 'context_payloads': {}}
+[2026-12-12 15:20:33] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+(ws.worktree_path / "output.txt").write_text("hello", encoding="utf-8")
+                return "Validation passed."
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+>           app = create_orchestrator_graph(
+                repo_root=repo_dir,
+                plan_id=plan_id,
+                store=ps.store,
+                workspace_manager=mgr,
+                validation_runner=mock_writer,
+            )
+
+tests/test_graph.py:303: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.shared_orchestrator/graph.py:338: in create_orchestrator_graph
+    compiler = build_orchestrator_compiler(
+.shared_orchestrator/graph.py:288: in build_orchestrator_compiler
+    dag = load_dag(
+.shared_orchestrator/dag_schema/loader.py:219: in load_dag
+    doc = read_yaml(path)
+          ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = PosixPath('/home/agent/.cache/tmp8zg1g9u2/repo/pipelines/orchestrator.yaml')
+
+    def read_yaml(path: PathLike) -> Any:
+        """Read and parse a YAML file with ``yaml.safe_load``."""
+        file_path = Path(path)
+        try:
+            text = file_path.read_text(encoding="utf-8")
+        except OSError as exc:
+>           raise DagLoadError(f"cannot read DAG file {file_path}: {exc}") from exc
+E           dag_schema.loader.DagLoadError: cannot read DAG file /home/agent/.cache/tmp8zg1g9u2/repo/pipelines/orchestrator.yaml: [Errno 2] No such file or directory: '/home/agent/.cache/tmp8zg1g9u2/repo/pipelines/orchestrator.yaml'
+
+.shared_orchestrator/dag_schema/loader.py:54: DagLoadError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - dag_schema.loader.DagL...
+FAILED tests/test_graph.py::test_graph_circuit_breaker - dag_schema.loader.Da...
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 3.22s
+[2026-12-12 15:20:45] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+injection = ContextInjection(file='.shared_orchestrator/roles/groomer.md', text=None, state_key=None, role='system_prompt', optional=False, label=None)
+repo_root = PosixPath('/home/agent/.cache/tmpt5hm6aw8/repo')
+
+    def _resolve_file(
+        injection: ContextInjection,
+        repo_root: Optional[PathLike],
+    ) -> ResolvedContext:
+        raw_path = str(injection.file or "").strip()
+        if not raw_path:
+            raise ContextResolutionError("context entry has an empty 'file' path")
+        path = Path(raw_path)
+        if not path.is_absolute():
+            base = Path(repo_root) if repo_root is not None else Path.cwd()
+            path = base / path
+        try:
+            value = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            if injection.optional:
+                return ResolvedContext(
+                    role=injection.role or DEFAULT_CONTEXT_ROLE,
+                    source="file",
+                    value="",
+                    label=injection.label,
+                    origin=raw_path,
+                )
+>           raise ContextResolutionError(
+                f"cannot read context file {raw_path!r}: {exc}"
+            ) from exc
+E           dag_schema.context.ContextResolutionError: cannot read context file '.shared_orchestrator/roles/groomer.md': [Errno 2] No such file or directory: '/home/agent/.cache/tmpt5hm6aw8/repo/.shared_orchestrator/roles/groomer.md'
+E           During task with name 'groomer' and id '0c7c53c6-5578-32db-2b12-0213c8adb06f'
+
+.shared_orchestrator/dag_schema/context.py:147: ContextResolutionError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - dag_schema.context.Con...
+FAILED tests/test_graph.py::test_graph_circuit_breaker - dag_schema.context.C...
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 4.17s
+[2026-12-12 15:20:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+injection = ContextInjection(file='.shared_orchestrator/roles/groomer.md', text=None, state_key=None, role='system_prompt', optional=False, label=None)
+repo_root = PosixPath('/home/agent/.cache/tmp4ispp906/repo')
+
+    def _resolve_file(
+        injection: ContextInjection,
+        repo_root: Optional[PathLike],
+    ) -> ResolvedContext:
+        raw_path = str(injection.file or "").strip()
+        if not raw_path:
+            raise ContextResolutionError("context entry has an empty 'file' path")
+        path = Path(raw_path)
+        if not path.is_absolute():
+            base = Path(repo_root) if repo_root is not None else Path.cwd()
+            path = base / path
+        try:
+            value = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            if injection.optional:
+                return ResolvedContext(
+                    role=injection.role or DEFAULT_CONTEXT_ROLE,
+                    source="file",
+                    value="",
+                    label=injection.label,
+                    origin=raw_path,
+                )
+>           raise ContextResolutionError(
+                f"cannot read context file {raw_path!r}: {exc}"
+            ) from exc
+E           dag_schema.context.ContextResolutionError: cannot read context file '.shared_orchestrator/roles/groomer.md': [Errno 2] No such file or directory: '/home/agent/.cache/tmp4ispp906/repo/.shared_orchestrator/roles/groomer.md'
+E           During task with name 'groomer' and id '9d09b77e-ca15-a1c7-bded-0fe64f7f3a6e'
+
+.shared_orchestrator/dag_schema/context.py:147: ContextResolutionError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - dag_schema.context.Con...
+FAILED tests/test_graph.py::test_graph_circuit_breaker - dag_schema.context.C...
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 3.95s
+[2026-12-12 15:20:59] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && sed -n 255,360p .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+project can ship its own pipeline), otherwise falls back to the pipeline
+    bundled with the orchestrator package.
+    """
+    if repo_root is not None:
+        candidate = Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
+        if candidate.exists():
+            return candidate
+    return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
+
+
+def build_orchestrator_compiler(
+    repo_root: Optional[str | Path] = None,
+    plan_id: Optional[str] = None,
+    workspace_manager: Optional[WorkspaceManager] = None,
+    validation_runner: Optional[Any] = None,
+    interactive: bool = False,
+    checkpointer: Optional[Any] = None,
+    dag: Optional[Dag] = None,
+    dag_path: Optional[str | Path] = None,
+    context_payloads: Optional[Dict[str, Any]] = None,
+    **kwargs: Any,
+) -> DagCompiler:
+    """Build a :class:`DagCompiler` wired to an :class:`OrchestratorEngine`.
+
+    The compiler reads the parsed pipeline DAG (``pipelines/orchestrator.yaml``
+    by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+    / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
+    implementations and generic verbs are adapted onto the same engine methods,
+    so the compiled graph preserves the legacy runtime behaviour.
+    """
+    engine = OrchestratorEngine(
+        repo_root=repo_root,
+        plan_id=plan_id,
+        workspace_manager=workspace_manager,
+        validation_runner=validation_runner,
+        interactive=interactive,
+        **kwargs,
+    )
+
+    if dag is None:
+        from dag_schema import default_predicate_registry
+        from dag_schema.custom_nodes import orchestrator_custom_nodes
+        from dag_schema.loader import load_dag
+
+        path = Path(dag_path) if dag_path is not None else _default_pipeline_path(engine.repo_root)
+        dag = load_dag(
+            path,
+            registry=default_predicate_registry(),
+            custom_nodes=orchestrator_custom_nodes(),
+            allow_cycles=True,
+        )
+
+    from dag_schema import build_default_contract
+
+    services = engine.compiler_services()
+    contract = build_default_contract(services=services, repo_root=engine.repo_root)
+    for name, handler in engine.node_handlers().items():
+        contract.register_custom_handler(name, handler)
+
+    payloads = dict(engine.context_payloads())
+    if context_payloads:
+        payloads.update(context_payloads)
+
+    # Context payloads are resolved relative to the orchestrator package (where
+    # the role prompts live), not the target project's repo root.
+    context_root = Path(__file__).resolve().parent.parent
+
+    return DagCompiler(
+        dag,
+        contract=contract,
+        services=services,
+        repo_root=context_root,
+        interactive=interactive,
+        checkpointer=checkpointer,
+        context_payloads=payloads,
+        state_schema=AgentState,
+    )
+
+
+def create_orchestrator_graph(
+    repo_root: Optional[str | Path] = None,
+    plan_id: Optional[str] = None,
+    workspace_manager: Optional[WorkspaceManager] = None,
+    validation_runner: Optional[Any] = None,
+    interactive: bool = False,
+    checkpointer: Optional[Any] = None,
+    dag: Optional[Dag] = None,
+    dag_path: Optional[str | Path] = None,
+    context_payloads: Optional[Dict[str, Any]] = None,
+    **kwargs: Any,
+):
+    """Factory creating a compiled LangGraph StateGraph workflow.
+
+    The graph is compiled from the declarative pipeline DAG by
+    :class:`dag_schema.compiler.DagCompiler`; there are no direct node/edge
+    declarations here.  Checkpointer behaviour is preserved: an explicit
+    ``checkpointer`` wins, otherwise a ``MemorySaver`` is attached only in
+    interactive mode.
+    """
+    compiler = build_orchestrator_compiler(
+        repo_root=repo_root,
+        plan_id=plan_id,
+        workspace_manager=workspace_manager,
+        validation_runner=validation_runner,
+        interactive=interactive,
+        checkpointer=checkpointer,
+[2026-12-12 15:21:01] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "resolve_context" .shared_orchestrator/dag_schema/contract.py
+Exit Code: 0
+STDOUT:
+38:from .context import NodeContext, resolve_context
+374:        context = resolve_context(
+[2026-12-12 15:21:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[str, Any] = dict(self.services)
+        if services:
+            merged_services.update(services)
+        context = resolve_context(
+            node.context or (),
+            state,
+            repo_root=self.repo_root,
+        )
+        invocation = NodeInvocation(
+            node_id=node.id,
+            verb=contract.verb,
+            custom=contract.custom,
+            args=dict(node.args),
+            state=state,
+            context=context,
+            services=merged_services,
+        )
+        assert contract.handler is not None  # guaranteed by contract_for
+        try:
+            result = contract.handler(invocation)
+        except Exception as exc:  # noqa: BLE001 - wrap for actionable context
+>           raise NodeExecutionError(
+                f"node {node.id!r} ({contract.kind} {contract.verb or contract.custom!r}) "
+                f"failed: {exc}"
+            ) from exc
+E           dag_schema.contract.NodeExecutionError: node 'groomer' (custom 'groomer') failed: 'NodeInvocation' object has no attribute 'get'
+E           During task with name 'groomer' and id '64f9d742-5a1a-3c4a-3faf-eb0c9ea759dc'
+
+.shared_orchestrator/dag_schema/contract.py:392: NodeExecutionError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - dag_schema.contract.No...
+FAILED tests/test_graph.py::test_graph_circuit_breaker - dag_schema.contract....
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 3.99s
+[2026-12-12 15:21:25] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[str, Any] = dict(self.services)
+        if services:
+            merged_services.update(services)
+        context = resolve_context(
+            node.context or (),
+            state,
+            repo_root=self.repo_root,
+        )
+        invocation = NodeInvocation(
+            node_id=node.id,
+            verb=contract.verb,
+            custom=contract.custom,
+            args=dict(node.args),
+            state=state,
+            context=context,
+            services=merged_services,
+        )
+        assert contract.handler is not None  # guaranteed by contract_for
+        try:
+            result = contract.handler(invocation)
+        except Exception as exc:  # noqa: BLE001 - wrap for actionable context
+>           raise NodeExecutionError(
+                f"node {node.id!r} ({contract.kind} {contract.verb or contract.custom!r}) "
+                f"failed: {exc}"
+            ) from exc
+E           dag_schema.contract.NodeExecutionError: node 'human_review' (generic 'human_review') failed: (Interrupt(value='================================================================================\n🧹 BACKLOG GROOMER: PRE-FLIGHT ANALYSIS & RECOMMENDATIONS\n================================================================================\n📋 Backlog: 2 total tasks (1 pending).\n\n🚨 1. PHYSICS & SANITY CHECK:\n   - ✅ All pending tasks satisfy basic feasibility and causality constraints.\n\n🔑 2. INFRASTRUCTURE & CREDENTIALS:\n   - ✅ No unconfigured 3rd-party credentials required.\n\n✂️  3. PROPOSED TASK DECOMPOSITIONS:\n   - ✅ All pending tasks are atomic and within complexity bounds.\n\n🎯 4. DECISIONS TO PIN DOWN:\n   - ✅ No open architectural forks detected.\n\n🔍 5. MISSING SCOPE & GAPS:\n   - ✅ No missing prerequisite tasks or schema gaps detected.\n================================================================================', id='9397f7e86a06d1e10f1a79eabdf9e0fb', response_schema=None),)
+E           During task with name 'human_review' and id '9ed7325c-114b-4fa5-9a48-a0783b1e07a9'
+
+.shared_orchestrator/dag_schema/contract.py:392: NodeExecutionError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - dag_schema.contract.No...
+FAILED tests/test_graph.py::test_graph_circuit_breaker - dag_schema.contract....
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 4.04s
+[2026-12-12 15:21:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:709: in invoke
+    input = step.invoke(input, config)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/langgraph/graph/_branch.py:167: in _route
+    return self._finish(writer, input, result, config)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = BranchSpec(path=router_human_review(tags=None, recurse=True, explode_args=False, func_accepts={}), ends={'approved': 'planner', 'rejected': 'groomer'}, input_schema=None)
+writer = <function CompiledStateGraph.attach_branch.<locals>.get_writes at 0x76678cd92cf0>
+input = {'groomer_approved': True, 'groomer_feedback': '', 'logs': ['[Groomer] Backlog analysis complete: 0 decomposition(s) proposed.', '[human_review:human_review] auto-approved (non-interactive)']}
+result = ['planner']
+config = {'configurable': {'__pregel_runtime': Runtime(context=None, store=None, stream_writer=<function Pregel.stream.<locals>...pull', 'human_review'), ...}, 'callbacks': <langchain_core.callbacks.manager.CallbackManager object at 0x76678cd767d0>}
+
+    def _finish(
+        self,
+        writer: _Writer,
+        input: Any,
+        result: Any,
+        config: RunnableConfig,
+    ) -> Runnable | Any:
+        if not isinstance(result, (list, tuple)):
+            result = [result]
+        if self.ends:
+            destinations: Sequence[Send | str] = [
+>               r if isinstance(r, Send) else self.ends[r] for r in result
+                                              ^^^^^^^^^^^^
+            ]
+E           KeyError: 'planner'
+E           During task with name 'human_review' and id 'e5623c68-6907-3f5a-cb82-588e7cee775e'
+
+.venv/lib/python3.14/site-packages/langgraph/graph/_branch.py:203: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_approval_flow - KeyError: 'planner'
+FAILED tests/test_graph.py::test_graph_circuit_breaker - KeyError: 'planner'
+FAILED tests/test_graph.py::test_sqlite_plan_single_source_of_truth_and_target_task_selection
+3 failed, 3 passed in 3.69s
+[2026-12-12 15:22:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+queue.Empty,
+                            version,
+                            _output_mapper,
+                            _state_mapper,
+                        )
+                    loop.after_tick()
+                    emit_graph_lifecycle_events(loop)
+                    # wait for checkpoint
+                    if durability_ == "sync":
+                        loop._put_checkpoint_fut.result()
+            emit_graph_lifecycle_events(loop)
+            # emit output
+            yield from _output(
+                stream_mode,
+                print_mode,
+                subgraphs,
+                stream.get,
+                queue.Empty,
+                version,
+                _output_mapper,
+                _state_mapper,
+            )
+            # handle exit
+            if loop.status == "out_of_steps":
+                msg = create_error_message(
+                    message=(
+                        f"Recursion limit of {config['recursion_limit']} reached "
+                        "without hitting a stop condition. You can increase the "
+                        "limit by setting the `recursion_limit` config key."
+                    ),
+                    error_code=ErrorCode.GRAPH_RECURSION_LIMIT,
+                )
+>               raise GraphRecursionError(msg)
+E               langgraph.errors.GraphRecursionError: Recursion limit of 10007 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.
+E               For troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT
+
+.venv/lib/python3.14/site-packages/langgraph/pregel/main.py:3102: GraphRecursionError
+=========================== short test summary info ============================
+FAILED tests/test_graph.py::test_graph_circuit_breaker - langgraph.errors.Gra...
+1 failed, 5 passed in 65.87s (0:01:05)
+[2026-12-12 15:22:54] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "def should_continue_reviewer" -A 5 .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+259:def should_continue_reviewer(state: AgentState) -> str:
+260-    """Evaluate routing after reviewer node."""
+261-    status = state.get("review_status", "")
+262-    return "planner" if status == "APPROVED" else ("code_writer" if status == "REJECTED" else END)
+263-
+264-
+[2026-12-12 15:23:11] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 600 .venv/bin/python -m pytest tests/test_graph.py tests/test_dag_schema_loader.py tests/test_dag_schema_conditions.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+..................................................F.................     [100%]
+=================================== FAILURES ===================================
+______________ test_default_registry_mirrors_orchestrator_routing ______________
+
+    def test_default_registry_mirrors_orchestrator_routing():
+        registry = default_predicate_registry()
+>       assert set(registry.names()) == {
+            "review_approved",
+            "review_rejected",
+            "review_blocked",
+            "has_current_task",
+            "plan_exhausted",
+            "groomer_approved",
+        }
+E       AssertionError: assert {'groomer_app...outcome', ...} == {'groomer_app...iew_rejected'}
+E         
+E         Extra items in the left set:
+E         'review_outcome'
+E         Use -v to get more diff
+
+tests/test_dag_schema_conditions.py:83: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_conditions.py::test_default_registry_mirrors_orchestrator_routing
+1 failed, 67 passed in 4.44s
+[2026-12-12 15:23:43] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_cli_planning_agent.py::test_cli_interactive_planning_handoff_into_orchestrator_execution
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_groomer.py::test_groomer_interactive_hitl_loop - dag_schema...
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+6 failed, 263 passed in 23.32s
+[2026-12-12 15:23:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_groomer.py::test_groomer_interactive_hitl_loop -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+self,
+        node: Node,
+        state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[str, Any] = dict(self.services)
+        if services:
+            merged_services.update(services)
+        context = resolve_context(
+            node.context or (),
+            state,
+            repo_root=self.repo_root,
+        )
+        invocation = NodeInvocation(
+            node_id=node.id,
+            verb=contract.verb,
+            custom=contract.custom,
+            args=dict(node.args),
+            state=state,
+            context=context,
+            services=merged_services,
+        )
+        assert contract.handler is not None  # guaranteed by contract_for
+        try:
+            result = contract.handler(invocation)
+        except Exception as exc:  # noqa: BLE001 - wrap for actionable context
+>           raise NodeExecutionError(
+                f"node {node.id!r} ({contract.kind} {contract.verb or contract.custom!r}) "
+                f"failed: {exc}"
+            ) from exc
+E           dag_schema.contract.NodeExecutionError: node 'human_review' (generic 'human_review') failed: (Interrupt(value='================================================================================\n🧹 BACKLOG GROOMER: PRE-FLIGHT ANALYSIS & RECOMMENDATIONS\n================================================================================\n📋 Backlog: 1 total tasks (1 pending).\n\n🚨 1. PHYSICS & SANITY CHECK:\n   - ✅ All pending tasks satisfy basic feasibility and causality constraints.\n\n🔑 2. INFRASTRUCTURE & CREDENTIALS:\n   - ✅ No unconfigured 3rd-party credentials required.\n\n✂️  3. PROPOSED TASK DECOMPOSITIONS:\n   - ✅ All pending tasks are atomic and within complexity bounds.\n\n🎯 4. DECISIONS TO PIN DOWN:\n   - ✅ No open architectural forks detected.\n\n🔍 5. MISSING SCOPE & GAPS:\n   - ✅ No missing prerequisite tasks or schema gaps detected.\n================================================================================', id='c47dfc41c25addfc402b775d48ae4e47', response_schema=None),)
+E           During task with name 'human_review' and id 'c3cf7a9d-a5f4-3066-7c88-a2e9e10bfa27'
+
+.shared_orchestrator/dag_schema/contract.py:392: NodeExecutionError
+=========================== short test summary info ============================
+FAILED tests/test_groomer.py::test_groomer_interactive_hitl_loop - dag_schema...
+1 failed in 3.03s
+[2026-12-12 15:23:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python -c "
+from langgraph.errors import GraphInterrupt
+print(GraphInterrupt.__mro__)
+"
+Exit Code: 0
+STDOUT:
+(<class 'langgraph.errors.GraphInterrupt'>, <class 'langgraph.errors.GraphBubbleUp'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>)
+[2026-12-12 15:24:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_groomer.py tests/test_cli_planning_agent.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+..........                                                               [100%]
+10 passed in 4.16s
+[2026-12-12 15:24:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -12
+Exit Code: 0
+STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 265 passed in 21.78s
+[2026-12-12 15:24:47] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_dag_schema_compiler.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+"""A generic node's handler receives the resolved context bundle."""
+        captured = {}
+    
+        def handler(invocation):
+            captured["context"] = invocation.context
+            return NodeResult(update={})
+    
+        dag = Dag(
+            schema_version=1,
+            graph=GraphMetadata(id="ctx", checkpointer="none"),
+            entrypoint="start",
+            nodes=(Node(id="start", verb="route"),),
+        )
+        contract = build_default_contract()
+        contract.register_custom_node(
+            __import__("dag_schema").CustomNodeSpec(name="capture", callable_path=""),
+            handler=handler,
+        )
+        dag = Dag(
+            schema_version=1,
+            graph=GraphMetadata(id="ctx", checkpointer="none"),
+            entrypoint="start",
+            nodes=(Node(id="start", custom="capture"),),
+        )
+        payload = ContextInjection(text="hello payload", role="context", label="greeting")
+        compiled = compile_dag(
+            dag, contract=contract, context_payloads={"start": [payload]}
+        )
+        compiled.graph.invoke({})
+>       assert captured["context"].get("greeting").value == "hello payload"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'value'
+
+tests/test_dag_schema_compiler.py:335: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_compiler.py::test_router_falls_back_to_default
+FAILED tests/test_dag_schema_compiler.py::test_checkpointer_memory_when_interactive
+FAILED tests/test_dag_schema_compiler.py::test_explicit_checkpointer_wins - T...
+FAILED tests/test_dag_schema_compiler.py::test_context_payload_reaches_handler
+4 failed, 20 passed in 0.88s
+[2026-12-12 15:24:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_dag_schema_compiler.py::test_router_falls_back_to_default tests/test_dag_schema_compiler.py::test_checkpointer_memory_when_interactive tests/test_dag_schema_compiler.py::test_explicit_checkpointer_wins -q 2>&1 | grep -E "Error|assert|raise|Exception" | head -30
+Exit Code: 0
+STDOUT:
+>       assert router({"review_status": "REJECTED"}) == END
+E       AssertionError: assert '__default__' == '__end__'
+tests/test_dag_schema_compiler.py:176: AssertionError
+        assert compiled.checkpointer is not None
+>       assert type(compiled.checkpointer).__name__ == "MemorySaver"
+E       AssertionError: assert 'InMemorySaver' == 'MemorySaver'
+tests/test_dag_schema_compiler.py:208: AssertionError
+>           raise TypeError(
+E           TypeError: Invalid checkpointer provided. Expected an instance of `BaseCheckpointSaver`, `True`, `False`, or `None`. Received object. Pass a proper saver (e.g., InMemorySaver, AsyncPostgresSaver).
+.venv/lib/python3.14/site-packages/langgraph/types.py:122: TypeError
+[2026-12-12 15:25:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_dag_schema_compiler.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+........................                                                 [100%]
+24 passed in 0.86s
+[2026-12-12 15:25:15] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "orchestrator_custom_nodes\|build_dag\|default_predicate_registry" tests/test_dag_schema_compiler.py
+Exit Code: 0
+STDOUT:
+27:    build_dag,
+31:    default_predicate_registry,
+34:from dag_schema.custom_nodes import orchestrator_custom_nodes
+[2026-12-12 15:25:44] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -10
+Exit Code: 0
+STDOUT:
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 289 passed in 23.07s
+[2026-12-12 15:25:46] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "add_node\|add_edge\|add_conditional_edges\|set_entry_point\|StateGraph(" .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+306:    by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+307:    / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
+[2026-12-12 15:25:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && tail -5 tests/test_graph.py
+Exit Code: 0
+STDOUT:
+task_final = ps.get_task(plan_id, "standalone-task")
+        assert task_final["status"] == "done"
+        assert "Approved and merged" in task_final.get("notes", "")
+        assert ps.get_task(plan_id, "skipped-task")["status"] == "pending"
+[2026-12-12 15:25:54] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && cat >> tests/test_graph.py <<'PYEOF'
+
+
+# ---------------------------------------------------------------------------
+# DAG compiler integration
+# ---------------------------------------------------------------------------
+def test_create_orchestrator_graph_is_compiled_from_dag():
+    """create_orchestrator_graph() must be produced by the DAG compiler."""
+    compiler = build_orchestrator_compiler(repo_root=Path(__file__).resolve().parent.parent)
+    compiled = compiler.compile()
+
+    # The compiler emits the same wiring as the legacy hand-wired graph.
+    assert compiled.entrypoint == "groomer"
+    assert set(compiled.edges) == {
+        ("groomer", "human_review"),
+        ("code_writer", "memory_agent"),
+        ("memory_agent", "reviewer"),
+    }
+    assert set(compiled.conditional_sources()) == {"human_review", "planner", "reviewer"}
+
+    # The compiled LangGraph app exposes the same node set.
+    app = create_orchestrator_graph(repo_root=Path(__file__).resolve().parent.parent)
+    assert set(app.get_graph().nodes) >= set(compiled.nodes)
+
+
+def test_create_orchestrator_graph_checkpointer_modes():
+    """Checkpointer behaviour is preserved: memory only when interactive."""
+    repo_root = Path(__file__).resolve().parent.parent
+    non_interactive = create_orchestrator_graph(repo_root=repo_root, interactive=False)
+    assert non_interactive.checkpointer is None
+
+    interactive = create_orchestrator_graph(repo_root=repo_root, interactive=True)
+    assert interactive.checkpointer is not None
+
+
+def test_create_orchestrator_graph_accepts_context_payloads():
+    """Generic node context payloads can be attached via the factory."""
+    from dag_schema import ContextInjection
+
+    repo_root = Path(__file__).resolve().parent.parent
+    payload = ContextInjection(text="extra soul", role="soul", label="soul")
+    compiler = build_orchestrator_compiler(
+        repo_root=repo_root,
+        context_payloads={"planner": [payload]},
+    )
+    assert compiler.node_context(compiler.dag.node("planner"))[-1] is payload
+PYEOF
+echo done
+Exit Code: 0
+STDOUT:
+done
+[2026-12-12 15:26:02] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 300 .venv/bin/python -m pytest tests/test_graph.py -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+.........                                                                [100%]
+9 passed in 3.49s
+[2026-12-12 15:26:04] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "^## \|^### " docs/dag_schema.md | head -40
+Exit Code: 0
+STDOUT:
+13:## 1. Document shape
+29:### `schema_version`
+35:### `graph` — execution metadata
+55:## 2. Nodes
+73:### 2.1 Generic verbs
+93:### 2.2 Custom nodes
+123:## 3. Edges and conditional transitions
+125:### 3.1 Unconditional edges
+137:### 3.2 Conditional transitions — the pinned decision
+205:## 4. Node arguments and context injection
+231:## 5. Retry and timeout metadata
+250:## 6. Terminal states and cycles
+270:## 7. UI layout metadata is separate from execution metadata
+303:## 8. Python API
+327:## 8a. Node model and execution contract
+334:### 8a.1 The uniform handler signature
+348:### 8a.2 Verb inputs and outputs
+371:### 8a.3 Extra context injection
+387:### 8a.4 Registering custom nodes
+406:### 8a.5 Which nodes stay custom
+417:### 8a.6 Executing a node
+437:## 9. How to add a new generic verb or custom node
+461:## 10. Validation error reference
+482:### Warnings (do not block loading)
+[2026-12-12 15:26:11] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "review_status == 'APPROVED'\|review_approved\|review_blocked\|groomer_approved" docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+146:    condition: groomer_approved
+153:    condition: "review_status == 'APPROVED'"
+176:| `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
+178:| `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
+181:| `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
+362:| `human_review`   | `grooming_report` | `groomer_approved`, `groomer_feedback` |
+[2026-12-12 15:26:45] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 292 passed in 24.43s
+[2026-12-12 15:26:48] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "ContractError\|NodeResult\|Edge\b" .shared_orchestrator/dag_schema/compiler.py
+Exit Code: 0
+STDOUT:
+11:* every :class:`~dag_schema.types.Edge` becomes an ``add_edge`` call;
+54:    ContractError,
+57:    NodeResult,
+66:    Edge,
+[2026-12-12 15:26:55] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python -c "import ast,sys
+src=open('.shared_orchestrator/dag_schema/compiler.py').read()
+ast.parse(src)
+print('parse ok')
+" && .venv/bin/python -m pyflakes .shared_orchestrator/dag_schema/compiler.py .shared_orchestrator/graph.py 2>&1 | head -20 || echo "pyflakes not available"
+Exit Code: 0
+STDOUT:
+parse ok
+/home/pdavis/dev/agentic/worktrees/task_4/.venv/bin/python: No module named pyflakes
+[2026-12-12 15:26:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python - <<'PY'
+import ast
+for path in ['.shared_orchestrator/dag_schema/compiler.py', '.shared_orchestrator/graph.py', 'tests/test_dag_schema_compiler.py']:
+    tree = ast.parse(open(path).read())
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                imported.add(a.asname or a.name)
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                imported.add((a.asname or a.name).split('.')[0])
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    used |= {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    # also names in annotations as strings
+    src = open(path).read()
+    unused = [i for i in imported if i not in used and i not in src.replace('import','',1)]
+    # simpler: check textual occurrences beyond import line
+    unused = []
+    for i in imported:
+        if src.count(i) <= 1:
+            unused.append(i)
+    print(path, 'possibly unused:', unused)
+PY
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/dag_schema/compiler.py possibly unused: ['annotations']
+.shared_orchestrator/graph.py possibly unused: ['ContextInjection', 'update_task_progress', 'get_task_by_id', 'KNOWN_CREDENTIAL_MAP', 'read_task_spec', 'DEFAULT_PLAN_ID', 'update_task_scratch_notes', 'update_task_status', 'annotations', '_compile_orchestrator_dag']
+tests/test_dag_schema_compiler.py possibly unused: ['annotations']
+[2026-12-12 15:27:25] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 292 passed in 22.23s
+[2026-12-12 15:27:35] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -n "MemorySaver\|StateGraph\|END" .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+1:"""Production LangGraph StateGraph implementation for agentic orchestrator."""
+14:from langgraph.checkpoint.memory import MemorySaver
+15:from langgraph.graph import END, StateGraph
+42:    """Encapsulates node execution logic for the LangGraph StateGraph."""
+257:    return "planner" if status == "APPROVED" else ("code_writer" if status == "REJECTED" else END)
+263:        return END
+367:    """Factory creating a compiled LangGraph StateGraph workflow.
+372:    ``checkpointer`` wins, otherwise a ``MemorySaver`` is attached only in
+[2026-12-12 15:27:37] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && grep -rn "from graph import\|import graph" tests/ .shared_orchestrator/ --include=*.py | grep -i "MemorySaver\|StateGraph"
+Exit Code: 1
+[2026-12-12 15:28:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && timeout 900 .venv/bin/python -m pytest tests/ -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 292 passed in 22.39s
+[2026-12-12 15:28:11] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python -c "
+import sys; sys.path.insert(0, '.shared_orchestrator')
+import graph
+print('app:', type(graph.app).__name__)
+print('nodes:', sorted(graph.app.get_graph().nodes))
+" 2>&1 | tail -5
+Exit Code: 0
+STDOUT:
+app: CompiledStateGraph
+nodes: ['__end__', '__start__', 'code_writer', 'groomer', 'human_review', 'memory_agent', 'planner', 'reviewer']
+[2026-12-12 15:28:16] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && .venv/bin/python -c "
+import sys; sys.path.insert(0, '.shared_orchestrator')
+import main
+print('main imports ok')
+" 2>&1 | tail -5
+Exit Code: 0
+STDOUT:
+main imports ok
+[2026-12-12 15:28:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_4 && git status --short
+Exit Code: 0
+STDOUT:
+M .shared_orchestrator/dag_schema/__init__.py
+ M .shared_orchestrator/dag_schema/conditions.py
+ M .shared_orchestrator/graph.py
+ M docs/dag_schema.md
+ M pipelines/orchestrator.yaml
+ M tests/test_dag_schema_conditions.py
+ M tests/test_dag_schema_loader.py
+ M tests/test_graph.py
+?? .shared_orchestrator/dag_schema/compiler.py
+?? tests/test_dag_schema_compiler.py

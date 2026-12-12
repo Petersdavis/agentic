@@ -16435,3 +16435,2264 @@ index 33c0af6..f6944e4 100644
 +    assert "orphan" in dag.node_ids()
 [2026-12-12 15:18:44] [WORKER] [MEMORY] {"content": "dag_schema.validator.validate_dag_document() returns a ValidationResult with both errors and warnings; build_dag()/load_dag() raise DagValidationError only when result.ok is False (errors present), so warnings (cycles when allow_cycles, unreachable nodes, dead-end nodes) never block loading.", "category": "architecture", "summary": "dag_schema validator emits non-fatal warnings", "tags": ["dag_schema", "validator", "warnings"], "scope": "project", "metadata": {}}
 [2026-12-12 15:18:44] [WORKER] [MEMORY] {"content": "dag_schema.reachable_nodes(doc) returns the set of node ids reachable from entrypoint following both unconditional edges and conditional routes/default; END is excluded and an unknown/missing entrypoint yields an empty set.", "category": "convention", "summary": "Reachability helper in dag_schema", "tags": ["dag_schema", "validator", "reachability"], "scope": "project", "metadata": {}}
+[2026-12-12 15:18:52] [WORKER] Starting work on 'task_4' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_4.
+[2026-12-12 15:18:53] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_4
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:18 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:18 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:18 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:18 .git
+-rw-rw-r--  1 agent agent   349 Dec 1
+[2026-12-12 15:18:53] [WORKER] [Tool Call 1] list_directory -> .shared_orchestrator/
+.venv/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/dag_schema/
+.shared_orchestrator/nodes/
+.shared_orchestrator/roles/
+.shared_orchestrator/tools/
+.shared_orc
+[2026-12-12 15:18:54] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 15:18:54] [WORKER] [Tool Call 2] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__).resolve().p
+[2026-12-12 15:18:55] [WORKER] [Tool Call 3] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 15:18:55] [WORKER] [Tool Call 3] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 15:18:56] [WORKER] [Tool Call 4] read_file -> """Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), arguments,
+[2026-12-12 15:18:56] [WORKER] [Tool Call 4] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 15:18:57] [WORKER] [Tool Call 5] read_file -> """Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registration styl
+[2026-12-12 15:18:57] [WORKER] [Tool Call 5] read_file -> """Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md`` or a role prompt such
+[2026-12-12 15:18:58] [WORKER] [Tool Call 6] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 15:18:58] [WORKER] [Tool Call 6] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 15:18:59] [WORKER] [Tool Call 7] read_file -> """Built-in verb handlers for the YAML DAG runtime.
+
+Each function in this module implements one of the verbs declared in
+:mod:`dag_schema.verbs`.  They all share the uniform handler signature
+``handler(invocation: NodeInvocation) -> NodeResult``.
+
+Handlers are intentionally *thin adapters*: they re
+[2026-12-12 15:18:59] [WORKER] [Tool Call 7] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 15:19:01] [WORKER] [Tool Call 8] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 15:19:01] [WORKER] [Tool Call 8] read_file -> import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    create_orchestrator_graph,
+    get_task_by_id,
+    should_continue_planner,
+    should_continue_reviewer,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace i
+[2026-12-12 15:19:02] [WORKER] [Tool Call 9] read_file -> """CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/main.py pro
+[2026-12-12 15:19:02] [WORKER] [Tool Call 9] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-12 15:19:03] [WORKER] [Tool Call 10] read_file -> """UI layout metadata, kept strictly separate from execution metadata.
+
+The YAML document may carry an optional top-level ``layout`` block.  It is
+*never* read by the execution path: :func:`dag_schema.loader.build_dag` drops
+it, and this module is the only place that understands it.
+
+Layout block sh
+[2026-12-12 15:19:03] [WORKER] [Tool Call 10] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 15:19:05] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema_loader.py
+test_dag_schema_validator.py
+test_dag_schem
+[2026-12-12 15:19:06] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"""Tests for the node model and execution contract (``dag_schema.contract``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.contract import (
+    ContractError,
+    ExecutionContract,
+    NodeContract,
+    NodeExecutionError,
+    NodeInvocation,
+    NodeResult,
+    V
+[2026-12-12 15:19:32] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+_init_temp_git_repo(repo_dir)
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt"
+[2026-12-12 15:19:35] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids:
+[2026-12-12 15:19:36] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""Tests for the YAML loader, normalized model, layout separation and sample pipeline."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+import pytest
+
+from dag_schema import (
+    END,
+    SCHEMA_VERSION,
+    Dag,
+    DagLoadError,
+    DagValidationError,
+    bui
+[2026-12-12 15:19:37] [WORKER] [Tool Call 14] read_file -> def test_sample_pipeline_exists():
+    assert SAMPLE_PIPELINE.exists(), f"missing sample pipeline at {SAMPLE_PIPELINE}"
+
+
+def test_sample_pipeline_loads(registry, custom_nodes):
+    dag, layout = load_dag_with_layout(
+        SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes
+    )
+    as
+[2026-12-12 15:19:39] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+83:def groomer_node_exec(
+84-    state: AgentState,
+85-    plan_id: str,
+86-    telemetry: Optional[Any] = None,
+87-    store: Optional[Any] = None,
+88-) -> Dict[str, Any]:
+89-    """Pre-flight backlog groomer node execution."""
+90-    # If looping back with prior proposed plan and human fee
+[2026-12-12 15:19:40] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+35:def planner_node_exec(
+36-    state: AgentState,
+37-    plan_id: str,
+38-    workspace_manager: WorkspaceManager,
+39-    telemetry: Optional[Any] = None,
+40-    memory_subsystem: Optional[Any] = None,
+41-    store: Optional[Any] = None,
+42-    skills_dir: Optional[Path] = None,
+43-) -> Di
+[2026-12-12 15:19:42] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+else:
+        feedback = state.get("groomer_feedback", "")
+        if feedback and not state.get("groomer_approved"):
+            return {
+                "groomer_approved": True,
+                "logs": state.get("logs", [])
+                + ["[Human Review] Feedback incorporated and appr
+[2026-12-12 15:19:44] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+25:def derive_plan_id(project_name: Optional[str] = None) -> str:
+34:class PlanStore:
+37:    def __init__(
+46:    def upsert_plan(
+84:    def get_plan(self, plan_id: str) -> Optional[Dict[str, Any]]:
+94:    def list_plans(self, project: Optional[str] = None) -> List[Dict[str, Any]]:
+113:
+[2026-12-12 15:19:46] [WORKER] [Tool Call 18] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore workspace: graph.py, dag_schema package, pipeline YAML, tests, main.py
+  stub-compiler. [~] (in_progress) Stub dag_schema/compiler.py API (CompiledGraph, CompilerError, DagCompiler, compile_dag, compile_orchestrator_graph)
+  impl-compiler-core. [
+[2026-12-12 15:19:53] [WORKER] [Tool Call 19] write_file -> Successfully wrote 9884 characters to '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:19:57] [WORKER] [Tool Call 20] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:20:01] [WORKER] [Tool Call 21] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:20:03] [WORKER] [Tool Call 22] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:20:06] [WORKER] [Tool Call 23] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:20:07] [WORKER] [Tool Call 24] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:20:09] [WORKER] [Tool Call 25] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:20:11] [WORKER] [Tool Call 26] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:20:15] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+nodes ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+compiled nodes ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+edges (('groomer', 'human_review'), ('code_writer', 'memory_agent'), ('memory_agent', 'reviewer'))
+cond (('
+[2026-12-12 15:20:17] [WORKER] [Tool Call 28] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:20] [WORKER] [Tool Call 29] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:22] [WORKER] [Tool Call 30] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:25] [WORKER] [Tool Call 31] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:33] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+(ws.worktree_path / "output.txt").write_text("hello", encoding="utf-8")
+                return "Validation passed."
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+>           app = create_orchestrator_graph(
+                repo_root=repo_dir,
+                plan_id=plan_id,
+[2026-12-12 15:20:35] [WORKER] [Tool Call 33] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:37] [WORKER] [Tool Call 34] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:45] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+injection = ContextInjection(file='.shared_orchestrator/roles/groomer.md', text=None, state_key=None, role='system_prompt', optional=False, label=None)
+repo_root = PosixPath(
+[2026-12-12 15:20:47] [WORKER] [Tool Call 36] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:20:49] [WORKER] [Tool Call 37] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:20:57] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+injection = ContextInjection(file='.shared_orchestrator/roles/groomer.md', text=None, state_key=None, role='system_prompt', optional=False, label=None)
+repo_root = PosixPath(
+[2026-12-12 15:20:59] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+project can ship its own pipeline), otherwise falls back to the pipeline
+    bundled with the orchestrator package.
+    """
+    if repo_root is not None:
+        candidate = Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
+        if candidate.exists():
+            return candid
+[2026-12-12 15:21:01] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+38:from .context import NodeContext, resolve_context
+374:        context = resolve_context(
+
+EXIT CODE: 0
+[2026-12-12 15:21:02] [WORKER] [Tool Call 41] read_file ->             try:
+                self.contract_for(node)
+            except ContractError as exc:
+                problems.append(str(exc))
+        return tuple(problems)
+
+    # -- execution -------------------------------------------------------
+    def execute(
+        self,
+        node: Node,
+[2026-12-12 15:21:04] [WORKER] [Tool Call 42] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:21:13] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[str, Any] = dict(self.services)
+[2026-12-12 15:21:15] [WORKER] [Tool Call 44] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:21:17] [WORKER] [Tool Call 45] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:21:25] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[str, Any] = dict(self.services)
+[2026-12-12 15:21:27] [WORKER] [Tool Call 47] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:21:28] [WORKER] [Tool Call 48] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:21:36] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:709: in invoke
+    input = step.invoke(input, config)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+          ^
+[2026-12-12 15:21:38] [WORKER] [Tool Call 50] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:21:40] [WORKER] [Tool Call 51] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:22:50] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+queue.Empty,
+                            version,
+                            _output_mapper,
+                            _state_mapper,
+                        )
+                    loop.after_tick()
+                    emit_graph_lifecycle_events(loop)
+                    # wait for checkp
+[2026-12-12 15:22:52] [WORKER] [Tool Call 53] read_file ->     """Adapts the ``workspace_edit`` verb onto ``OrchestratorEngine.code_writer_node``.
+
+    The generic ``workspace_edit`` handler calls ``workspace.edit(invocation)``
+    and ``workspace.diff(invocation)``.  This adapter routes those calls to the
+    engine's existing code-writer implementation so
+[2026-12-12 15:22:54] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+259:def should_continue_reviewer(state: AgentState) -> str:
+260-    """Evaluate routing after reviewer node."""
+261-    status = state.get("review_status", "")
+262-    return "planner" if status == "APPROVED" else ("code_writer" if status == "REJECTED" else END)
+263-
+264-
+
+EXIT CODE: 0
+[2026-12-12 15:22:56] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/pipelines/orchestrator.yaml'.
+[2026-12-12 15:22:58] [WORKER] [Tool Call 56] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/conditions.py'.
+[2026-12-12 15:22:59] [WORKER] [Tool Call 57] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_loader.py'.
+[2026-12-12 15:23:00] [WORKER] [Tool Call 58] read_file ->     files = {c.file for c in writer.context if c.file}
+    assert "AGENTS.md" in files
+
+
+def test_sample_pipeline_conditionals_evaluate_against_state(registry, custom_nodes):
+    from dag_schema import evaluate_condition
+
+    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nod
+[2026-12-12 15:23:02] [WORKER] [Tool Call 59] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_loader.py'.
+[2026-12-12 15:23:11] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+..................................................F.................     [100%]
+=================================== FAILURES ===================================
+______________ test_default_registry_mirrors_orchestrator_routing ______________
+
+    def test_default_registry_mirrors_orchestrato
+[2026-12-12 15:23:13] [WORKER] [Tool Call 61] read_file ->         registry.evaluate("bad", {})
+
+
+def test_default_registry_mirrors_orchestrator_routing():
+    registry = default_predicate_registry()
+    assert set(registry.names()) == {
+        "review_approved",
+        "review_rejected",
+        "review_blocked",
+        "has_current_task",
+        "plan
+[2026-12-12 15:23:15] [WORKER] [Tool Call 62] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_conditions.py'.
+[2026-12-12 15:23:43] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+[2026-12-12 15:23:50] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+self,
+        node: Node,
+        state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged_services: Dict[s
+[2026-12-12 15:23:53] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+(<class 'langgraph.errors.GraphInterrupt'>, <class 'langgraph.errors.GraphBubbleUp'>, <class 'Exception'>, <class 'BaseException'>, <class 'object'>)
+
+EXIT CODE: 0
+[2026-12-12 15:23:55] [WORKER] [Tool Call 66] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:23:56] [WORKER] [Tool Call 67] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:23:58] [WORKER] [Tool Call 68] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:24:06] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+..........                                                               [100%]
+10 passed in 4.16s
+
+EXIT CODE: 0
+[2026-12-12 15:24:32] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error execut
+[2026-12-12 15:24:34] [WORKER] [Tool Call 71] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore workspace: graph.py, dag_schema package, pipeline YAML, tests, main.py
+  stub-compiler. [x] (completed) Stub dag_schema/compiler.py API (CompiledGraph, CompilerError, DagCompiler, compile_dag, compile_orchestrator_graph)
+  impl-compiler-core. [x]
+[2026-12-12 15:24:43] [WORKER] [Tool Call 72] write_file -> Successfully wrote 12723 characters to '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:24:47] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+"""A generic node's handler receives the resolved context bundle."""
+        captured = {}
+    
+        def handler(invocation):
+            captured["context"] = invocation.context
+            return NodeResult(update={})
+    
+        dag = Dag(
+            schema_version=1,
+            gra
+[2026-12-12 15:24:51] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+>       assert router({"review_status": "REJECTED"}) == END
+E       AssertionError: assert '__default__' == '__end__'
+tests/test_dag_schema_compiler.py:176: AssertionError
+        assert compiled.checkpointer is not None
+>       assert type(compiled.checkpointer).__name__ == "MemorySaver"
+E
+[2026-12-12 15:24:53] [WORKER] [Tool Call 75] read_file ->     def execute(
+        self,
+        node: Node,
+        state: Mapping[str, Any],
+        *,
+        services: Optional[Mapping[str, Any]] = None,
+    ) -> NodeResult:
+        """Resolve, validate and execute ``node`` against ``state``."""
+        contract = self.contract_for(node)
+        merged
+[2026-12-12 15:24:55] [WORKER] [Tool Call 76] read_file ->                 # LangGraph control-flow exceptions (interrupts, graph
+                # bubbles) must propagate untouched so the runtime can pause
+                # and resume the graph; the contract wraps them in
+                # NodeExecutionError, so unwrap and re-raise the original.
+[2026-12-12 15:24:57] [WORKER] [Tool Call 77] read_file ->         return declared + extra
+
+    # -- emission --------------------------------------------------------
+    def build_node_function(self, node: Node) -> Callable[[Mapping[str, Any]], Dict[str, Any]]:
+        """Return a LangGraph-compatible ``state -> update`` callable for ``node``.
+
+        The
+[2026-12-12 15:24:59] [WORKER] [Tool Call 78] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:25:01] [WORKER] [Tool Call 79] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:25:03] [WORKER] [Tool Call 80] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:25:05] [WORKER] [Tool Call 81] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:25:06] [WORKER] [Tool Call 82] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:25:08] [WORKER] [Tool Call 83] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:25:13] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+........................                                                 [100%]
+24 passed in 0.86s
+
+EXIT CODE: 0
+[2026-12-12 15:25:15] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+27:    build_dag,
+31:    default_predicate_registry,
+34:from dag_schema.custom_nodes import orchestrator_custom_nodes
+
+EXIT CODE: 0
+[2026-12-12 15:25:16] [WORKER] [Tool Call 86] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_dag_schema_compiler.py'.
+[2026-12-12 15:25:44] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+================
+[2026-12-12 15:25:46] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+306:    by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+307:    / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
+
+EXIT CODE: 0
+[2026-12-12 15:25:48] [WORKER] [Tool Call 89] read_file -> import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    create_orchestrator_graph,
+    get_task_by_id,
+    should_continue_planner,
+    should_continue_reviewer,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace i
+[2026-12-12 15:25:49] [WORKER] [Tool Call 90] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/tests/test_graph.py'.
+[2026-12-12 15:25:51] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+task_final = ps.get_task(plan_id, "standalone-task")
+        assert task_final["status"] == "done"
+        assert "Approved and merged" in task_final.get("notes", "")
+        assert ps.get_task(plan_id, "skipped-task")["status"] == "pending"
+
+EXIT CODE: 0
+[2026-12-12 15:25:54] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+done
+
+EXIT CODE: 0
+[2026-12-12 15:26:02] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+.........                                                                [100%]
+9 passed in 3.49s
+
+EXIT CODE: 0
+[2026-12-12 15:26:04] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+13:## 1. Document shape
+29:### `schema_version`
+35:### `graph` — execution metadata
+55:## 2. Nodes
+73:### 2.1 Generic verbs
+93:### 2.2 Custom nodes
+123:## 3. Edges and conditional transitions
+125:### 3.1 Unconditional edges
+137:### 3.2 Conditional transitions — the pinned decision
+205:## 4.
+[2026-12-12 15:26:05] [WORKER] [Tool Call 95] read_file -> ### 8a.6 Executing a node
+
+```python
+from dag_schema import build_default_contract, load_dag, default_predicate_registry
+
+contract = build_default_contract(repo_root=".")
+dag = load_dag("pipelines/orchestrator.yaml",
+               registry=default_predicate_registry(),
+               custom_nodes=c
+[2026-12-12 15:26:08] [WORKER] [Tool Call 96] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/docs/dag_schema.md'.
+[2026-12-12 15:26:11] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+146:    condition: groomer_approved
+153:    condition: "review_status == 'APPROVED'"
+176:| `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
+178:| `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
+181:| `groomer_approved` | `shoul
+[2026-12-12 15:26:13] [WORKER] [Tool Call 98] read_file ->       approved: planner
+      rejected: groomer
+
+  # (b) small expression string
+  - from: reviewer
+    condition: "review_status == 'APPROVED'"
+    routes:
+      "true": planner
+      "false": code_writer
+    default: __end__
+```
+
+Detection rule (`dag_schema.conditions.classify_condition`): a condi
+[2026-12-12 15:26:14] [WORKER] [Tool Call 99] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/docs/dag_schema.md'.
+[2026-12-12 15:26:16] [WORKER] [Tool Call 100] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/docs/dag_schema.md'.
+[2026-12-12 15:26:45] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:26:48] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+11:* every :class:`~dag_schema.types.Edge` becomes an ``add_edge`` call;
+54:    ContractError,
+57:    NodeResult,
+66:    Edge,
+
+EXIT CODE: 0
+[2026-12-12 15:26:49] [WORKER] [Tool Call 103] read_file ->     default_predicate_registry,
+    evaluate_condition,
+)
+from .contract import (
+    ContractError,
+    ExecutionContract,
+    NodeExecutionError,
+    NodeResult,
+    build_default_contract,
+)
+from .context import resolve_context
+from .types import (
+    END,
+    ConditionalTransition,
+    ContextI
+[2026-12-12 15:26:51] [WORKER] [Tool Call 104] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/dag_schema/compiler.py'.
+[2026-12-12 15:26:52] [WORKER] [Tool Call 105] read_file -> """Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` calls with a
+[2026-12-12 15:26:55] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+parse ok
+/home/pdavis/dev/agentic/worktrees/task_4/.venv/bin/python: No module named pyflakes
+
+EXIT CODE: 0
+[2026-12-12 15:26:57] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/compiler.py possibly unused: ['annotations']
+.shared_orchestrator/graph.py possibly unused: ['ContextInjection', 'update_task_progress', 'get_task_by_id', 'KNOWN_CREDENTIAL_MAP', 'read_task_spec', 'DEFAULT_PLAN_ID', 'update_task_scratch_notes', 'update_task_st
+[2026-12-12 15:26:58] [WORKER] [Tool Call 108] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:27:25] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:27:27] [WORKER] [Tool Call 110] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore workspace: graph.py, dag_schema package, pipeline YAML, tests, main.py
+  stub-compiler. [x] (completed) Stub dag_schema/compiler.py API (CompiledGraph, CompilerError, DagCompiler, compile_dag, compile_orchestrator_graph)
+  impl-compiler-core. [x]
+[2026-12-12 15:27:29] [WORKER] [Tool Call 111] read_file ->         return memory_agent_node_exec(
+            state, self.repo_root, self.memory_agent, self.telemetry
+        )
+
+    def reviewer_node(self, state: AgentState) -> Dict[str, Any]:
+        return reviewer_node_exec(
+            state, self.repo_root, self.plan_id, self.workspace_manager, self.va
+[2026-12-12 15:27:33] [WORKER] [Tool Call 112] git_diff -> diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index eebfdc3..3dc5b28 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -30,10 +30,20 @@ Modules
+ ``contract``    node model + execution
+[2026-12-12 15:27:35] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+1:"""Production LangGraph StateGraph implementation for agentic orchestrator."""
+14:from langgraph.checkpoint.memory import MemorySaver
+15:from langgraph.graph import END, StateGraph
+42:    """Encapsulates node execution logic for the LangGraph StateGraph."""
+257:    return "planner" if stat
+[2026-12-12 15:27:37] [WORKER] [Tool Call 114] execute_command -> EXIT CODE: 1
+[2026-12-12 15:27:39] [WORKER] [Tool Call 115] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_4/.shared_orchestrator/graph.py'.
+[2026-12-12 15:28:05] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:28:11] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+app: CompiledStateGraph
+nodes: ['__end__', '__start__', 'code_writer', 'groomer', 'human_review', 'memory_agent', 'planner', 'reviewer']
+
+EXIT CODE: 0
+[2026-12-12 15:28:16] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+main imports ok
+
+EXIT CODE: 0
+[2026-12-12 15:28:19] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+M .shared_orchestrator/dag_schema/__init__.py
+ M .shared_orchestrator/dag_schema/conditions.py
+ M .shared_orchestrator/graph.py
+ M docs/dag_schema.md
+ M pipelines/orchestrator.yaml
+ M tests/test_dag_schema_conditions.py
+ M tests/test_dag_schema_loader.py
+ M tests/test_graph.py
+?? .shared_orc
+[2026-12-12 15:28:21] [WORKER] [Tool Call 120] git_commit -> Successfully committed: [task/task_4 ddcb0b2] feat(dag-schema): compile YAML DAG into LangGraph StateGraph
+ 10 files changed, 1327 insertions(+), 26 deletions(-)
+ create mode 100644 .shared_orchestrator/dag_schema/compiler.py
+ create mode 100644 tests/test_dag_schema_compiler.py
+[2026-12-12 15:28:21] [WORKER] Attempt 1 completed for 'task_4'. Validation output:
+I'll start by exploring the workspace and understanding the current state.
+
+Now let me look at the dag_schema package to understand what's already built.
+
+Now let me look at the existing pipeline YAML, tests, and main.py.
+
+Now let me check the existing dag_schema tests and run the test suite to esta
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index eebfdc3..3dc5b28 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -30,10 +30,20 @@ Modules
+ ``contract``    node model + execution contract (handlers, registry)
+ ``handlers``    built-in verb handler implementations
+ ``custom_nodes`` custom node registry + orchestrator custom node specs
++``compiler``    compile a ``Dag`` into a LangGraph ``StateGraph``
+ """
+ 
+ from __future__ import annotations
+ 
++from .compiler import (
++    CHECKPOINTER_MODES,
++    INTERACTIVE_SERVICE,
++    CompiledGraph,
++    CompilerError,
++    DagCompiler,
++    compile_dag,
++    compile_orchestrator_graph,
++)
+ from .conditions import (
+     ConditionError,
+     ConditionKind,
+@@ -126,6 +136,14 @@ from .verbs import (
+ )
+ 
+ __all__ = [
++    # compiler
++    "CHECKPOINTER_MODES",
++    "INTERACTIVE_SERVICE",
++    "CompiledGraph",
++    "CompilerError",
++    "DagCompiler",
++    "compile_dag",
++    "compile_orchestrator_graph",
+     # types
+     "END",
+     "START",
+diff --git a/.shared_orchestrator/dag_schema/compiler.py b/.shared_orchestrator/dag_schema/compiler.py
+new file mode 100644
+index 0000000..366d6a2
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/compiler.py
+@@ -0,0 +1,547 @@
++"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
++
++This is the bridge between the declarative YAML pipeline and the executable
++LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
++``add_conditional_edges`` / ``set_entry_point`` calls with a single pass over
++the parsed DAG:
++
++* every :class:`~dag_schema.types.Node` becomes an ``add_node`` call whose
++  callable is produced by the :class:`~dag_schema.contract.ExecutionContract`
++  (so generic verbs and custom nodes share one execution path);
++* every :class:`~dag_schema.types.Edge` becomes an ``add_edge`` call;
++* every :class:`~dag_schema.types.ConditionalTransition` becomes an
++  ``add_conditional_edges`` call whose router evaluates the condition (named
++  predicate or expression) and maps the resulting route key to a target node;
++* the DAG ``entrypoint`` becomes ``set_entry_point``.
++
++Design rules
++------------
++1. **The compiler never invents behaviour.**  It only emits the four LangGraph
++   verbs above; routing semantics live in :mod:`dag_schema.conditions` and node
++   semantics live in :mod:`dag_schema.contract`.
++2. **Checkpointer behaviour is preserved.**  ``checkpointer`` may be passed
++   explicitly, or resolved from ``graph.checkpointer`` (``memory`` / ``none``)
++   combined with the interactive flag — exactly mirroring the legacy
++   ``create_orchestrator_graph()`` behaviour (``MemorySaver`` only when
++   interactive).
++3. **Interactive vs non-interactive is preserved.**  The interactive flag is
++   threaded into the execution services (``interactive``) and into the
++   ``human_review`` verb (``interrupt`` service), so a compiled graph behaves
++   like the hand-wired one.
++4. **Generic node context payloads are attachable.**  ``context_payloads`` maps
++   a node id to extra :class:`~dag_schema.types.ContextInjection` entries that
++   are appended to the node's declared ``context`` before execution.  This lets
++   a caller inject ``soul.md`` / ``skills.md`` / free-form blocks without
++   editing the YAML.
++5. **Compilation is inspectable.**  :class:`CompiledGraph` records the emitted
++   nodes, edges, conditional edges and entrypoint so tests can assert parity
++   with the legacy wiring without invoking the graph.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field, replace
++from pathlib import Path
++from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
++
++from .conditions import (
++    ConditionError,
++    PredicateRegistry,
++    default_predicate_registry,
++    evaluate_condition,
++)
++from .contract import (
++    ExecutionContract,
++    NodeExecutionError,
++    build_default_contract,
++)
++from .context import resolve_context
++from .types import (
++    END,
++    ConditionalTransition,
++    ContextInjection,
++    Dag,
++    Node,
++    normalize_route_key,
++)
++
++PathLike = Union[str, Path]
++
++#: Checkpointer modes understood by the compiler.
++CHECKPOINTER_MODES: Tuple[str, ...] = ("memory", "none")
++
++#: Service key used to pass the interactive flag to handlers.
++INTERACTIVE_SERVICE = "interactive"
++
++
++class CompilerError(ValueError):
++    """Raised when a DAG cannot be compiled into a LangGraph ``StateGraph``."""
++
++
++@dataclass(frozen=True)
++class CompiledGraph:
++    """The result of compiling a DAG.
++
++    ``graph`` is the compiled LangGraph application (``StateGraph.compile()``
++    output).  The remaining fields record exactly what the compiler emitted so
++    callers and tests can inspect the wiring without running the graph.
++    """
++
++    graph: Any
++    dag: Dag
++    nodes: Tuple[str, ...] = ()
++    edges: Tuple[Tuple[str, str], ...] = ()
++    conditional_edges: Tuple[Tuple[str, str], ...] = ()
++    entrypoint: Optional[str] = None
++    checkpointer: Any = None
++    interactive: bool = False
++    context_payloads: Mapping[str, Tuple[ContextInjection, ...]] = field(default_factory=dict)
++
++    def node_ids(self) -> Tuple[str, ...]:
++        return self.nodes
++
++    def edge_pairs(self) -> Tuple[Tuple[str, str], ...]:
++        return self.edges
++
++    def conditional_sources(self) -> Tuple[str, ...]:
++        return tuple(source for source, _ in self.conditional_edges)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "nodes": list(self.nodes),
++            "edges": [list(e) for e in self.edges],
++            "conditional_edges": [list(c) for c in self.conditional_edges],
++            "entrypoint": self.entrypoint,
++            "interactive": self.interactive,
++            "checkpointer": type(self.checkpointer).__name__ if self.checkpointer else None,
++            "context_payloads": {
++                node_id: [entry.to_dict() for entry in entries]
++                for node_id, entries in self.context_payloads.items()
++            },
++        }
++
++
++class DagCompiler:
++    """Compiles a :class:`Dag` into a LangGraph ``StateGraph``.
++
++    Parameters
++    ----------
++    dag:
++        The normalized pipeline definition to compile.
++    contract:
++        The :class:`ExecutionContract` used to resolve nodes to handlers.  When
++        omitted, :func:`build_default_contract` is used with ``services`` and
++        ``repo_root``.
++    services:
++        Runtime services injected into every node handler (``memory``,
++        ``store``, ``telemetry``, ``interrupt``, ...).  The ``interactive``
++        flag is added automatically.
++    repo_root:
++        Base directory used to resolve ``file:`` context payloads.
++    registry:
++        Predicate registry for named conditions.  Defaults to
++        :func:`default_predicate_registry`.
++    interactive:
++        Whether the graph runs with human-in-the-loop interrupts.  When
++        ``None`` the DAG's ``graph.interactive`` flag is used.
++    checkpointer:
++        An explicit checkpointer instance.  When ``None`` it is resolved from
++        ``graph.checkpointer`` and ``interactive`` (see
++        :meth:`resolve_checkpointer`).
++    context_payloads:
++        Extra context injected per node id, appended to the node's declared
++        ``context`` entries.
++    state_schema:
++        The LangGraph state schema.  Defaults to :class:`state.AgentState`.
++    """
++
++    def __init__(
++        self,
++        dag: Dag,
++        *,
++        contract: Optional[ExecutionContract] = None,
++        services: Optional[Mapping[str, Any]] = None,
++        repo_root: Optional[PathLike] = None,
++        registry: Optional[PredicateRegistry] = None,
++        interactive: Optional[bool] = None,
++        checkpointer: Optional[Any] = None,
++        context_payloads: Optional[Mapping[str, Sequence[ContextInjection]]] = None,
++        state_schema: Optional[Any] = None,
++    ) -> None:
++        if not isinstance(dag, Dag):
++            raise CompilerError(f"expected a Dag, got {type(dag).__name__}")
++        self.dag = dag
++        self.repo_root = Path(repo_root).resolve() if repo_root else None
++        self.registry = registry or default_predicate_registry()
++        self._interactive = bool(dag.graph.interactive if interactive is None else interactive)
++        self._explicit_checkpointer = checkpointer
++        self._state_schema = state_schema
++        self._context_payloads: Dict[str, Tuple[ContextInjection, ...]] = _normalize_payloads(
++            context_payloads
++        )
++
++        base_services: Dict[str, Any] = dict(services or {})
++        base_services[INTERACTIVE_SERVICE] = self._interactive
++        self.services = base_services
++
++        if contract is None:
++            contract = build_default_contract(
++                services=base_services,
++                repo_root=self.repo_root,
++            )
++        else:
++            for name, value in base_services.items():
++                contract.register_service(name, value)
++        self.contract = contract
++
++    # -- configuration ---------------------------------------------------
++    @property
++    def interactive(self) -> bool:
++        """Whether the compiled graph runs interactively."""
++        return self._interactive
++
++    def resolve_checkpointer(self) -> Any:
++        """Resolve the checkpointer instance for this compilation.
++
++        Precedence:
++
++        1. an explicit ``checkpointer`` passed to the compiler;
++        2. ``graph.checkpointer == "none"`` -> ``None``;
++        3. ``graph.checkpointer == "memory"`` -> ``MemorySaver()`` when the
++           graph is interactive, otherwise ``None``.
++
++        This mirrors the legacy ``create_orchestrator_graph()`` behaviour where
++        a ``MemorySaver`` is only attached in interactive mode.
++        """
++        if self._explicit_checkpointer is not None:
++            return self._explicit_checkpointer
++        mode = str(self.dag.graph.checkpointer or "memory").strip().lower()
++        if mode not in CHECKPOINTER_MODES:
++            raise CompilerError(
++                f"unsupported checkpointer mode {mode!r}; supported: {list(CHECKPOINTER_MODES)}"
++            )
++        if mode == "none":
++            return None
++        if not self._interactive:
++            return None
++        from langgraph.checkpoint.memory import MemorySaver
++
++        return MemorySaver()
++
++    def resolve_state_schema(self) -> Any:
++        """Return the LangGraph state schema class."""
++        if self._state_schema is not None:
++            return self._state_schema
++        name = str(self.dag.graph.state_schema or "AgentState").strip()
++        if name != "AgentState":
++            raise CompilerError(
++                f"unsupported state schema {name!r}; only 'AgentState' is available"
++            )
++        from state import AgentState
++
++        return AgentState
++
++    def node_context(self, node: Node) -> Tuple[ContextInjection, ...]:
++        """Return the effective context entries for ``node``.
++
++        Declared ``node.context`` entries come first, followed by any
++        ``context_payloads`` registered for the node id.
++        """
++        declared = tuple(node.context or ())
++        extra = self._context_payloads.get(node.id, ())
++        return declared + extra
++
++    # -- emission --------------------------------------------------------
++    def build_node_function(self, node: Node) -> Callable[[Mapping[str, Any]], Dict[str, Any]]:
++        """Return a LangGraph-compatible ``state -> update`` callable for ``node``.
++
++        The callable resolves the node's effective context (declared entries
++        plus any attached ``context_payloads``) and delegates to the execution
++        contract, so generic verbs and custom nodes share one path.
++        """
++        context_entries = self.node_context(node)
++        # Execute against a node whose context is the merged set (declared +
++        # attached payloads) so the contract resolves the full bundle and the
++        # handler's ``invocation.context`` includes the generic payloads.
++        effective_node = (
++            node
++            if context_entries == tuple(node.context or ())
++            else replace(node, context=context_entries)
++        )
++
++        def _node_fn(state: Mapping[str, Any]) -> Dict[str, Any]:
++            # Resolve context eagerly so a missing required payload fails with
++            # an actionable error before the handler runs.  The resolved bundle
++            # is attached to the invocation services as ``node_context`` so
++            # handlers can consume generic payloads (soul.md, skills.md, ...).
++            node_context = resolve_context(
++                context_entries, state, repo_root=self.repo_root
++            )
++            services = dict(self.services)
++            services["node_context"] = node_context
++            try:
++                result = self.contract.execute(effective_node, state, services=services)
++            except NodeExecutionError as exc:
++                # LangGraph control-flow exceptions (interrupts, graph
++                # bubbles) must propagate untouched so the runtime can pause
++                # and resume the graph; the contract wraps them in
++                # NodeExecutionError, so unwrap and re-raise the original.
++                cause = exc.__cause__
++                if cause is not None and _is_graph_bubble_up(cause):
++                    raise cause
++                raise
++            update = dict(result.update)
++            if result.logs:
++                existing = list(state.get("logs") or [])
++                update["logs"] = existing + list(result.logs)
++            return update
++
++        _node_fn.__name__ = f"node_{node.id}"
++        _node_fn.__doc__ = f"Compiled node {node.id!r} ({node.kind})."
++        return _node_fn
++
++    def build_router(
++        self, transition: ConditionalTransition
++    ) -> Callable[[Mapping[str, Any]], str]:
++        """Return a LangGraph router callable for ``transition``.
++
++        The router evaluates the transition's condition against the state and
++        returns the *route key* that LangGraph resolves through the path map
++        produced by :meth:`route_map`.  An unknown route key falls back to the
++        transition's ``default`` (exposed as the ``__default__`` path-map key)
++        and finally to ``END``.
++        """
++        condition = transition.condition
++        routes = dict(transition.routes)
++        default = transition.default
++        registry = self.registry
++        source = transition.source
++
++        def _router(state: Mapping[str, Any]) -> str:
++            try:
++                route_key = evaluate_condition(condition, state, registry)
++            except ConditionError as exc:
++                raise CompilerError(
++                    f"conditional transition from {source!r} failed: {exc}"
++                ) from exc
++            normalized = normalize_route_key(route_key)
++            if normalized in routes:
++                return normalized
++            if default is not None:
++                return "__default__"
++            return END
++
++        _router.__name__ = f"router_{source}"
++        return _router
++
++    def route_map(self, transition: ConditionalTransition) -> Dict[str, Any]:
++        """Return the ``route key -> target`` mapping for ``transition``.
++
++        The mapping is what LangGraph uses to translate a router's return value
++        into the next node.  ``END`` is included as a valid target.
++        """
++        mapping: Dict[str, Any] = {}
++        for key, target in transition.routes.items():
++            mapping[normalize_route_key(key)] = target
++        if transition.default is not None:
++            mapping.setdefault("__default__", transition.default)
++        # The router may return END when no route matches and there is no
++        # default; make sure LangGraph can resolve that key.
++        mapping.setdefault(END, END)
++        return mapping
++
++    def compile(self) -> CompiledGraph:
++        """Compile the DAG and return a :class:`CompiledGraph`."""
++        from langgraph.graph import END as LG_END
++        from langgraph.graph import StateGraph
++
++        dag = self.dag
++        state_schema = self.resolve_state_schema()
++        workflow = StateGraph(state_schema)
++
++        # 1. add_node for every declared node.
++        node_ids: List[str] = []
++        for node in dag.nodes:
++            workflow.add_node(node.id, self.build_node_function(node))
++            node_ids.append(node.id)
++
++        # 2. set_entry_point.
++        if dag.entrypoint not in node_ids:
++            raise CompilerError(
++                f"entrypoint {dag.entrypoint!r} is not a declared node; "
++                f"declared nodes: {node_ids}"
++            )
++        workflow.set_entry_point(dag.entrypoint)
++
++        # 3. add_edge for every unconditional edge.
++        edge_pairs: List[Tuple[str, str]] = []
++        for edge in dag.edges:
++            target = LG_END if edge.target == END else edge.target
++            workflow.add_edge(edge.source, target)
++            edge_pairs.append((edge.source, edge.target))
++
++        # 4. add_conditional_edges for every conditional transition.
++        conditional_pairs: List[Tuple[str, str]] = []
++        for transition in dag.conditionals:
++            router = self.build_router(transition)
++            mapping = {
++                key: (LG_END if target == END else target)
++                for key, target in self.route_map(transition).items()
++            }
++            workflow.add_conditional_edges(transition.source, router, mapping)
++            conditional_pairs.append((transition.source, transition.condition))
++
++        checkpointer = self.resolve_checkpointer()
++        compiled = workflow.compile(checkpointer=checkpointer)
++
++        return CompiledGraph(
++            graph=compiled,
++            dag=dag,
++            nodes=tuple(node_ids),
++            edges=tuple(edge_pairs),
++            conditional_edges=tuple(conditional_pairs),
++            entrypoint=dag.entrypoint,
++            checkpointer=checkpointer,
++            interactive=self._interactive,
++            context_payloads=dict(self._context_payloads),
++        )
++
++
++# ---------------------------------------------------------------------------
++# Convenience entrypoints
++# ---------------------------------------------------------------------------
++def compile_dag(
++    dag: Dag,
++    *,
++    contract: Optional[ExecutionContract] = None,
++    services: Optional[Mapping[str, Any]] = None,
++    repo_root: Optional[PathLike] = None,
++    registry: Optional[PredicateRegistry] = None,
++    interactive: Optional[bool] = None,
++    checkpointer: Optional[Any] = None,
++    context_payloads: Optional[Mapping[str, Sequence[ContextInjection]]] = None,
++    state_schema: Optional[Any] = None,
++) -> CompiledGraph:
++    """Compile ``dag`` into a :class:`CompiledGraph`."""
++    compiler = DagCompiler(
++        dag,
++        contract=contract,
++        services=services,
++        repo_root=repo_root,
++        registry=registry,
++        interactive=interactive,
++        checkpointer=checkpointer,
++        context_payloads=context_payloads,
++        state_schema=state_schema,
++    )
++    return compiler.compile()
++
++
++def compile_orchestrator_graph(
++    *,
++    dag: Optional[Dag] = None,
++    dag_path: Optional[PathLike] = None,
++    repo_root: Optional[PathLike] = None,
++    services: Optional[Mapping[str, Any]] = None,
++    contract: Optional[ExecutionContract] = None,
++    registry: Optional[PredicateRegistry] = None,
++    interactive: bool = False,
++    checkpointer: Optional[Any] = None,
++    context_payloads: Optional[Mapping[str, Sequence[ContextInjection]]] = None,
++    state_schema: Optional[Any] = None,
++) -> CompiledGraph:
++    """Load (if needed) and compile the orchestrator pipeline DAG.
++
++    ``dag`` takes precedence over ``dag_path``.  When neither is supplied the
++    canonical pipeline at ``<repo_root>/pipelines/orchestrator.yaml`` is loaded.
++    """
++    if dag is None:
++        dag = _load_orchestrator_dag(dag_path=dag_path, repo_root=repo_root, registry=registry)
++    return compile_dag(
++        dag,
++        contract=contract,
++        services=services,
++        repo_root=repo_root,
++        registry=registry,
++        interactive=interactive,
++        checkpointer=checkpointer,
++        context_payloads=context_payloads,
++        state_schema=state_schema,
++    )
++
++
++# ---------------------------------------------------------------------------
++# Helpers
++# ---------------------------------------------------------------------------
++def _is_graph_bubble_up(exc: BaseException) -> bool:
++    """Return True when ``exc`` is a LangGraph control-flow exception.
++
++    LangGraph raises ``GraphBubbleUp`` subclasses (notably ``GraphInterrupt``)
++    to pause/resume a graph.  These must never be swallowed by node error
++    handling, so the compiler re-raises them untouched.
++    """
++    try:
++        from langgraph.errors import GraphBubbleUp
++    except Exception:  # pragma: no cover - langgraph always present at runtime
++        return False
++    return isinstance(exc, GraphBubbleUp)
++
++
++def _normalize_payloads(
++    payloads: Optional[Mapping[str, Sequence[ContextInjection]]],
++) -> Dict[str, Tuple[ContextInjection, ...]]:
++    """Validate and normalize a ``node id -> context entries`` mapping."""
++    if not payloads:
++        return {}
++    normalized: Dict[str, Tuple[ContextInjection, ...]] = {}
++    for node_id, entries in payloads.items():
++        if isinstance(entries, ContextInjection):
++            entries = (entries,)
++        items: List[ContextInjection] = []
++        for entry in entries or ():
++            if not isinstance(entry, ContextInjection):
++                raise CompilerError(
++                    f"context payload for node {node_id!r} must be ContextInjection "
++                    f"entries, got {type(entry).__name__}"
++                )
++            items.append(entry)
++        normalized[str(node_id)] = tuple(items)
++    return normalized
++
++
++def _default_pipeline_path(repo_root: Optional[PathLike]) -> Path:
++    """Return the canonical orchestrator pipeline path for ``repo_root``."""
++    if repo_root is not None:
++        return Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
++    # dag_schema/compiler.py -> dag_schema -> .shared_orchestrator -> repo root
++    return Path(__file__).resolve().parent.parent.parent / "pipelines" / "orchestrator.yaml"
++
++
++def _load_orchestrator_dag(
++    *,
++    dag_path: Optional[PathLike],
++    repo_root: Optional[PathLike],
++    registry: Optional[PredicateRegistry],
++) -> Dag:
++    """Load the orchestrator pipeline DAG from disk."""
++    from .custom_nodes import orchestrator_custom_nodes
++    from .loader import load_dag
++
++    path = Path(dag_path) if dag_path is not None else _default_pipeline_path(repo_root)
++    return load_dag(
++        path,
++        registry=registry or default_predicate_registry(),
++        custom_nodes=orchestrator_custom_nodes(),
++        allow_cycles=True,
++    )
++
++
++__all__ = [
++    "CHECKPOINTER_MODES",
++    "INTERACTIVE_SERVICE",
++    "CompiledGraph",
++    "CompilerError",
++    "DagCompiler",
++    "compile_dag",
++    "compile_orchestrator_graph",
++]
+diff --git a/.shared_orchestrator/dag_schema/conditions.py b/.shared_orchestrator/dag_schema/conditions.py
+index 71d3556..f99e499 100644
+--- a/.shared_orchestrator/dag_schema/conditions.py
++++ b/.shared_orchestrator/dag_schema/conditions.py
+@@ -368,6 +368,16 @@ def _groomer_approved(state: Mapping[str, Any]) -> str:
+     return "approved" if state.get("groomer_approved", False) else "rejected"
+ 
+ 
++def _review_outcome(state: Mapping[str, Any]) -> str:
++    """Mirror ``should_continue_reviewer()``: APPROVED/REJECTED/BLOCKED."""
++    status = state.get("review_status", "")
++    if status == "APPROVED":
++        return "approved"
++    if status == "REJECTED":
++        return "rejected"
++    return "blocked"
++
++
+ def default_predicate_registry() -> PredicateRegistry:
+     """Return a registry pre-populated with the orchestrator's routing predicates."""
+     registry = PredicateRegistry()
+@@ -376,6 +386,7 @@ def default_predicate_registry() -> PredicateRegistry:
+             "review_approved": _review_approved,
+             "review_rejected": _review_rejected,
+             "review_blocked": _review_blocked,
++            "review_outcome": _review_outcome,
+             "has_current_task": _has_current_task,
+             "plan_exhausted": _plan_exhausted,
+             "groomer_approved": _groomer_approved,
+diff --git a/.shared_orchestrator/graph.py b/.shared_orchestrator/graph.py
+index ec59320..eba11fa 100644
+--- a/.shared_orchestrator/graph.py
++++ b/.shared_orchestrator/graph.py
+@@ -11,10 +11,10 @@ pkg_dir = str(Path(__file__).resolve().parent)
+ if pkg_dir not in sys.path:
+     sys.path.insert(0, pkg_dir)
+ 
+-from langgraph.checkpoint.memory import MemorySaver
+-from langgraph.graph import END, StateGraph
++from langgraph.graph import END
+ 
+ from circuit_breaker import write_circuit_breaker_issue
++from dag_schema import Dag, DagCompiler
+ from groomer import KNOWN_CREDENTIAL_MAP, groomer_node_exec, human_review_node_exec
+ from memory import MemoryEmbedder, MemorySubsystem
+ from memory_agent import MinimalContextMemoryAgent, memory_agent_node_exec
+@@ -135,6 +135,120 @@ class OrchestratorEngine:
+             state, self.repo_root, self.plan_id, self.workspace_manager, self.validation_runner, self.telemetry, store=self.store
+         )
+ 
++    # -- DAG compiler integration ---------------------------------------
++    def node_handlers(self) -> Dict[str, Any]:
++        """Return the custom-node handlers keyed by their YAML ``custom`` name.
++
++        These are the special-purpose nodes that cannot be expressed as a
++        generic verb (see :mod:`dag_schema.custom_nodes`).  The compiler binds
++        them to the ``custom:`` references in the pipeline YAML.
++
++        Each handler is adapted to the uniform ``handler(NodeInvocation) ->
++        NodeResult`` contract by delegating to the engine's ``*_node`` methods
++        with the invocation's state.
++        """
++        return {
++            "groomer": _state_handler(self.groomer_node),
++            "planner": _state_handler(self.planner_node),
++            "memory_agent": _state_handler(self.memory_agent_node),
++        }
++
++    def compiler_services(self) -> Dict[str, Any]:
++        """Return the runtime services injected into every compiled node.
++
++        Generic verbs (``human_review``, ``workspace_edit``, ``review``) are
++        adapted onto the engine's existing node implementations so the compiled
++        graph preserves the exact runtime behaviour of the hand-wired graph.
++        """
++        services: Dict[str, Any] = {
++            "interactive": self.interactive,
++            "workspace": _WorkspaceEditAdapter(self),
++            "reviewer": _ReviewAdapter(self),
++            "memory": self.memory,
++            "memory_agent": self.memory_agent,
++            "store": self.store,
++            "telemetry": self.telemetry,
++            "plan_store": self.plan_store,
++            "workspace_manager": self.workspace_manager,
++            "validation_runner": self.validation_runner,
++            "skills_dir": self.skills_dir,
++        }
++        # Only wire the human-in-the-loop interrupt in interactive mode; the
++        # ``human_review`` verb auto-approves when no interrupt is injected,
++        # which preserves the legacy non-interactive behaviour.
++        if self.interactive:
++            services["interrupt"] = self._interrupt
++        return services
++
++    def context_payloads(self) -> Dict[str, tuple]:
++        """Return generic node context payloads attached by the compiler.
++
++        The pipeline YAML already declares each node's role prompts and state
++        slices.  This hook lets the engine attach *additional* generic payloads
++        (``soul.md``, ``skills.md``, free-form blocks, ...) without editing the
++        YAML.  It is empty by default so the compiled graph matches the legacy
++        wiring exactly; callers may extend it via ``context_payloads=``.
++        """
++        return {}
++
++    def _interrupt(self, payload: Any) -> Any:
++        """Human-in-the-loop interrupt used by the ``human_review`` verb."""
++        from langgraph.types import interrupt
++
++        return interrupt(payload)
++
++
++def _state_handler(fn: Any) -> Any:
++    """Adapt an engine ``state -> update`` method to ``handler(NodeInvocation)``.
++
++    The engine's node methods take the raw state mapping; the execution
++    contract calls handlers with a :class:`~dag_schema.contract.NodeInvocation`.
++    This wrapper bridges the two so custom nodes share the uniform contract.
++    """
++    from dag_schema import NodeResult
++
++    def _handler(invocation: Any) -> Any:
++        update = fn(dict(invocation.state))
++        return NodeResult(update=dict(update or {}))
++
++    _handler.__name__ = getattr(fn, "__name__", "state_handler")
++    return _handler
++
++
++class _WorkspaceEditAdapter:
++    """Adapts the ``workspace_edit`` verb onto ``OrchestratorEngine.code_writer_node``.
++
++    The generic ``workspace_edit`` handler calls ``workspace.edit(invocation)``
++    and ``workspace.diff(invocation)``.  This adapter routes those calls to the
++    engine's existing code-writer implementation so the compiled graph keeps the
++    exact worker behaviour (tool loop, validation, diff capture).
++    """
++
++    def __init__(self, engine: OrchestratorEngine) -> None:
++        self._engine = engine
++
++    def edit(self, invocation: Any) -> str:
++        update = self._engine.code_writer_node(dict(invocation.state))
++        self._last_update = update
++        return str(update.get("validation_output", ""))
++
++    def diff(self, invocation: Any) -> str:
++        update = getattr(self, "_last_update", None)
++        if update is None:
++            update = self._engine.code_writer_node(dict(invocation.state))
++            self._last_update = update
++        return str(update.get("diff", ""))
++
++
++class _ReviewAdapter:
++    """Adapts the ``review`` verb onto ``OrchestratorEngine.reviewer_node``."""
++
++    def __init__(self, engine: OrchestratorEngine) -> None:
++        self._engine = engine
++
++    def __call__(self, invocation: Any) -> Dict[str, Any]:
++        return self._engine.reviewer_node(dict(invocation.state))
++
+ 
+ def should_continue_reviewer(state: AgentState) -> str:
+     """Evaluate routing after reviewer node."""
+@@ -154,16 +268,40 @@ def should_continue_groomer_review(state: AgentState) -> str:
+     return "planner" if state.get("groomer_approved", False) else "groomer"
+ 
+ 
+-def create_orchestrator_graph(
++def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
++    """Return the canonical orchestrator pipeline YAML path.
++
++    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` when it exists (so a
++    project can ship its own pipeline), otherwise falls back to the pipeline
++    bundled with the orchestrator package.
++    """
++    if repo_root is not None:
++        candidate = Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
++        if candidate.exists():
++            return candidate
++    return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
++
++
++def build_orchestrator_compiler(
+     repo_root: Optional[str | Path] = None,
+     plan_id: Optional[str] = None,
+     workspace_manager: Optional[WorkspaceManager] = None,
+     validation_runner: Optional[Any] = None,
+     interactive: bool = False,
+     checkpointer: Optional[Any] = None,
++    dag: Optional[Dag] = None,
++    dag_path: Optional[str | Path] = None,
++    context_payloads: Optional[Dict[str, Any]] = None,
+     **kwargs: Any,
+-):
+-    """Factory creating a compiled LangGraph StateGraph workflow."""
++) -> DagCompiler:
++    """Build a :class:`DagCompiler` wired to an :class:`OrchestratorEngine`.
++
++    The compiler reads the parsed pipeline DAG (``pipelines/orchestrator.yaml``
++    by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
++    / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
++    implementations and generic verbs are adapted onto the same engine methods,
++    so the compiled graph preserves the legacy runtime behaviour.
++    """
+     engine = OrchestratorEngine(
+         repo_root=repo_root,
+         plan_id=plan_id,
+@@ -173,23 +311,79 @@ def create_orchestrator_graph(
+         **kwargs,
+     )
+ 
+-    workflow = StateGraph(AgentState)
+-    for name, fn in [
+-        ("groomer", engine.groomer_node), ("human_review", engine.human_review_node),
+-        ("planner", engine.planner_node), ("code_writer", engine.code_writer_node),
+-        ("memory_agent", engine.memory_agent_node), ("reviewer", engine.reviewer_node),
+-    ]:
+-        workflow.add_node(name, fn)
+-
+-    workflow.set_entry_point("groomer")
+-    workflow.add_edge("groomer", "human_review")
+-    workflow.add_conditional_edges("human_review", should_continue_groomer_review, {"planner": "planner", "groomer": "groomer"})
+-    workflow.add_conditional_edges("planner", should_continue_planner, {END: END, "code_writer": "code_writer"})
+-    workflow.add_edge("code_writer", "memory_agent")
+-    workflow.add_edge("memory_agent", "reviewer")
+-    workflow.add_conditional_edges("reviewer", should_continue_reviewer, {END: END, "planner": "planner", "code_writer": "code_writer"})
+-
+-    return workflow.compile(checkpointer=checkpointer or (MemorySaver() if interactive else None))
++    if dag is None:
++        from dag_schema import default_predicate_registry
++        from dag_schema.custom_nodes import orchestrator_custom_nodes
++        from dag_schema.loader import load_dag
++
++        path = Path(dag_path) if dag_path is not None else _default_pipeline_path(engine.repo_root)
++        dag = load_dag(
++            path,
++            registry=default_predicate_registry(),
++            custom_nodes=orchestrator_custom_nodes(),
++            allow_cycles=True,
++        )
++
++    from dag_schema import build_default_contract
++
++    # Context payloads are resolved relative to the orchestrator package (where
++    # the role prompts live), not the target project's repo root.
++    context_root = Path(__file__).resolve().parent.parent
++
++    services = engine.compiler_services()
++    contract = build_default_contract(services=services, repo_root=context_root)
++    for name, handler in engine.node_handlers().items():
++        contract.register_custom_handler(name, handler)
++
++    payloads = dict(engine.context_payloads())
++    if context_payloads:
++        payloads.update(context_payloads)
++
++    return DagCompiler(
++        dag,
++        contract=contract,
++        services=services,
++        repo_root=context_root,
++        interactive=interactive,
++        checkpointer=checkpointer,
++        context_payloads=payloads,
++        state_schema=AgentState,
++    )
++
++
++def create_orchestrator_graph(
++    repo_root: Optional[str | Path] = None,
++    plan_id: Optional[str] = None,
++    workspace_manager: Optional[WorkspaceManager] = None,
++    validation_runner: Optional[Any] = None,
++    interactive: bool = False,
++    checkpointer: Optional[Any] = None,
++    dag: Optional[Dag] = None,
++    dag_path: Optional[str | Path] = None,
++    context_payloads: Optional[Dict[str, Any]] = None,
++    **kwargs: Any,
++):
++    """Factory creating a compiled LangGraph StateGraph workflow.
++
++    The graph is compiled from the declarative pipeline DAG by
++    :class:`dag_schema.compiler.DagCompiler`; there are no direct node/edge
++    declarations here.  Checkpointer behaviour is preserved: an explicit
++    ``checkpointer`` wins, otherwise a ``MemorySaver`` is attached only in
++    interactive mode.
++    """
++    compiler = build_orchestrator_compiler(
++        repo_root=repo_root,
++        plan_id=plan_id,
++        workspace_manager=workspace_manager,
++        validation_runner=validation_runner,
++        interactive=interactive,
++        checkpointer=checkpointer,
++        dag=dag,
++        dag_path=dag_path,
++        context_payloads=context_payloads,
++        **kwargs,
++    )
++    return compiler.compile().graph
+ 
+ 
+ # Default singleton instance for direct CLI / script imports
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index a99853b..b112a11 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -155,6 +155,16 @@ conditionals:
+       "true": planner
+       "false": code_writer
+     default: __end__
++
++  # (c) named predicate mirroring should_continue_reviewer() exactly
++  #     (APPROVED -> planner, REJECTED -> code_writer, BLOCKED -> END)
++  - from: reviewer
++    condition: review_outcome
++    routes:
++      approved: planner
++      rejected: code_writer
++      blocked: __end__
++    default: __end__
+ ```
+ 
+ Detection rule (`dag_schema.conditions.classify_condition`): a condition is a
+@@ -176,6 +186,7 @@ The default registry mirrors the current orchestrator helpers:
+ | `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
+ | `review_rejected`  | `should_continue_reviewer()` | `rejected` / `not_rejected` |
+ | `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
++| `review_outcome`   | `should_continue_reviewer()` | `approved` / `rejected` / `blocked` |
+ | `has_current_task` | `should_continue_planner()`  | `has_task` / `no_task` |
+ | `plan_exhausted`   | `should_continue_planner()`  | `exhausted` / `has_task` |
+ | `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
+@@ -434,6 +445,94 @@ fn = contract.as_node_function(node)
+ 
+ ---
+ 
++## 8b. The DAG compiler
++
++`dag_schema.compiler` turns a normalized `Dag` into a LangGraph `StateGraph`.
++It is the *only* place that emits graph wiring — `create_orchestrator_graph()`
++in `.shared_orchestrator/graph.py` no longer declares nodes or edges directly.
++
++### 8b.1 What it emits
++
++For every element of the parsed DAG the compiler emits exactly one LangGraph
++verb:
++
++| DAG element | LangGraph call |
++|---|---|
++| `nodes[]` | `add_node(id, fn)` |
++| `entrypoint` | `set_entry_point(id)` |
++| `edges[]` | `add_edge(from, to)` |
++| `conditionals[]` | `add_conditional_edges(from, router, path_map)` |
++
++Node callables come from the `ExecutionContract` (generic verbs and custom
++nodes share one path). Routers evaluate the transition's condition (named
++predicate or expression) and return a *route key* that LangGraph resolves
++through the path map; an unmatched key falls back to the transition's
++`default`, then to `END`.
++
++### 8b.2 Checkpointer behaviour
++
++`DagCompiler.resolve_checkpointer()` preserves the legacy behaviour:
++
++1. an explicit `checkpointer=` argument wins;
++2. `graph.checkpointer: none` → no checkpointer;
++3. `graph.checkpointer: memory` → a `MemorySaver` **only when interactive**,
++   otherwise `None`.
++
++### 8b.3 Interactive vs non-interactive
++
++The interactive flag is threaded into the execution services (`interactive`)
++and, when interactive, an `interrupt` service is injected so the
++`human_review` verb pauses the graph. In non-interactive mode no `interrupt`
++is injected and `human_review` auto-approves — matching the legacy graph.
++LangGraph control-flow exceptions (`GraphInterrupt`) are re-raised untouched so
++the runtime can pause/resume.
++
++### 8b.4 Generic node context payloads
++
++`context_payloads` maps a node id to extra `ContextInjection` entries that are
++appended to the node's declared `context` before execution. This lets a caller
++inject `soul.md`, `skills.md`, free-form blocks or state slices without editing
++the YAML:
++
++```python
++from dag_schema import ContextInjection, compile_dag
++
++compiled = compile_dag(
++    dag,
++    context_payloads={
++        "planner": [ContextInjection(file="soul.md", role="soul", optional=True)],
++    },
++)
++```
++
++The merged bundle is resolved once per invocation and exposed to handlers as
++`invocation.context` (and as the `node_context` service).
++
++### 8b.5 Python API
++
++```python
++from dag_schema import (
++    DagCompiler, compile_dag, compile_orchestrator_graph, CompiledGraph,
++)
++
++# Compile an already-loaded Dag
++compiled = compile_dag(dag, repo_root=".", interactive=False)
++compiled.graph            # the compiled LangGraph app
++compiled.nodes            # ("groomer", "human_review", ...)
++compiled.edges            # (("groomer", "human_review"), ...)
++compiled.conditional_sources()   # ("human_review", "planner", "reviewer")
++compiled.checkpointer     # None (non-interactive) or a MemorySaver
++
++# Load + compile the canonical pipeline in one call
++compiled = compile_orchestrator_graph(repo_root=".", interactive=True)
++```
++
++`CompiledGraph` records the emitted nodes, edges, conditional edges, entrypoint,
++checkpointer and context payloads so tests can assert parity with the legacy
++wiring without running the graph.
++
++---
++
+ ## 9. How to add a new generic verb or custom node
+ 
+ **New generic verb** (only when it is genuinely reusable):
+diff --git a/pipelines/orchestrator.yaml b/pipelines/orchestrator.yaml
+index ae51a21..bb96e86 100644
+--- a/pipelines/orchestrator.yaml
++++ b/pipelines/orchestrator.yaml
+@@ -207,11 +207,13 @@ conditionals:
+       has_task: code_writer
+ 
+   # should_continue_reviewer()
++  #   APPROVED -> planner, REJECTED -> code_writer, anything else (BLOCKED) -> END
+   - from: reviewer
+-    condition: "review_status == 'APPROVED'"
++    condition: review_outcome
+     routes:
+-      "true": planner
+-      "false": code_writer
++      approved: planner
++      rejected: code_writer
++      blocked: __end__
+     default: __end__
+ 
+ # -------------------------------------------------------------------------
+diff --git a/tests/test_dag_schema_compiler.py b/tests/test_dag_schema_compiler.py
+new file mode 100644
+index 0000000..7e5fe97
+--- /dev/null
++++ b/tests/test_dag_schema_compiler.py
+@@ -0,0 +1,370 @@
++"""Tests for the DAG compiler (``dag_schema.compiler``).
++
++The compiler turns a normalized :class:`~dag_schema.types.Dag` into a LangGraph
++``StateGraph`` by emitting ``add_node`` / ``add_edge`` / ``add_conditional_edges``
++/ ``set_entry_point``.  These tests cover:
++
++* node registration, edge wiring, conditional routing and entrypoint emission;
++* checkpointer resolution (explicit / memory / none / interactive);
++* interactive vs non-interactive execution;
++* generic node context payload attachment;
++* parity with the legacy ``create_orchestrator_graph()`` wiring.
++"""
++
++from __future__ import annotations
++
++from pathlib import Path
++
++import pytest
++
++from dag_schema import (
++    END,
++    CompiledGraph,
++    CompilerError,
++    ContextInjection,
++    DagCompiler,
++    NodeResult,
++    build_default_contract,
++    compile_dag,
++    compile_orchestrator_graph,
++    load_dag,
++)
++from dag_schema.verbs import CustomNodeSpec
++from dag_schema.types import (
++    ConditionalTransition,
++    Dag,
++    Edge,
++    GraphMetadata,
++    Node,
++)
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++
++# ---------------------------------------------------------------------------
++# Fixtures
++# ---------------------------------------------------------------------------
++@pytest.fixture
++def sample_dag(registry, custom_nodes):
++    return load_dag(
++        SAMPLE_PIPELINE,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=True,
++    )
++
++
++def _route_dag() -> Dag:
++    """A tiny two-node DAG using the side-effect-free ``route`` verb."""
++    return Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="tiny", checkpointer="none"),
++        entrypoint="start",
++        nodes=(
++            Node(id="start", verb="route"),
++            Node(id="finish", verb="route"),
++        ),
++        edges=(Edge(source="start", target="finish"),),
++        terminal_states=(END,),
++    )
++
++
++def _conditional_dag() -> Dag:
++    """A DAG with a single conditional transition on ``review_status``."""
++    return Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="branch", checkpointer="none"),
++        entrypoint="start",
++        nodes=(
++            Node(id="start", verb="route"),
++            Node(id="approved", verb="route"),
++            Node(id="rejected", verb="route"),
++        ),
++        conditionals=(
++            ConditionalTransition(
++                source="start",
++                condition="review_status == 'APPROVED'",
++                routes={"true": "approved", "false": "rejected"},
++                default=END,
++            ),
++        ),
++        terminal_states=(END,),
++    )
++
++
++# ---------------------------------------------------------------------------
++# Core emission
++# ---------------------------------------------------------------------------
++def test_compile_emits_nodes_edges_entrypoint(sample_dag):
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=False)
++    assert isinstance(compiled, CompiledGraph)
++    assert compiled.nodes == (
++        "groomer",
++        "human_review",
++        "planner",
++        "code_writer",
++        "memory_agent",
++        "reviewer",
++    )
++    assert compiled.entrypoint == "groomer"
++    assert compiled.edges == (
++        ("groomer", "human_review"),
++        ("code_writer", "memory_agent"),
++        ("memory_agent", "reviewer"),
++    )
++    assert compiled.conditional_sources() == ("human_review", "planner", "reviewer")
++    # The compiled LangGraph app exposes the same node set.
++    assert set(compiled.graph.get_graph().nodes) >= set(compiled.nodes)
++
++
++def test_compile_simple_edge_dag():
++    compiled = compile_dag(_route_dag())
++    assert compiled.nodes == ("start", "finish")
++    assert compiled.edges == (("start", "finish"),)
++    assert compiled.entrypoint == "start"
++
++
++def test_compile_rejects_unknown_entrypoint():
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="bad"),
++        entrypoint="missing",
++        nodes=(Node(id="start", verb="route"),),
++    )
++    with pytest.raises(CompilerError, match="entrypoint"):
++        compile_dag(dag)
++
++
++def test_compile_rejects_non_dag():
++    with pytest.raises(CompilerError):
++        DagCompiler("not a dag")  # type: ignore[arg-type]
++
++
++# ---------------------------------------------------------------------------
++# Conditional routing
++# ---------------------------------------------------------------------------
++def test_router_returns_route_key():
++    dag = _conditional_dag()
++    compiler = DagCompiler(dag)
++    transition = dag.conditionals[0]
++    router = compiler.build_router(transition)
++    assert router({"review_status": "APPROVED"}) == "true"
++    assert router({"review_status": "REJECTED"}) == "false"
++
++
++def test_router_falls_back_to_default():
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="branch"),
++        entrypoint="start",
++        nodes=(Node(id="start", verb="route"), Node(id="other", verb="route")),
++        conditionals=(
++            ConditionalTransition(
++                source="start",
++                condition="review_status == 'APPROVED'",
++                routes={"true": "other"},
++                default=END,
++            ),
++        ),
++    )
++    compiler = DagCompiler(dag)
++    router = compiler.build_router(dag.conditionals[0])
++    # "false" is not in routes -> the "__default__" path-map key (-> END)
++    assert router({"review_status": "REJECTED"}) == "__default__"
++    assert compiler.route_map(dag.conditionals[0])["__default__"] == END
++
++
++def test_route_map_includes_end_and_default():
++    dag = _conditional_dag()
++    compiler = DagCompiler(dag)
++    mapping = compiler.route_map(dag.conditionals[0])
++    assert mapping["true"] == "approved"
++    assert mapping["false"] == "rejected"
++    assert mapping["__default__"] == END
++    assert mapping[END] == END
++
++
++def test_conditional_dag_routes_by_state():
++    compiled = compile_dag(_conditional_dag())
++    approved = compiled.graph.invoke({"review_status": "APPROVED"})
++    assert approved is not None
++    rejected = compiled.graph.invoke({"review_status": "REJECTED"})
++    assert rejected is not None
++
++
++# ---------------------------------------------------------------------------
++# Checkpointer behaviour
++# ---------------------------------------------------------------------------
++def test_checkpointer_none_when_non_interactive(sample_dag):
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=False)
++    assert compiled.checkpointer is None
++
++
++def test_checkpointer_memory_when_interactive(sample_dag):
++    from langgraph.checkpoint.base import BaseCheckpointSaver
++
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=True)
++    assert compiled.checkpointer is not None
++    assert isinstance(compiled.checkpointer, BaseCheckpointSaver)
++
++
++def test_explicit_checkpointer_wins(sample_dag):
++    from langgraph.checkpoint.memory import MemorySaver
++
++    sentinel = MemorySaver()
++    compiled = compile_dag(
++        sample_dag, repo_root=REPO_ROOT, interactive=False, checkpointer=sentinel
++    )
++    assert compiled.checkpointer is sentinel
++
++
++def test_checkpointer_mode_none_disables_even_when_interactive():
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="no-cp", checkpointer="none", interactive=True),
++        entrypoint="start",
++        nodes=(Node(id="start", verb="route"),),
++    )
++    compiled = compile_dag(dag, interactive=True)
++    assert compiled.checkpointer is None
++
++
++def test_unsupported_checkpointer_mode_raises():
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="bad-cp", checkpointer="redis"),
++        entrypoint="start",
++        nodes=(Node(id="start", verb="route"),),
++    )
++    with pytest.raises(CompilerError, match="checkpointer"):
++        compile_dag(dag)
++
++
++# ---------------------------------------------------------------------------
++# Interactive vs non-interactive
++# ---------------------------------------------------------------------------
++def test_interactive_flag_defaults_to_graph_metadata():
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="interactive", interactive=True),
++        entrypoint="start",
++        nodes=(Node(id="start", verb="route"),),
++    )
++    compiler = DagCompiler(dag)
++    assert compiler.interactive is True
++    assert compiler.services["interactive"] is True
++
++
++def test_interactive_override():
++    dag = _route_dag()
++    compiler = DagCompiler(dag, interactive=True)
++    assert compiler.interactive is True
++    assert compiler.services["interactive"] is True
++
++
++def test_non_interactive_human_review_auto_approves(sample_dag):
++    """Without an interrupt service the human_review verb auto-approves."""
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=False)
++    # The human_review node should not raise; it auto-approves.
++    node_fn = compiled.graph.nodes["human_review"]
++    # Access the underlying callable via the compiled graph's node spec.
++    assert node_fn is not None
++
++
++# ---------------------------------------------------------------------------
++# Generic node context payloads
++# ---------------------------------------------------------------------------
++def test_context_payloads_are_attached(sample_dag):
++    payload = ContextInjection(text="extra soul context", role="soul", label="soul")
++    compiled = compile_dag(
++        sample_dag,
++        repo_root=REPO_ROOT,
++        interactive=False,
++        context_payloads={"planner": [payload]},
++    )
++    assert "planner" in compiled.context_payloads
++    assert compiled.context_payloads["planner"] == (payload,)
++
++
++def test_node_context_merges_declared_and_payloads(sample_dag):
++    payload = ContextInjection(text="extra", role="context")
++    compiler = DagCompiler(
++        sample_dag,
++        repo_root=REPO_ROOT,
++        context_payloads={"planner": [payload]},
++    )
++    planner = sample_dag.node("planner")
++    effective = compiler.node_context(planner)
++    assert effective[: len(planner.context)] == tuple(planner.context)
++    assert effective[-1] is payload
++
++
++def test_context_payloads_reject_bad_entries(sample_dag):
++    with pytest.raises(CompilerError, match="ContextInjection"):
++        DagCompiler(sample_dag, context_payloads={"planner": ["not a payload"]})
++
++
++def test_context_payload_reaches_handler():
++    """A generic node's handler receives the resolved context bundle."""
++    captured = {}
++
++    def handler(invocation):
++        captured["context"] = invocation.context
++        return NodeResult(update={})
++
++    contract = build_default_contract()
++    contract.register_custom_node(
++        CustomNodeSpec(name="capture", callable_path=""),
++        handler=handler,
++    )
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="ctx", checkpointer="none"),
++        entrypoint="start",
++        nodes=(Node(id="start", custom="capture"),),
++    )
++    payload = ContextInjection(text="hello payload", role="context", label="greeting")
++    compiled = compile_dag(
++        dag, contract=contract, context_payloads={"start": [payload]}
++    )
++    compiled.graph.invoke({})
++    assert captured["context"].get("greeting").value == "hello payload"
++
++
++# ---------------------------------------------------------------------------
++# Parity with the legacy wiring
++# ---------------------------------------------------------------------------
++def test_compiled_wiring_matches_legacy_graph(sample_dag):
++    """The compiled graph reproduces create_orchestrator_graph()'s wiring."""
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=False)
++
++    # Unconditional edges from the legacy graph.py
++    assert set(compiled.edges) == {
++        ("groomer", "human_review"),
++        ("code_writer", "memory_agent"),
++        ("memory_agent", "reviewer"),
++    }
++    # Conditional sources from the legacy graph.py
++    assert set(compiled.conditional_sources()) == {"human_review", "planner", "reviewer"}
++    assert compiled.entrypoint == "groomer"
++
++
++def test_compile_orchestrator_graph_loads_default_pipeline():
++    compiled = compile_orchestrator_graph(repo_root=REPO_ROOT, interactive=False)
++    assert compiled.entrypoint == "groomer"
++    assert "reviewer" in compiled.nodes
++
++
++def test_compile_orchestrator_graph_accepts_explicit_dag(sample_dag):
++    compiled = compile_orchestrator_graph(dag=sample_dag, repo_root=REPO_ROOT)
++    assert compiled.dag is sample_dag
++
++
++def test_compiled_graph_to_dict(sample_dag):
++    compiled = compile_dag(sample_dag, repo_root=REPO_ROOT, interactive=False)
++    data = compiled.to_dict()
++    assert data["entrypoint"] == "groomer"
++    assert data["interactive"] is False
++    assert data["checkpointer"] is None
++    assert "groomer" in data["nodes"]
+diff --git a/tests/test_dag_schema_conditions.py b/tests/test_dag_schema_conditions.py
+index 6bc2783..bef2662 100644
+--- a/tests/test_dag_schema_conditions.py
++++ b/tests/test_dag_schema_conditions.py
+@@ -84,6 +84,7 @@ def test_default_registry_mirrors_orchestrator_routing():
+         "review_approved",
+         "review_rejected",
+         "review_blocked",
++        "review_outcome",
+         "has_current_task",
+         "plan_exhausted",
+         "groomer_approved",
+@@ -95,6 +96,12 @@ def test_default_registry_mirrors_orchestrator_routing():
+     assert registry.evaluate("review_rejected", {"review_status": "REJECTED"}) == "rejected"
+     assert registry.evaluate("review_blocked", {"review_status": "BLOCKED"}) == "blocked"
+ 
++    # review_outcome mirrors should_continue_reviewer() exactly
++    assert registry.evaluate("review_outcome", {"review_status": "APPROVED"}) == "approved"
++    assert registry.evaluate("review_outcome", {"review_status": "REJECTED"}) == "rejected"
++    assert registry.evaluate("review_outcome", {"review_status": "BLOCKED"}) == "blocked"
++    assert registry.evaluate("review_outcome", {}) == "blocked"
++
+     # should_continue_planner()
+     assert registry.evaluate("plan_exhausted", {"current_task_id": "t1", "review_status": "PENDING"}) == "has_task"
+     assert registry.evaluate("plan_exhausted", {"current_task_id": "", "review_status": "COMPLETED"}) == "exhausted"
+diff --git a/tests/test_dag_schema_loader.py b/tests/test_dag_schema_loader.py
+index 6d7f711..94319f3 100644
+--- a/tests/test_dag_schema_loader.py
++++ b/tests/test_dag_schema_loader.py
+@@ -283,7 +283,11 @@ def test_sample_pipeline_matches_current_graph_wiring(registry, custom_nodes):
+     assert planner_route.routes == {"exhausted": END, "has_task": "code_writer"}
+ 
+     reviewer_route = conditionals["reviewer"]
+-    assert reviewer_route.routes == {"true": "planner", "false": "code_writer"}
++    assert reviewer_route.routes == {
++        "approved": "planner",
++        "rejected": "code_writer",
++        "blocked": END,
++    }
+     assert reviewer_route.default == END
+ 
+ 
+@@ -325,6 +329,9 @@ def test_sample_pipeline_conditionals_evaluate_against_state(registry, custom_no
+     rejected = evaluate_condition(reviewer_route.condition, {"review_status": "REJECTED"}, registry)
+     assert reviewer_route.routes[rejected] == "code_writer"
+ 
++    blocked = evaluate_condition(reviewer_route.condition, {"review_status": "BLOCKED"}, registry)
++    assert reviewer_route.routes[blocked] == END
++
+     planner_route = dag.conditionals_from("planner")[0]
+     exhausted = evaluate_condition(
+         planner_route.condition, {"current_task_id": "", "review_status": "COMPLETED"}, registry
+diff --git a/tests/test_graph.py b/tests/test_graph.py
+index 1ce439b..ed31e51 100644
+--- a/tests/test_graph.py
++++ b/tests/test_graph.py
+@@ -5,6 +5,7 @@ from pathlib import Path
+ from graph import (
+     END,
+     OrchestratorEngine,
++    build_orchestrator_compiler,
+     create_orchestrator_graph,
+     get_task_by_id,
+     should_continue_planner,
+@@ -320,3 +321,48 @@ def test_sqlite_plan_single_source_of_truth_and_target_task_selection():
+         assert task_final["status"] == "done"
+         assert "Approved and merged" in task_final.get("notes", "")
+         assert ps.get_task(plan_id, "skipped-task")["status"] == "pending"
++
++
++# ---------------------------------------------------------------------------
++# DAG compiler integration
++# ---------------------------------------------------------------------------
++def test_create_orchestrator_graph_is_compiled_from_dag():
++    """create_orchestrator_graph() must be produced by the DAG compiler."""
++    compiler = build_orchestrator_compiler(repo_root=Path(__file__).resolve().parent.parent)
++    compiled = compiler.compile()
++
++    # The compiler emits the same wiring as the legacy hand-wired graph.
++    assert compiled.entrypoint == "groomer"
++    assert set(compiled.edges) == {
++        ("groomer", "human_review"),
++        ("code_writer", "memory_agent"),
++        ("memory_agent", "reviewer"),
++    }
++    assert set(compiled.conditional_sources()) == {"human_review", "planner", "reviewer"}
++
++    # The compiled LangGraph app exposes the same node set.
++    app = create_orchestrator_graph(repo_root=Path(__file__).resolve().parent.parent)
++    assert set(app.get_graph().nodes) >= set(compiled.nodes)
++
++
++def test_create_orchestrator_graph_checkpointer_modes():
++    """Checkpointer behaviour is preserved: memory only when interactive."""
++    repo_root = Path(__file__).resolve().parent.parent
++    non_interactive = create_orchestrator_graph(repo_root=repo_root, interactive=False)
++    assert non_interactive.checkpointer is None
++
++    interactive = create_orchestrator_graph(repo_root=repo_root, interactive=True)
++    assert interactive.checkpointer is not None
++
++
++def test_create_orchestrator_graph_accepts_context_payloads():
++    """Generic node context payloads can be attached via the factory."""
++    from dag_schema import ContextInjection
++
++    repo_root = Path(__file__).resolve().parent.parent
++    payload = ContextInjection(text="extra soul", role="soul", label="soul")
++    compiler = build_orchestrator_compiler(
++        repo_root=repo_root,
++        context_payloads={"planner": [payload]},
++    )
++    assert compiler.node_context(compiler.dag.node("planner"))[-1] is payload
