@@ -30,7 +30,7 @@ lossy to express as a generic verb:
 Everything else is expressed with generic verbs:
 
 ======================  ==============================================
-legacy node             generic replacement
+node                    generic verb
 ======================  ==============================================
 ``human_review``        ``human_review`` verb
 ``code_writer``         ``workspace_edit`` verb (context-driven prompt)
@@ -42,6 +42,9 @@ The ``memory_agent`` node used to be a custom node wrapping
 :class:`memory_agent.MinimalContextMemoryAgent`.  Its only job was to render a
 bounded curation prompt and call an LLM, which is exactly what ``llm_prompt``
 does once the prompt material arrives through the node's ``context:`` bundle.
+The old ``memory_agent_node_exec`` helper and the ``LEGACY_NODE_REPLACEMENTS``
+mapping were deleted in the migration cleanup phase; the pipeline YAML is the
+single source of truth for which verb each node uses.
 """
 
 from __future__ import annotations
@@ -100,15 +103,6 @@ _CUSTOM_NODE_RATIONALE: Dict[str, str] = {
     ),
 }
 
-#: Legacy node name -> generic verb that replaced it (documentation + tests).
-LEGACY_NODE_REPLACEMENTS: Dict[str, str] = {
-    "human_review": "human_review",
-    "code_writer": "workspace_edit",
-    "reviewer": "review",
-    "memory_agent": "llm_prompt",
-}
-
-
 def orchestrator_custom_nodes() -> Dict[str, CustomNodeSpec]:
     """Return a fresh mapping of the orchestrator's custom node specs."""
     return dict(ORCHESTRATOR_CUSTOM_NODES)
@@ -117,11 +111,6 @@ def orchestrator_custom_nodes() -> Dict[str, CustomNodeSpec]:
 def custom_node_rationale() -> Dict[str, str]:
     """Return ``name -> reason`` explaining why each node stays custom."""
     return dict(_CUSTOM_NODE_RATIONALE)
-
-
-def legacy_node_replacements() -> Dict[str, str]:
-    """Return ``legacy node -> generic verb`` for the migrated nodes."""
-    return dict(LEGACY_NODE_REPLACEMENTS)
 
 
 def load_callable(callable_path: str) -> NodeHandler:
@@ -176,10 +165,8 @@ def register_custom_node(
 
 
 __all__ = [
-    "LEGACY_NODE_REPLACEMENTS",
     "ORCHESTRATOR_CUSTOM_NODES",
     "custom_node_rationale",
-    "legacy_node_replacements",
     "load_callable",
     "orchestrator_custom_nodes",
     "register_custom_node",

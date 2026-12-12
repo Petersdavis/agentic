@@ -6,10 +6,8 @@ import pytest
 
 from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
 from dag_schema.custom_nodes import (
-    LEGACY_NODE_REPLACEMENTS,
     ORCHESTRATOR_CUSTOM_NODES,
     custom_node_rationale,
-    legacy_node_replacements,
     load_callable,
     orchestrator_custom_nodes,
     register_custom_node,
@@ -31,20 +29,18 @@ def test_orchestrator_custom_nodes_are_only_the_special_purpose_two():
 def test_memory_agent_is_no_longer_a_custom_node():
     """The memory curator is now the generic ``llm_prompt`` verb."""
     assert "memory_agent" not in orchestrator_custom_nodes()
-    assert legacy_node_replacements()["memory_agent"] == "llm_prompt"
 
 
-def test_legacy_node_replacements_cover_generic_migrations():
-    replacements = legacy_node_replacements()
-    assert replacements == {
-        "human_review": "human_review",
-        "code_writer": "workspace_edit",
-        "reviewer": "review",
-        "memory_agent": "llm_prompt",
-    }
-    # The mapping is a copy, not the module-level dict.
-    replacements.pop("reviewer")
-    assert "reviewer" in LEGACY_NODE_REPLACEMENTS
+def test_legacy_node_replacement_mapping_is_gone():
+    """The migration bookkeeping mapping was deleted in the cleanup phase.
+
+    The pipeline YAML is the single source of truth for which verb each node
+    uses, so a Python-side ``legacy node -> verb`` table is dead weight.
+    """
+    import dag_schema.custom_nodes as custom_nodes
+
+    assert not hasattr(custom_nodes, "LEGACY_NODE_REPLACEMENTS")
+    assert not hasattr(custom_nodes, "legacy_node_replacements")
 
 
 def test_orchestrator_custom_nodes_returns_copy():

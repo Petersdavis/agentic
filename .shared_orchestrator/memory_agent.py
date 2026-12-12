@@ -13,7 +13,6 @@ import dataclasses
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from config import config
@@ -24,7 +23,6 @@ from memory import (
     parse_structured_memories_from_logs,
 )
 from models import get_model_for_role, load_role_prompt
-from state import AgentState
 
 
 @dataclass
@@ -145,6 +143,13 @@ class MinimalContextMemoryAgent:
         neighbors: Sequence[Dict[str, Any]],
         minimal_prompt: str,
     ) -> Optional[MemoryCurationDecision]:
+        """Ask the memory-curator LLM to decide CREATE/UPDATE/NOOP.
+
+        The prompt is the curator role prompt plus the bounded minimal-context
+        payload (candidate + nearest neighbours).  When no LLM is configured
+        (offline / tests) this returns ``None`` so the deterministic reconciler
+        takes over.
+        """
         if not config.validate_keys(["memory"]).get("memory", False):
             return None
         try:
@@ -152,6 +157,25 @@ class MinimalContextMemoryAgent:
             model = get_model_for_role("memory", temperature=0.0)
             resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
             raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+            return self.parse_decision(raw_text, candidate, neighbors)
+        except Exception:
+            return None
+
+    def parse_decision(
+        self,
+        raw_text: str,
+        candidate: CandidateMemory,
+        neighbors: Sequence[Dict[str, Any]],
+    ) -> Optional[MemoryCurationDecision]:
+        """Parse a curator LLM reply into a :class:`MemoryCurationDecision`.
+
+        This is the deterministic half of :meth:`_decide_with_llm` and is what
+        the generic ``llm_prompt`` verb calls: the verb renders the prompt and
+        invokes the LLM, then hands the raw reply here so the curation rules
+        (action normalization, neighbour targeting, category/tag validation)
+        live in exactly one place.
+        """
+        try:
             obj = _extract_json_object(raw_text)
             if not obj:
                 return None
@@ -202,6 +226,46 @@ class MinimalContextMemoryAgent:
             )
         except Exception:
             return None
+
+    def curate_logs(
+        self,
+        log_text: str,
+        *,
+        project: str = "default",
+        task_id: Optional[str] = None,
+        attempt: Optional[int] = None,
+        log_stream: str = "worker.log",
+        source_type: str = "worker_log",
+        telemetry: Optional[Any] = None,
+        decision_fn: Optional[DecisionCallback] = None,
+    ) -> List[MemoryActionResult]:
+        """Curate every ``[MEMORY]`` candidate found in ``log_text``.
+
+        This is the entry point used by the generic ``llm_prompt`` verb: the
+        verb renders the curator prompt and calls the LLM, then hands the raw
+        reply to :meth:`parse_decision`; this method owns the deterministic
+        parse -> reconcile -> persist pipeline so the curation rules are not
+        duplicated in a node-specific helper.
+        """
+        candidates = parse_structured_memories_from_logs(log_text)
+        if not candidates:
+            return []
+
+        outcomes: List[MemoryActionResult] = []
+        for cand in candidates:
+            outcomes.append(
+                self.reconcile_candidate(
+                    cand,
+                    project=project,
+                    task_id=task_id,
+                    attempt=attempt,
+                    log_stream=log_stream,
+                    source_type=source_type,
+                    telemetry=telemetry,
+                    decision_fn=decision_fn,
+                )
+            )
+        return outcomes
 
     def _decide_deterministically(
         self,
@@ -271,8 +335,14 @@ class MinimalContextMemoryAgent:
         log_stream: str = "worker.log",
         source_type: str = "worker_log",
         telemetry: Optional[Any] = None,
+        decision_fn: Optional[DecisionCallback] = None,
     ) -> MemoryActionResult:
-        """Embed a single candidate, retrieve nearest neighbors, and execute CREATE/UPDATE/NOOP."""
+        """Embed a single candidate, retrieve nearest neighbors, and execute CREATE/UPDATE/NOOP.
+
+        ``decision_fn`` overrides the agent-level callback for this call; it is
+        how the generic ``llm_prompt`` verb feeds an already-parsed LLM decision
+        into the deterministic reconciler.
+        """
         cand_vec = self.memory.embedder.embed_passage(candidate.content)
         neighbors = self.memory.search_similar(
             cand_vec,
@@ -284,8 +354,9 @@ class MinimalContextMemoryAgent:
         minimal_prompt = build_minimal_curation_prompt(candidate, neighbors)
 
         decision: Optional[MemoryCurationDecision] = None
-        if self.decision_fn is not None:
-            decision = self.decision_fn(candidate, neighbors, minimal_prompt)
+        callback = decision_fn or self.decision_fn
+        if callback is not None:
+            decision = callback(candidate, neighbors, minimal_prompt)
         if decision is None:
             decision = self._decide_with_llm(candidate, neighbors, minimal_prompt)
         if decision is None:
@@ -405,58 +476,12 @@ class MinimalContextMemoryAgent:
         telemetry: Optional[Any] = None,
     ) -> List[MemoryActionResult]:
         """Parse structured `[MEMORY]` discoveries from logs and curate each in SQLite."""
-        candidates = parse_structured_memories_from_logs(log_text)
-        if not candidates:
-            return []
-
-        outcomes: List[MemoryActionResult] = []
-        for cand in candidates:
-            outcomes.append(
-                self.reconcile_candidate(
-                    cand,
-                    project=project,
-                    task_id=task_id,
-                    attempt=attempt,
-                    log_stream=log_stream,
-                    source_type=source_type,
-                    telemetry=telemetry,
-                )
-            )
-        return outcomes
-
-
-def memory_agent_node_exec(
-    state: AgentState,
-    repo_root: Path,
-    memory_agent: MinimalContextMemoryAgent,
-    telemetry: Optional[Any] = None,
-) -> Dict[str, Any]:
-    """LangGraph node executing minimal-context memory curation over worker output."""
-    val_output = state.get("validation_output", "")
-    if not val_output:
-        return {}
-
-    project_name = repo_root.name or "default"
-    task_id = state.get("current_task_id") or None
-    attempt = state.get("attempt_count")
-
-    results = memory_agent.ingest_logs(
-        val_output,
-        project=project_name,
-        task_id=task_id,
-        attempt=attempt,
-        log_stream="worker.log",
-        source_type="worker_log",
-        telemetry=telemetry,
-    )
-    if not results:
-        return {}
-
-    summary_parts = [f"{r.action}:{r.memory_id}(v{r.version})" for r in results]
-    msg = f"[Memory Agent] Processed {len(results)} discovery item(s): {', '.join(summary_parts)}"
-    if telemetry:
-        telemetry.log_orchestrator(msg)
-
-    return {
-        "logs": state.get("logs", []) + [msg],
-    }
+        return self.curate_logs(
+            log_text,
+            project=project,
+            task_id=task_id,
+            attempt=attempt,
+            log_stream=log_stream,
+            source_type=source_type,
+            telemetry=telemetry,
+        )

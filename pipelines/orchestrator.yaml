@@ -63,8 +63,6 @@ nodes:
       max_attempts: 1
     timeout:
       seconds: 600
-    metadata:
-      legacy_function: groomer_node_exec
 
   # ---------------------------------------------------------------------
   # Human-in-the-loop approval of the grooming proposal (generic verb)
@@ -103,8 +101,6 @@ nodes:
       backoff_multiplier: 2.0
     timeout:
       seconds: 900
-    metadata:
-      legacy_function: planner_node_exec
 
   # ---------------------------------------------------------------------
   # Code writing in the ephemeral worktree (generic verb)
@@ -140,15 +136,15 @@ nodes:
       on_exhausted: blocked
     timeout:
       seconds: 3600
-    metadata:
-      legacy_function: code_writer_node_exec
 
   # ---------------------------------------------------------------------
   # Memory curation over worker output (generic verb)
   #
   # Replaces the legacy `memory_agent` custom node: the curation prompt is the
-  # memory-curator role prompt plus the worker validation output, and the
-  # response is written back to `memory_curation`.
+  # memory-curator role prompt plus the worker validation output, the response
+  # is written back to `memory_curation`, and `curate_memories: true` makes the
+  # verb reconcile the `[MEMORY]` candidates against the memory store (the job
+  # the deleted `memory_agent_node_exec` helper used to do).
   # ---------------------------------------------------------------------
   - id: memory_agent
     verb: llm_prompt
@@ -157,6 +153,8 @@ nodes:
     args:
       role: memory
       output_state_key: memory_curation
+      curate_memories: true
+      source_state_key: validation_output
       state_inputs:
         - validation_output
     context:
@@ -169,8 +167,6 @@ nodes:
       max_attempts: 1
     timeout:
       seconds: 300
-    metadata:
-      legacy_function: memory_agent_node_exec
 
   # ---------------------------------------------------------------------
   # Review + merge / reject (generic verb)
@@ -199,9 +195,6 @@ nodes:
       max_attempts: 1
     timeout:
       seconds: 1800
-    metadata:
-      legacy_function: reviewer_node_exec
-
 # -------------------------------------------------------------------------
 # Unconditional edges
 # -------------------------------------------------------------------------

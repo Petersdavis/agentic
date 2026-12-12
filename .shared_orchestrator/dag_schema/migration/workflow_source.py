@@ -7,11 +7,14 @@ executes the module — and records the graph wiring it finds:
 * ``add_node(name, ...)`` calls;
 * ``add_edge(source, target)`` calls;
 * ``add_conditional_edges(source, router, path_map)`` calls, including the
-  route keys of the ``path_map`` and the route keys the router helper returns;
+  route keys of the ``path_map``;
 * ``set_entry_point(name)`` / ``set_conditional_entry_point(...)``;
 * ``END`` targets (normalized to ``__end__``);
-* the ``should_continue_*`` routing helpers and the keys they return;
 * checkpointer behaviour (``MemorySaver`` only when interactive).
+
+The extractor deliberately does **not** look for ``should_continue_*`` routing
+helpers: those were deleted from ``graph.py`` in the migration cleanup phase
+and routing now lives in the pipeline YAML's ``conditionals:`` block.
 
 Two source shapes are understood:
 
@@ -89,7 +92,10 @@ class WorkflowFacts:
     terminal_states:
         Terminal markers (always includes ``__end__``).
     routers:
-        ``router name -> tuple of route keys it can return``.
+        ``router name -> tuple of route keys it can return``.  Always empty:
+        the ``should_continue_*`` helpers were removed in the migration cleanup
+        phase, so routing is read from the pipeline YAML instead.  The field is
+        kept so the facts JSON shape stays stable for the conversion prompt.
     compiled_from_yaml:
         True when the factory delegates to the YAML compiler.
     pipeline_path:
@@ -256,29 +262,6 @@ def _routes_from_dict_literal(node: Optional[ast.AST]) -> Dict[str, str]:
     return routes
 
 
-def _extract_routers(tree: ast.Module) -> Dict[str, Tuple[str, ...]]:
-    """Return ``router name -> route keys`` for every ``should_continue_*`` helper.
-
-    Route keys are the string literals the helper returns.  Helpers that do not
-    return string literals (e.g. they delegate to a routing table) yield an
-    empty tuple.
-    """
-    routers: Dict[str, Tuple[str, ...]] = {}
-    for node in tree.body:
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        if not node.name.startswith("should_continue"):
-            continue
-        keys: List[str] = []
-        for child in ast.walk(node):
-            if isinstance(child, ast.Return) and child.value is not None:
-                value = _literal(child.value)
-                if isinstance(value, str) and value not in keys:
-                    keys.append(value)
-        routers[node.name] = tuple(keys)
-    return routers
-
-
 def _extract_from_ast(
     tree: ast.Module,
     *,
@@ -287,7 +270,6 @@ def _extract_from_ast(
 ) -> WorkflowFacts:
     """Extract facts from a parsed module, handling both graph shapes."""
     factory = _find_factory(tree, "create_orchestrator_graph")
-    routers = _extract_routers(tree)
 
     nodes: List[str] = []
     edges: List[Tuple[str, str]] = []
@@ -323,13 +305,10 @@ def _extract_from_ast(
                 if len(args) >= 3:
                     # Recover route keys from the dict literal (always possible)
                     # and targets where they are literals or ``END`` markers.
+                    # A non-literal path map (e.g. a module-level constant) is
+                    # reported as an empty route map; the reviewer then flags
+                    # the missing routes instead of guessing them.
                     routes = _routes_from_dict_literal(args[2])
-                    if not routes:
-                        # The path map is not a dict literal (e.g. a module-level
-                        # constant).  Fall back to the route keys the router
-                        # helper returns, mapping each to an unknown target.
-                        for key in routers.get(router or "", ()):
-                            routes.setdefault(key, "")
                 conditionals.append(
                     ConditionalFact(source=source, router=router, routes=routes)
                 )
@@ -348,7 +327,6 @@ def _extract_from_ast(
             pipeline_path,
             source_path=source_path,
             repo_root=repo_root,
-            routers=routers,
             notes=tuple(notes),
         )
 
@@ -365,7 +343,6 @@ def _extract_from_ast(
         conditionals=tuple(conditionals),
         entrypoint=entrypoint,
         terminal_states=(END,),
-        routers=routers,
         compiled_from_yaml=False,
         pipeline_path=pipeline_path,
         notes=tuple(notes),
@@ -422,7 +399,6 @@ def _facts_from_pipeline(
     *,
     source_path: str,
     repo_root: Optional[PathLike],
-    routers: Optional[Mapping[str, Tuple[str, ...]]] = None,
     notes: Tuple[str, ...] = (),
 ) -> WorkflowFacts:
     """Read :class:`WorkflowFacts` from a pipeline YAML document."""
@@ -452,7 +428,6 @@ def _facts_from_pipeline(
         conditionals=conditionals,
         entrypoint=dag.entrypoint,
         terminal_states=tuple(dag.terminal_states) or (END,),
-        routers=dict(routers or {}),
         compiled_from_yaml=True,
         pipeline_path=str(pipeline_path),
         notes=notes,
