@@ -274,8 +274,12 @@ class DagCompiler:
             # an actionable error before the handler runs.  The resolved bundle
             # is attached to the invocation services as ``node_context`` so
             # handlers can consume generic payloads (soul.md, skills.md, ...).
+            # ``context_blobs`` (a service) supplies any ``blob:`` payloads.
             node_context = resolve_context(
-                context_entries, state, repo_root=self.repo_root
+                context_entries,
+                state,
+                repo_root=self.repo_root,
+                blobs=self.services.get("context_blobs"),
             )
             services = dict(self.services)
             services["node_context"] = node_context

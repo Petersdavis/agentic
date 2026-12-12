@@ -22,6 +22,12 @@ Verb catalogue (schema version 1)
     Human-in-the-loop interrupt that pauses the graph for a decision.
 ``skill_lookup``
     Infer curated skills for the current task and inject them into state.
+
+Every verb receives its prompt material through the node's ``context:`` bundle
+(``file`` / ``text`` / ``state_key`` / ``blob`` entries) and its ``args``.  That
+is what lets a single generic verb replace several legacy node-specific
+functions: the difference between a "coder" node and a "reviewer" node is the
+context payload and the args, not the Python code.
 """
 
 from __future__ import annotations
@@ -61,6 +67,7 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
         "max_tokens": None,
         "output_state_key": None,
         "tools": (),
+        "state_inputs": (),
     },
     "memory_lookup": {
         "top_k": 5,
@@ -77,10 +84,14 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
         "validation_runner": None,
         "commit_message": None,
         "preserve_on_failure": True,
+        "prompt_template": None,
+        "state_inputs": (),
     },
     "review": {
         "max_attempts": 3,
         "on_blocked": "preserve_branch",
+        "prompt_template": None,
+        "state_inputs": (),
     },
     "route": {},
     "human_review": {

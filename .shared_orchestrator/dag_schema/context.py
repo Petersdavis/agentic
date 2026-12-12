@@ -11,11 +11,16 @@ entries.  Each entry names exactly one *source*:
     A free-form literal context block.
 ``state_key``
     A key read from the runtime state dict.
+``blob``
+    A named runtime payload resolved from the ``context_blobs`` mapping passed
+    to :func:`resolve_context`.  This is the generic escape hatch that lets a
+    caller hand *any* extra file or blob (``soul.md``, ``skills.md``, a task
+    spec, a diff, ...) to a generic node without editing the pipeline YAML.
 
 Every entry also carries a ``role`` label (``system_prompt``, ``instructions``,
 ``skill``, ``memory``, ``feedback``, ``context``, ...) so prompt builders can
-group payloads, and an ``optional`` flag: a missing file or absent state key is
-an error unless ``optional: true``.
+group payloads, and an ``optional`` flag: a missing file, absent state key or
+unknown blob is an error unless ``optional: true``.
 
 This module is deliberately *pure*: it never touches the filesystem beyond
 reading the requested files and never mutates the state mapping.  The result is
@@ -51,10 +56,10 @@ class ResolvedContext:
     """A single resolved context payload."""
 
     role: str
-    source: str  # "file" | "text" | "state_key"
+    source: str  # "file" | "text" | "state_key" | "blob"
     value: str
     label: Optional[str] = None
-    origin: Optional[str] = None  # file path or state key, for diagnostics
+    origin: Optional[str] = None  # file path, state key or blob name
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -202,13 +207,64 @@ def _resolve_state_key(
     )
 
 
+def _stringify_blob(raw_value: Any) -> str:
+    """Render an arbitrary blob payload as prompt text."""
+    if isinstance(raw_value, str):
+        return raw_value
+    if isinstance(raw_value, (list, tuple)):
+        return "\n".join(str(item) for item in raw_value)
+    if isinstance(raw_value, Mapping):
+        import json
+
+        try:
+            return json.dumps(dict(raw_value), indent=2, default=str)
+        except (TypeError, ValueError):  # pragma: no cover - defensive
+            return str(raw_value)
+    return str(raw_value)
+
+
+def _resolve_blob(
+    injection: ContextInjection,
+    blobs: Optional[Mapping[str, Any]],
+) -> ResolvedContext:
+    name = str(injection.blob or "").strip()
+    if not name:
+        raise ContextResolutionError("context entry has an empty 'blob' name")
+    mapping = blobs or {}
+    if name not in mapping or mapping[name] is None:
+        if injection.optional:
+            return ResolvedContext(
+                role=injection.role or DEFAULT_CONTEXT_ROLE,
+                source="blob",
+                value="",
+                label=injection.label,
+                origin=name,
+            )
+        raise ContextResolutionError(
+            f"required context blob {name!r} is not available "
+            f"(available: {sorted(mapping) or 'none'})"
+        )
+    return ResolvedContext(
+        role=injection.role or DEFAULT_CONTEXT_ROLE,
+        source="blob",
+        value=_stringify_blob(mapping[name]),
+        label=injection.label,
+        origin=name,
+    )
+
+
 def resolve_context(
     injections: Sequence[ContextInjection],
     state: Optional[Mapping[str, Any]] = None,
     *,
     repo_root: Optional[PathLike] = None,
+    blobs: Optional[Mapping[str, Any]] = None,
 ) -> NodeContext:
-    """Resolve ``injections`` against ``state`` and the filesystem.
+    """Resolve ``injections`` against ``state``, ``blobs`` and the filesystem.
+
+    ``blobs`` maps a blob name to an arbitrary payload (string, list or
+    mapping) so a caller can inject extra files or blobs into a generic node
+    without editing the pipeline YAML.
 
     Raises :class:`ContextResolutionError` when a non-optional payload cannot
     be resolved.  Optional payloads that are missing resolve to an empty value
@@ -226,21 +282,24 @@ def resolve_context(
                 ("file", injection.file),
                 ("text", injection.text),
                 ("state_key", injection.state_key),
+                ("blob", injection.blob),
             )
             if value is not None
         ]
         if len(sources) != 1:
             raise ContextResolutionError(
-                "context entry must set exactly one of 'file', 'text' or "
-                f"'state_key' (found: {sources or 'none'})"
+                "context entry must set exactly one of 'file', 'text', "
+                f"'state_key' or 'blob' (found: {sources or 'none'})"
             )
         source = sources[0]
         if source == "file":
             resolved.append(_resolve_file(injection, repo_root))
         elif source == "text":
             resolved.append(_resolve_text(injection))
-        else:
+        elif source == "state_key":
             resolved.append(_resolve_state_key(injection, state))
+        else:
+            resolved.append(_resolve_blob(injection, blobs))
     return NodeContext(entries=tuple(resolved))
 
 
@@ -249,10 +308,11 @@ def resolve_node_context(
     state: Optional[Mapping[str, Any]] = None,
     *,
     repo_root: Optional[PathLike] = None,
+    blobs: Optional[Mapping[str, Any]] = None,
 ) -> NodeContext:
     """Convenience wrapper resolving ``node.context`` for a :class:`Node`."""
     injections = getattr(node, "context", ()) or ()
-    return resolve_context(injections, state, repo_root=repo_root)
+    return resolve_context(injections, state, repo_root=repo_root, blobs=blobs)
 
 
 __all__ = [

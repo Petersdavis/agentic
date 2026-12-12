@@ -19,11 +19,14 @@ Service keys understood by the handlers
 ``memory``         object with ``retrieve_for_task(task_spec, project=..., top_k=..., min_similarity=...)``
 ``memory_formatter`` callable ``(memories) -> str`` (defaults to a simple renderer)
 ``store``          object with ``execute(statement, params)`` / ``query(...)``
-``workspace``      object with ``provision``/``commit``/``merge`` helpers
-``reviewer``       callable ``(invocation) -> NodeResult`` for the ``review`` verb
+``workspace``      object with ``edit(invocation, prompt=...)`` / ``diff(invocation)``
+                   and optional ``commit(invocation, message=...)``
+``reviewer``       callable ``(invocation, prompt=...) -> NodeResult`` for ``review``
 ``interrupt``      callable ``(payload) -> Any`` used by ``human_review``
 ``skills``         callable ``(task_spec, skills_dir=...) -> list`` for ``skill_lookup``
 ``telemetry``      object with ``log_orchestrator``/``log_worker``
+``context_blobs``  mapping of blob name -> payload, resolved by ``blob:`` context
+                   entries (see :mod:`dag_schema.context`)
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .contract import NodeInvocation, NodeResult
+from .prompts import render_prompt
 
 #: Verb name -> handler function.
 BUILTIN_HANDLERS: Dict[str, Any] = {}
@@ -47,9 +51,20 @@ def _log(invocation: NodeInvocation, message: str) -> None:
 
 
 def _format_memories(memories: List[Dict[str, Any]]) -> str:
-    """Render retrieved memories into a prompt block."""
+    """Render retrieved memories into a prompt block.
+
+    Delegates to :func:`memory.format_memories_for_prompt` so the orchestrator
+    has exactly one memory rendering format (the same block the planner injects
+    into ``state["memory_context"]``).
+    """
     if not memories:
         return ""
+    try:
+        from memory import format_memories_for_prompt
+    except ImportError:  # pragma: no cover - dag_schema used standalone
+        format_memories_for_prompt = None
+    if format_memories_for_prompt is not None:
+        return format_memories_for_prompt(memories)
     lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
     for idx, mem in enumerate(memories, start=1):
         category = str(mem.get("category", "discovery")).upper()
@@ -58,20 +73,38 @@ def _format_memories(memories: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _state_slices(invocation: NodeInvocation) -> Dict[str, Any]:
+    """Return the ``args.state_inputs`` slices read from the runtime state.
+
+    ``state_inputs`` is a list of state keys (or ``{"label": "state_key"}``
+    mappings) that a generic node wants rendered into its prompt.  This is how
+    a generic verb ingests arbitrary runtime data without a bespoke handler.
+    """
+    raw = invocation.arg("state_inputs") or ()
+    if isinstance(raw, str):
+        raw = (raw,)
+    slices: Dict[str, Any] = {}
+    for item in raw:
+        if isinstance(item, Mapping):
+            for label, key in item.items():
+                value = invocation.state_value(str(key))
+                if value not in (None, "", [], {}):
+                    slices[str(label)] = value
+        else:
+            key = str(item)
+            value = invocation.state_value(key)
+            if value not in (None, "", [], {}):
+                slices[key] = value
+    return slices
+
+
 def _render_prompt(invocation: NodeInvocation) -> str:
-    """Build the prompt text from the node's context bundle and args."""
-    template = invocation.arg("prompt_template")
-    context = invocation.context
-    parts: List[str] = []
-    system_blocks = context.system_blocks()
-    if system_blocks:
-        parts.append("\n\n".join(system_blocks))
-    if template:
-        parts.append(str(template))
-    user_blocks = context.user_blocks()
-    if user_blocks:
-        parts.append("\n\n".join(user_blocks))
-    return "\n\n".join(part for part in parts if part)
+    """Build the prompt text from the node's context bundle, args and state."""
+    return render_prompt(
+        invocation.context,
+        template=invocation.arg("prompt_template"),
+        state_slices=_state_slices(invocation),
+    )
 
 
 def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
@@ -79,6 +112,11 @@ def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
 
     Inputs: ``current_task``, ``memory_context``, ``feedback`` (via context).
     Outputs: ``logs`` plus ``args.output_state_key`` when set.
+
+    The prompt is assembled generically from the node's ``context:`` bundle
+    (``file`` / ``text`` / ``state_key`` / ``blob`` entries), the optional
+    ``prompt_template`` and any ``state_inputs`` slices.  This is what lets one
+    verb stand in for several legacy node-specific prompt builders.
     """
     role = invocation.arg("role")
     prompt = _render_prompt(invocation)
@@ -179,6 +217,12 @@ def handle_workspace_edit(invocation: NodeInvocation) -> NodeResult:
     Inputs: ``current_task_id``, ``current_task``, ``workspace_path``,
     ``feedback``.
     Outputs: ``diff``, ``validation_output``, ``attempt_count``.
+
+    The prompt handed to the workspace service is rendered generically from the
+    node's ``context:`` bundle (role prompt, ``AGENTS.md``, memory, feedback,
+    extra blobs) plus ``args.prompt_template`` / ``args.state_inputs``.  The
+    service receives it as ``invocation.services["prompt"]`` so a single
+    ``workspace_edit`` verb can drive any code-writing agent.
     """
     task_id = invocation.state_value("current_task_id", "")
     logs: List[str] = [f"[workspace_edit:{invocation.node_id}] task={task_id!r}"]
@@ -192,13 +236,20 @@ def handle_workspace_edit(invocation: NodeInvocation) -> NodeResult:
         return NodeResult(logs=tuple(logs))
 
     attempts = int(invocation.state_value("attempt_count", 0)) + 1
+    prompt = _render_prompt(invocation)
     validation_runner = invocation.arg("validation_runner")
     if validation_runner is not None:
         validation_output = str(validation_runner(invocation))
     else:
-        validation_output = str(workspace.edit(invocation) or "")
+        validation_output = str(workspace.edit(invocation, prompt=prompt) or "")
 
     diff = str(workspace.diff(invocation) or "")
+    commit_message = invocation.arg("commit_message")
+    if commit_message and hasattr(workspace, "commit"):
+        try:
+            workspace.commit(invocation, message=str(commit_message))
+        except Exception as exc:  # noqa: BLE001 - commit is best effort
+            logs.append(f"commit skipped: {exc}")
     logs.append(f"attempt {attempts} complete; diff length={len(diff)}")
     _log(invocation, logs[-1])
     return NodeResult(
@@ -216,10 +267,17 @@ def handle_review(invocation: NodeInvocation) -> NodeResult:
 
     Inputs: ``diff``, ``validation_output``, ``attempt_count``.
     Outputs: ``review_status``, ``feedback``, ``attempt_count``.
+
+    The reviewer prompt is rendered generically from the node's ``context:``
+    bundle (reviewer role prompt, diff, validation output, task brief, extra
+    blobs) and passed to the ``reviewer`` service as
+    ``invocation.services["prompt"]``.  When no reviewer service is injected a
+    deterministic gate decides the outcome.
     """
+    prompt = _render_prompt(invocation)
     reviewer = invocation.service("reviewer")
     if reviewer is not None:
-        result = reviewer(invocation)
+        result = reviewer(invocation, prompt=prompt)
         if isinstance(result, NodeResult):
             return result
         if isinstance(result, Mapping):
@@ -233,6 +291,7 @@ def handle_review(invocation: NodeInvocation) -> NodeResult:
     validation_output = str(invocation.state_value("validation_output", "") or "")
     attempts = int(invocation.state_value("attempt_count", 1) or 1)
     max_attempts = int(invocation.arg("max_attempts", 3))
+    on_blocked = str(invocation.arg("on_blocked", "preserve_branch"))
     logs: List[str] = [f"[review:{invocation.node_id}] attempt {attempts}/{max_attempts}"]
 
     if not diff:
@@ -244,7 +303,10 @@ def handle_review(invocation: NodeInvocation) -> NodeResult:
 
     if status == "REJECTED" and attempts >= max_attempts:
         status = "BLOCKED"
-        feedback = f"Circuit breaker tripped after {attempts} attempts.\n{feedback}"
+        feedback = (
+            f"Circuit breaker tripped after {attempts} attempts "
+            f"(on_blocked={on_blocked}).\n{feedback}"
+        )
 
     logs.append(f"decision={status}")
     _log(invocation, logs[-1])

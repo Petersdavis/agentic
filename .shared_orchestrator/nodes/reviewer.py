@@ -33,8 +33,15 @@ def reviewer_node_exec(
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
     store: Optional[Any] = None,
+    prompt: Optional[str] = None,
+    system_prompt: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
+    """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker.
+
+    ``prompt`` / ``system_prompt`` let the generic ``review`` verb drive this
+    node with a prompt rendered from the node's ``context:`` bundle.  When they
+    are omitted the legacy inline evaluation prompt is used.
+    """
     task_id = state.get("current_task_id", "")
     attempts = state.get("attempt_count", 1)
     task_spec = state.get("current_task") or read_task_spec(task_id, plan_id, store=store)
@@ -79,23 +86,26 @@ def reviewer_node_exec(
         reviewer_valid = config.validate_keys(["reviewer"]).get("reviewer", False)
         if reviewer_valid:
             try:
-                system_prompt = load_role_prompt("reviewer")
+                effective_system_prompt = system_prompt or load_role_prompt("reviewer")
                 model = get_model_for_role("reviewer")
-                reqs_text = "\n".join(f"- {r}" for r in task_spec.get("requirements", []))
-                eval_prompt = (
-                    f"Task ID: {task_id}\n"
-                    f"Title: {task_spec.get('title')}\n"
-                    f"Requirements:\n{reqs_text}\n"
-                    f"Target Context Globs: {task_spec.get('context', [])}\n\n"
-                    f"Worker Validation & Output:\n{val_output}\n\n"
-                    f"Git Diff Produced:\n{current_diff}\n\n"
-                    "Please evaluate the diff against the task requirements according to your role instructions.\n"
-                    "Respond in the exact format:\n"
-                    "- **STATUS:** [APPROVED | REJECTED]\n"
-                    "- **SUMMARY:** Brief evaluation of the diff.\n"
-                    "- **FEEDBACK:** (If REJECTED) Actionable list of specific fixes required before re-attempting."
-                )
-                resp = model.invoke([("system", system_prompt), ("human", eval_prompt)])
+                if prompt:
+                    eval_prompt = prompt
+                else:
+                    reqs_text = "\n".join(f"- {r}" for r in task_spec.get("requirements", []))
+                    eval_prompt = (
+                        f"Task ID: {task_id}\n"
+                        f"Title: {task_spec.get('title')}\n"
+                        f"Requirements:\n{reqs_text}\n"
+                        f"Target Context Globs: {task_spec.get('context', [])}\n\n"
+                        f"Worker Validation & Output:\n{val_output}\n\n"
+                        f"Git Diff Produced:\n{current_diff}\n\n"
+                        "Please evaluate the diff against the task requirements according to your role instructions.\n"
+                        "Respond in the exact format:\n"
+                        "- **STATUS:** [APPROVED | REJECTED]\n"
+                        "- **SUMMARY:** Brief evaluation of the diff.\n"
+                        "- **FEEDBACK:** (If REJECTED) Actionable list of specific fixes required before re-attempting."
+                    )
+                resp = model.invoke([("system", effective_system_prompt), ("human", eval_prompt)])
                 resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
                 logs.append(f"[Reviewer LLM] Evaluation:\n{resp_text}")
 

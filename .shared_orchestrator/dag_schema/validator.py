@@ -36,6 +36,7 @@ from .conditions import ConditionError, PredicateRegistry, validate_condition
 from .types import (
     CONDITIONAL_KEYS,
     CONTEXT_KEYS,
+    CONTEXT_SOURCES,
     EDGE_KEYS,
     END,
     GRAPH_METADATA_KEYS,
@@ -206,14 +207,14 @@ def _validate_context(
         if mapping is None:
             continue
         _unknown_keys(mapping, CONTEXT_KEYS, entry_path, result)
-        sources = [k for k in ("file", "text", "state_key") if mapping.get(k) is not None]
+        sources = [k for k in CONTEXT_SOURCES if mapping.get(k) is not None]
         if len(sources) != 1:
             result.add(
                 entry_path,
-                "exactly one of 'file', 'text' or 'state_key' must be set "
+                "exactly one of 'file', 'text', 'state_key' or 'blob' must be set "
                 f"(found: {sources or 'none'})",
             )
-        for key in ("file", "text", "state_key", "role", "label"):
+        for key in ("file", "text", "state_key", "blob", "role", "label"):
             if key in mapping and mapping[key] is not None and not isinstance(mapping[key], str):
                 result.add(f"{entry_path}.{key}", "expected a string")
         if "optional" in mapping and not isinstance(mapping["optional"], bool):

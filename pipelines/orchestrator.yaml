@@ -6,6 +6,12 @@
 #
 # Execution metadata lives at the top level.  UI layout metadata lives only
 # under the `layout:` key and is never read by the runtime.
+#
+# Node design rule: prefer a generic verb.  Only `groomer` and `planner` stay
+# custom because their behaviour is a multi-step plan mutation / atomic task
+# selection transition.  `code_writer`, `reviewer` and `memory_agent` are all
+# generic verbs whose differences live entirely in their `context:` payloads
+# and `args:` — not in dedicated Python functions.
 schema_version: 1
 
 graph:
@@ -14,7 +20,7 @@ graph:
   description: >-
     Groom the backlog, plan the next task, write code in an ephemeral
     worktree, curate memories, then review and either merge or retry.
-  version: "1.0.0"
+  version: "1.1.0"
   owner: orchestrator
   tags: [orchestrator, langgraph, migration]
   state_schema: AgentState
@@ -61,7 +67,7 @@ nodes:
       legacy_function: groomer_node_exec
 
   # ---------------------------------------------------------------------
-  # Human-in-the-loop approval of the grooming proposal
+  # Human-in-the-loop approval of the grooming proposal (generic verb)
   # ---------------------------------------------------------------------
   - id: human_review
     verb: human_review
@@ -102,6 +108,10 @@ nodes:
 
   # ---------------------------------------------------------------------
   # Code writing in the ephemeral worktree (generic verb)
+  #
+  # Replaces the legacy `code_writer_node_exec` prompt builder: the role
+  # prompt, AGENTS.md, memory block, reviewer feedback and the task brief all
+  # arrive through `context:` and are rendered by `dag_schema.prompts`.
   # ---------------------------------------------------------------------
   - id: code_writer
     verb: workspace_edit
@@ -110,6 +120,9 @@ nodes:
     args:
       validation_runner: null
       preserve_on_failure: true
+      state_inputs:
+        - current_task
+        - feedback
     context:
       - file: .shared_orchestrator/roles/code-writer.md
         role: system_prompt
@@ -131,17 +144,27 @@ nodes:
       legacy_function: code_writer_node_exec
 
   # ---------------------------------------------------------------------
-  # Memory curation over worker output (custom node)
+  # Memory curation over worker output (generic verb)
+  #
+  # Replaces the legacy `memory_agent` custom node: the curation prompt is the
+  # memory-curator role prompt plus the worker validation output, and the
+  # response is written back to `memory_curation`.
   # ---------------------------------------------------------------------
   - id: memory_agent
-    custom: memory_agent
+    verb: llm_prompt
     label: Memory Curator
     description: Parse [MEMORY] candidates from worker logs and create/update memories.
     args:
-      log_stream: worker.log
+      role: memory
+      output_state_key: memory_curation
+      state_inputs:
+        - validation_output
     context:
       - file: .shared_orchestrator/roles/memory-curator.md
         role: system_prompt
+      - state_key: validation_output
+        role: context
+        optional: true
     retry:
       max_attempts: 1
     timeout:
@@ -151,6 +174,10 @@ nodes:
 
   # ---------------------------------------------------------------------
   # Review + merge / reject (generic verb)
+  #
+  # Replaces the legacy `reviewer_node_exec` inline evaluation prompt: the
+  # reviewer role prompt, diff, validation output and task brief arrive through
+  # `context:` / `state_inputs`.
   # ---------------------------------------------------------------------
   - id: reviewer
     verb: review
@@ -159,6 +186,8 @@ nodes:
     args:
       max_attempts: 3
       on_blocked: preserve_branch
+      state_inputs:
+        - current_task
     context:
       - file: .shared_orchestrator/roles/code-reviewer.md
         role: system_prompt
@@ -270,4 +299,4 @@ layout:
       color: "#d9534f"
   metadata:
     editor: dag-editor
-    revision: 1
+    revision: 2

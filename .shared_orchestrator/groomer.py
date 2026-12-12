@@ -8,8 +8,6 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from langgraph.types import interrupt
-
 from config import config
 from models import get_model_for_role, load_role_prompt
 
@@ -377,42 +375,3 @@ def groomer_node_exec(
         "logs": logs,
     }
 
-
-def human_review_node_exec(
-    state: AgentState,
-    interactive: bool = False,
-) -> Dict[str, Any]:
-    """Human-in-the-loop review interrupt node execution."""
-    report = state.get("grooming_report", "Backlog grooming complete.")
-
-    if interactive:
-        user_response = interrupt(report)
-        user_clean = str(user_response).strip().lower()
-        if user_clean in ("", "accept", "yes", "y", "ok", "proceed", "1"):
-            return {
-                "groomer_approved": True,
-                "groomer_feedback": "",
-                "logs": state.get("logs", [])
-                + ["[Human Review] Backlog grooming approved by user."],
-            }
-        else:
-            return {
-                "groomer_approved": False,
-                "groomer_feedback": str(user_response).strip(),
-                "logs": state.get("logs", [])
-                + [f"[Human Review] User provided feedback: {user_response}"],
-            }
-    else:
-        feedback = state.get("groomer_feedback", "")
-        if feedback and not state.get("groomer_approved"):
-            return {
-                "groomer_approved": True,
-                "logs": state.get("logs", [])
-                + ["[Human Review] Feedback incorporated and approved in test mode."],
-            }
-        return {
-            "groomer_approved": True,
-            "groomer_feedback": "",
-            "logs": state.get("logs", [])
-            + ["[Human Review] Auto-accepted in non-interactive mode."],
-        }

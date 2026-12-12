@@ -8,8 +8,6 @@ from graph import (
     build_orchestrator_compiler,
     create_orchestrator_graph,
     get_task_by_id,
-    should_continue_planner,
-    should_continue_reviewer,
     update_task_progress,
 )
 from plan_store import PlanStore
@@ -26,20 +24,19 @@ def _init_git_repo(repo_dir: Path) -> None:
     subprocess.run(["git", "commit", "-m", "Initial commit"], cwd=repo_dir, check=True, capture_output=True)
 
 
-def test_should_continue_routing():
-    """Legacy routing shims delegate to the declarative predicate registry.
+def test_legacy_routing_shims_are_gone():
+    """Routing is declarative; graph.py no longer exposes should_continue_* shims.
 
-    The canonical routing rules now live in ``pipelines/orchestrator.yaml`` and
-    are evaluated by ``dag_schema`` predicates; these shims are thin adapters
-    kept for backward compatibility.  See ``tests/test_dag_schema_routing.py``
-    for the isolated predicate/routing-API tests.
+    The canonical routing rules live in ``pipelines/orchestrator.yaml`` and are
+    evaluated by ``dag_schema`` predicates.  See
+    ``tests/test_dag_schema_routing.py`` for the isolated predicate/routing-API
+    tests.
     """
-    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "APPROVED"}) == "planner"
-    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "REJECTED"}) == "code_writer"
-    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "BLOCKED"}) == END
+    import graph
 
-    assert should_continue_planner({"current_task_id": "task-1", "review_status": "PENDING"}) == "code_writer"
-    assert should_continue_planner({"current_task_id": "", "review_status": "COMPLETED"}) == END
+    assert not hasattr(graph, "should_continue_reviewer")
+    assert not hasattr(graph, "should_continue_planner")
+    assert not hasattr(graph, "should_continue_groomer_review")
 
 
 def test_graph_approval_flow():
