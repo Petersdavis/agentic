@@ -1,0 +1,149 @@
+"""YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / context injection, retry / timeout metadata, and an optional UI
+``layout`` block that is kept separate from execution metadata.
+
+Quick start
+-----------
+.. code-block:: python
+
+    from dag_schema import load_dag, load_dag_with_layout
+
+    dag = load_dag("pipelines/orchestrator.yaml")
+    print(dag.entrypoint, dag.node_ids())
+
+    dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
+    print(layout.nodes["planner"].x)
+
+Modules
+-------
+``types``       normalized dataclasses (``Dag``, ``Node``, ``Edge``, ...)
+``verbs``       built-in verb catalogue + custom node contract
+``conditions``  named predicate registry + safe expression conditions
+``validator``   structural validation of raw YAML documents
+``loader``      YAML -> normalized ``Dag``
+``layout``      UI layout metadata (never mixed into execution metadata)
+"""
+
+from __future__ import annotations
+
+from .conditions import (
+    ConditionError,
+    ConditionKind,
+    PredicateRegistry,
+    classify_condition,
+    compile_expression,
+    default_predicate_registry,
+    evaluate_condition,
+    evaluate_expression,
+    validate_condition,
+)
+from .layout import (
+    EdgeLayout,
+    GroupLayout,
+    Layout,
+    NodeLayout,
+    Viewport,
+    extract_layout,
+    layout_for_dag,
+    merge_layout,
+    strip_layout,
+)
+from .loader import (
+    DagLoadError,
+    build_dag,
+    load_dag,
+    load_dag_with_layout,
+    parse_yaml,
+    read_yaml,
+)
+from .types import (
+    END,
+    SCHEMA_VERSION,
+    START,
+    SUPPORTED_SCHEMA_VERSIONS,
+    ConditionalTransition,
+    ContextInjection,
+    Dag,
+    Edge,
+    GraphMetadata,
+    Node,
+    RetryPolicy,
+    TimeoutPolicy,
+)
+from .validator import (
+    DagValidationError,
+    ValidationIssue,
+    ValidationResult,
+    find_cycles,
+    validate_dag_document,
+)
+from .verbs import (
+    CustomNodeSpec,
+    VerbSpec,
+    get_verb_spec,
+    is_supported_verb,
+    list_verbs,
+    validate_verb_args,
+    verb_catalogue,
+)
+
+__all__ = [
+    # types
+    "END",
+    "START",
+    "SCHEMA_VERSION",
+    "SUPPORTED_SCHEMA_VERSIONS",
+    "ConditionalTransition",
+    "ContextInjection",
+    "Dag",
+    "Edge",
+    "GraphMetadata",
+    "Node",
+    "RetryPolicy",
+    "TimeoutPolicy",
+    # verbs
+    "CustomNodeSpec",
+    "VerbSpec",
+    "get_verb_spec",
+    "is_supported_verb",
+    "list_verbs",
+    "validate_verb_args",
+    "verb_catalogue",
+    # conditions
+    "ConditionError",
+    "ConditionKind",
+    "PredicateRegistry",
+    "classify_condition",
+    "compile_expression",
+    "default_predicate_registry",
+    "evaluate_condition",
+    "evaluate_expression",
+    "validate_condition",
+    # validator
+    "DagValidationError",
+    "ValidationIssue",
+    "ValidationResult",
+    "find_cycles",
+    "validate_dag_document",
+    # loader
+    "DagLoadError",
+    "build_dag",
+    "load_dag",
+    "load_dag_with_layout",
+    "parse_yaml",
+    "read_yaml",
+    # layout
+    "EdgeLayout",
+    "GroupLayout",
+    "Layout",
+    "NodeLayout",
+    "Viewport",
+    "extract_layout",
+    "layout_for_dag",
+    "merge_layout",
+    "strip_layout",
+]

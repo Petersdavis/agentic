@@ -1,0 +1,271 @@
+# Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top level.  UI layout metadata lives only
+# under the `layout:` key and is never read by the runtime.
+schema_version: 1
+
+graph:
+  id: orchestrator
+  name: Agentic Orchestrator
+  description: >-
+    Groom the backlog, plan the next task, write code in an ephemeral
+    worktree, curate memories, then review and either merge or retry.
+  version: "1.0.0"
+  owner: orchestrator
+  tags: [orchestrator, langgraph, migration]
+  state_schema: AgentState
+  checkpointer: memory
+  interactive: true
+  metadata:
+    source: .shared_orchestrator/graph.py
+    migrated_from: create_orchestrator_graph
+    # The orchestrator intentionally contains bounded loops:
+    #   human_review -> groomer (revise proposal)
+    #   reviewer -> code_writer (retry, capped by the 3-attempt circuit breaker)
+    #   reviewer -> planner (next task)
+    # Declaring this keeps cycle detection as a warning instead of an error.
+    allow_cycles: true
+
+entrypoint: groomer
+
+terminal_states:
+  - __end__
+
+nodes:
+  # ---------------------------------------------------------------------
+  # Backlog grooming (custom node: LLM + plan-store side effects)
+  # ---------------------------------------------------------------------
+  - id: groomer
+    custom: groomer
+    label: Backlog Groomer
+    description: >-
+      Pre-flight backlog review: proposes decompositions, flags missing
+      credentials and sanity issues, and writes a grooming report.
+    args:
+      plan_id: "${plan_id}"
+    context:
+      - file: .shared_orchestrator/roles/groomer.md
+        role: system_prompt
+      - state_key: target_task_ids
+        role: context
+        optional: true
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds: 600
+    metadata:
+      legacy_function: groomer_node_exec
+
+  # ---------------------------------------------------------------------
+  # Human-in-the-loop approval of the grooming proposal
+  # ---------------------------------------------------------------------
+  - id: human_review
+    verb: human_review
+    label: Human Review
+    description: Pause the graph and ask the operator to accept or revise the grooming proposal.
+    args:
+      report_state_key: grooming_report
+      approve_state_key: groomer_approved
+    timeout:
+      seconds: 86400
+      on_timeout: rejected
+
+  # ---------------------------------------------------------------------
+  # Task selection / workspace provisioning (custom node)
+  # ---------------------------------------------------------------------
+  - id: planner
+    custom: planner
+    label: Planner
+    description: >-
+      Select the next pending unblocked task, provision an ephemeral git
+      worktree, retrieve memories and infer skills.
+    args:
+      plan_id: "${plan_id}"
+    context:
+      - file: .shared_orchestrator/roles/arch-planner.md
+        role: system_prompt
+      - file: .shared_orchestrator/roles/skills/sqlite.md
+        role: skill
+        optional: true
+    retry:
+      max_attempts: 2
+      backoff_seconds: 2
+      backoff_multiplier: 2.0
+    timeout:
+      seconds: 900
+    metadata:
+      legacy_function: planner_node_exec
+
+  # ---------------------------------------------------------------------
+  # Code writing in the ephemeral worktree (generic verb)
+  # ---------------------------------------------------------------------
+  - id: code_writer
+    verb: workspace_edit
+    label: Code Writer
+    description: Run the coder agent with tools inside the task worktree and validate the result.
+    args:
+      validation_runner: null
+      preserve_on_failure: true
+    context:
+      - file: .shared_orchestrator/roles/code-writer.md
+        role: system_prompt
+      - file: AGENTS.md
+        role: instructions
+      - state_key: memory_context
+        role: memory
+        optional: true
+      - state_key: feedback
+        role: feedback
+        optional: true
+    retry:
+      max_attempts: 3
+      backoff_seconds: 0
+      on_exhausted: blocked
+    timeout:
+      seconds: 3600
+    metadata:
+      legacy_function: code_writer_node_exec
+
+  # ---------------------------------------------------------------------
+  # Memory curation over worker output (custom node)
+  # ---------------------------------------------------------------------
+  - id: memory_agent
+    custom: memory_agent
+    label: Memory Curator
+    description: Parse [MEMORY] candidates from worker logs and create/update memories.
+    args:
+      log_stream: worker.log
+    context:
+      - file: .shared_orchestrator/roles/memory-curator.md
+        role: system_prompt
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds: 300
+    metadata:
+      legacy_function: memory_agent_node_exec
+
+  # ---------------------------------------------------------------------
+  # Review + merge / reject (generic verb)
+  # ---------------------------------------------------------------------
+  - id: reviewer
+    verb: review
+    label: Reviewer
+    description: Inspect diff and validation output, merge on approval, enforce the 3-attempt circuit breaker.
+    args:
+      max_attempts: 3
+      on_blocked: preserve_branch
+    context:
+      - file: .shared_orchestrator/roles/code-reviewer.md
+        role: system_prompt
+      - state_key: diff
+        role: diff
+      - state_key: validation_output
+        role: validation
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds: 1800
+    metadata:
+      legacy_function: reviewer_node_exec
+
+# -------------------------------------------------------------------------
+# Unconditional edges
+# -------------------------------------------------------------------------
+edges:
+  - from: groomer
+    to: human_review
+  - from: code_writer
+    to: memory_agent
+  - from: memory_agent
+    to: reviewer
+
+# -------------------------------------------------------------------------
+# Conditional transitions
+#
+# Both representations are supported:
+#   * named predicate references  -> `condition: groomer_approved`
+#   * small expression strings    -> `condition: "review_status == 'APPROVED'"`
+# -------------------------------------------------------------------------
+conditionals:
+  # should_continue_groomer_review()
+  - from: human_review
+    condition: groomer_approved
+    routes:
+      approved: planner
+      rejected: groomer
+
+  # should_continue_planner()
+  - from: planner
+    condition: plan_exhausted
+    routes:
+      exhausted: __end__
+      has_task: code_writer
+
+  # should_continue_reviewer()
+  - from: reviewer
+    condition: "review_status == 'APPROVED'"
+    routes:
+      "true": planner
+      "false": code_writer
+    default: __end__
+
+# -------------------------------------------------------------------------
+# UI layout metadata — cosmetic only, never read by the runtime.
+# -------------------------------------------------------------------------
+layout:
+  viewport:
+    x: 0
+    y: 0
+    zoom: 1.0
+  groups:
+    grooming:
+      label: Backlog grooming
+      color: "#f5c542"
+    execution:
+      label: Task execution
+      color: "#4c9aff"
+  nodes:
+    groomer:
+      x: 80
+      y: 120
+      group: grooming
+    human_review:
+      x: 320
+      y: 120
+      group: grooming
+    planner:
+      x: 560
+      y: 120
+      group: execution
+    code_writer:
+      x: 800
+      y: 120
+      group: execution
+    memory_agent:
+      x: 1040
+      y: 120
+      group: execution
+    reviewer:
+      x: 1280
+      y: 120
+      group: execution
+  edges:
+    - from: groomer
+      to: human_review
+      style: solid
+    - from: human_review
+      to: groomer
+      style: dashed
+      color: "#d9534f"
+    - from: reviewer
+      to: code_writer
+      style: dashed
+      color: "#d9534f"
+  metadata:
+    editor: dag-editor
+    revision: 1
