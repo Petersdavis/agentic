@@ -1,0 +1,366 @@
+# YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that reproduces the current orchestrator flow lives
+at [`pipelines/orchestrator.yaml`](../pipelines/orchestrator.yaml).
+
+---
+
+## 1. Document shape
+
+```yaml
+schema_version: 1          # required, integer, currently only 1
+graph: {...}               # required, execution metadata
+entrypoint: groomer        # required, node id
+nodes: [...]               # required, list of node definitions
+edges: [...]               # optional, unconditional transitions
+conditionals: [...]        # optional, conditional transitions
+terminal_states: [...]     # optional, node ids that end the run
+layout: {...}              # optional, UI-only metadata (never executed)
+```
+
+Unknown keys at any level are rejected by the validator, so typos fail loudly
+instead of being silently ignored.
+
+### `schema_version`
+
+Explicit and required. `dag_schema.types.SUPPORTED_SCHEMA_VERSIONS` lists the
+versions the runtime understands (`(1,)` today). Loading a document with an
+unsupported version is a validation error.
+
+### `graph` — execution metadata
+
+| key            | type    | default        | meaning |
+|----------------|---------|----------------|---------|
+| `id`           | string  | `pipeline`     | stable pipeline identifier |
+| `name`         | string  | –              | human-readable name |
+| `description`  | string  | –              | free-form description |
+| `version`      | string  | –              | pipeline revision (independent of `schema_version`) |
+| `owner`        | string  | –              | owning role/team |
+| `tags`         | list    | `[]`           | searchable tags |
+| `state_schema` | string  | `AgentState`   | runtime state TypedDict name |
+| `checkpointer` | string  | `memory`       | `memory` \| `none` \| `sqlite` |
+| `interactive`  | bool    | `false`        | enables human-in-the-loop interrupts |
+| `metadata`     | mapping | `{}`           | escape hatch for runtime flags |
+
+`graph.metadata.allow_cycles: true` opts a pipeline into *bounded* loops (see
+§6). Without it, any cycle in the execution graph is a hard validation error.
+
+---
+
+## 2. Nodes
+
+Every node declares **exactly one** of `verb` (generic) or `custom` (escape
+hatch).
+
+```yaml
+- id: code_writer            # required, unique, not "__end__"/"__start__"
+  verb: workspace_edit       # generic verb (mutually exclusive with `custom`)
+  label: Code Writer         # optional display label
+  description: ...           # optional
+  args: {...}                # verb-specific arguments (validated per verb)
+  context: [...]             # extra context injection (see §4)
+  retry: {...}               # retry metadata (see §5)
+  timeout: {...}             # timeout metadata (see §5)
+  terminal: false            # optional; marks the node as a terminal state
+  metadata: {...}            # free-form, ignored by the runtime
+```
+
+### 2.1 Generic verbs
+
+A verb is the reusable behaviour a node performs. The runtime understands a
+small closed set; anything else must be a custom node.
+
+| verb             | purpose | required `args` | optional `args` |
+|------------------|---------|-----------------|-----------------|
+| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools` |
+| `memory_lookup`  | retrieve relevant memories for the current task into state | – | `top_k`, `min_similarity`, `project`, `output_state_key` |
+| `sql_query`      | run a SQL statement against the orchestrator SQLite store | `statement` | `mode` (`read`/`write`), `params`, `output_state_key` |
+| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure` |
+| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked` |
+| `route`          | pure routing node, no side effects | – | – |
+| `human_review`   | human-in-the-loop interrupt | – | `report_state_key`, `approve_state_key` |
+| `skill_lookup`   | infer curated skills for the current task into state | – | `skills_dir`, `output_state_key` |
+
+The machine-readable contract (inputs, outputs, required/optional args) is
+exposed by `dag_schema.verbs.verb_catalogue()` and enforced by the validator:
+unknown verbs and unknown/missing `args` keys are rejected.
+
+### 2.2 Custom nodes
+
+When no generic verb fits, a node names a registered custom implementation:
+
+```yaml
+- id: planner
+  custom: planner            # key in the custom-node registry
+  args:
+    plan_id: "${plan_id}"
+```
+
+The registry maps the YAML name to a callable (dotted import path or a
+runtime-registered function) via `dag_schema.verbs.CustomNodeSpec`:
+
+```python
+CustomNodeSpec(
+    name="planner",
+    callable_path="nodes.planner:planner_node_exec",
+    inputs=("tasks", "target_task_ids"),
+    outputs=("current_task_id", "workspace_path"),
+)
+```
+
+When the loader is given `custom_nodes=...`, unknown `custom:` references are
+rejected at validation time. Custom nodes are the intended home for
+special-purpose logic (backlog grooming, task selection, memory curation) that
+would otherwise be forced into an awkward generic shape.
+
+---
+
+## 3. Edges and conditional transitions
+
+### 3.1 Unconditional edges
+
+```yaml
+edges:
+  - from: code_writer
+    to: memory_agent
+  - from: memory_agent
+    to: reviewer
+```
+
+`to` may be `END` / `end` / `__end__` to terminate the run.
+
+### 3.2 Conditional transitions — the pinned decision
+
+**Decision: the schema supports *both* named predicate references and small
+expression strings, and auto-detects which one is used.**
+
+```yaml
+conditionals:
+  # (a) named predicate reference
+  - from: human_review
+    condition: groomer_approved
+    routes:
+      approved: planner
+      rejected: groomer
+
+  # (b) small expression string
+  - from: reviewer
+    condition: "review_status == 'APPROVED'"
+    routes:
+      "true": planner
+      "false": code_writer
+    default: __end__
+```
+
+Detection rule (`dag_schema.conditions.classify_condition`): a condition is a
+**named predicate** when it matches `^[A-Za-z_][A-Za-z0-9_]*$` and is not a
+reserved literal (`true`/`false`/`none`). Everything else is parsed as an
+**expression**.
+
+#### Named predicates (recommended for anything non-trivial)
+
+Predicates are plain `state -> route_key` callables registered in a
+`PredicateRegistry`. They are unit-testable in isolation, cannot be typo'd into
+a silent no-op (unknown names are validation errors), and keep routing logic
+out of YAML strings.
+
+The default registry mirrors the current orchestrator helpers:
+
+| predicate          | mirrors | route keys |
+|--------------------|---------|------------|
+| `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
+| `review_rejected`  | `should_continue_reviewer()` | `rejected` / `not_rejected` |
+| `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
+| `has_current_task` | `should_continue_planner()`  | `has_task` / `no_task` |
+| `plan_exhausted`   | `should_continue_planner()`  | `exhausted` / `has_task` |
+| `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
+
+#### Expression strings (for simple, local checks)
+
+Expressions are parsed with `ast` and evaluated against the state dict with a
+strict allow-list:
+
+* allowed: comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`,
+  `is`, `is not`), boolean ops (`and`, `or`, `not`), literals, tuples/lists/sets,
+  bare state names, and `state.get(key[, default])`.
+* rejected: attribute access other than `.get`, any other call, lambdas,
+  comprehensions, imports, and expressions longer than 400 characters.
+
+Expression conditions return the route keys `"true"` / `"false"`.
+
+#### Route resolution
+
+`routes` maps a route key to a target node id (or `END`). Route keys are
+normalized (`True`/`"yes"` → `"true"`, `False`/`"no"` → `"false"`). If a
+predicate returns a key that is not in `routes`, the transition's `default`
+target is used; if there is no `default`, the run ends.
+
+---
+
+## 4. Node arguments and context injection
+
+`args` are verb-specific (validated against the verb contract). `context`
+declares extra payloads injected into the node's prompt/execution:
+
+```yaml
+context:
+  - file: .shared_orchestrator/roles/code-writer.md   # inline a file
+    role: system_prompt
+  - file: AGENTS.md
+    role: instructions
+  - text: "Free-form context block"                   # literal text
+    role: context
+  - state_key: memory_context                         # read from runtime state
+    role: memory
+    optional: true
+```
+
+Exactly one of `file`, `text` or `state_key` must be set per entry. `role`
+labels the payload for the prompt builder; `optional: true` means a missing
+file/state key is not an error. This is how `soul.md`, `skills.md`, role
+prompts, memory blocks and reviewer feedback reach a node without hard-coding
+them in Python.
+
+---
+
+## 5. Retry and timeout metadata
+
+```yaml
+retry:
+  max_attempts: 3          # integer >= 1
+  backoff_seconds: 2       # number
+  backoff_multiplier: 2.0  # number
+  on_exhausted: blocked    # route key taken when retries are exhausted
+
+timeout:
+  seconds: 3600            # positive number, required
+  on_timeout: abort        # route key taken on timeout
+```
+
+Both blocks are optional. `on_exhausted` / `on_timeout` are route keys resolved
+against the node's outgoing transitions by the compiler.
+
+---
+
+## 6. Terminal states and cycles
+
+`terminal_states` lists node ids that end the run; `__end__` is always
+implicitly terminal and may be used directly as an edge/route target.
+
+The validator rejects cycles in the execution graph by default. Pipelines with
+intentional bounded loops (the orchestrator's `reviewer → code_writer` retry and
+`human_review → groomer` revision loops) opt in with:
+
+```yaml
+graph:
+  metadata:
+    allow_cycles: true
+```
+
+Cycles then become warnings, and the compiler is responsible for enforcing
+retry limits at runtime.
+
+---
+
+## 7. UI layout metadata is separate from execution metadata
+
+The optional top-level `layout` block is **cosmetic only**. It is stripped by
+`dag_schema.loader.build_dag()` and never appears in the normalized `Dag`, so
+execution semantics cannot depend on canvas coordinates.
+
+```yaml
+layout:
+  viewport: {x: 0, y: 0, zoom: 1.0}
+  groups:
+    execution: {label: "Task execution", color: "#4c9aff"}
+  nodes:
+    planner: {x: 560, y: 120, group: execution}
+  edges:
+    - {from: reviewer, to: code_writer, style: dashed, color: "#d9534f"}
+  metadata:
+    editor: dag-editor
+    revision: 1
+```
+
+Helpers in `dag_schema.layout`:
+
+* `extract_layout(doc)` → `Layout` (nodes, edges, groups, viewport, metadata)
+* `merge_layout(doc, layout)` → document with the layout re-attached
+* `strip_layout(doc)` → document without the layout block
+* `layout_for_dag(dag, layout=None)` → layout covering every node (auto-places
+  missing nodes left-to-right)
+
+The frontend save format is the same mapping; the backend re-validates the
+whole document (including `layout`) before persisting.
+
+---
+
+## 8. Python API
+
+```python
+from dag_schema import (
+    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
+    default_predicate_registry, verb_catalogue, evaluate_condition,
+)
+
+dag = load_dag("pipelines/orchestrator.yaml", registry=default_predicate_registry())
+dag.entrypoint            # "groomer"
+dag.node_ids()            # ("groomer", "human_review", ...)
+dag.node("reviewer").verb # "review"
+dag.conditionals_from("reviewer")[0].routes
+
+dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
+layout.nodes["planner"].x
+
+result = validate_dag_document(raw_doc, registry=default_predicate_registry())
+if not result.ok:
+    print(result.format())   # actionable, path-prefixed errors
+```
+
+---
+
+## 9. How to add a new generic verb or custom node
+
+**New generic verb** (only when it is genuinely reusable):
+
+1. Add the name + description to `VERB_DESCRIPTIONS` in
+   `.shared_orchestrator/dag_schema/verbs.py`.
+2. Declare `VERB_REQUIRED_ARGS`, `VERB_OPTIONAL_ARGS`, `VERB_INPUTS` and
+   `VERB_OUTPUTS` for it.
+3. Implement the runtime handler in the compiler/executor (Task 4).
+4. Add a test in `tests/test_dag_schema_verbs.py`.
+
+**New custom node** (for special-purpose logic):
+
+1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime.
+2. Reference it from YAML with `custom: <name>`.
+3. Pass the registry to `load_dag(..., custom_nodes=...)` so unknown names are
+   rejected early.
+
+---
+
+## 10. Validation error reference
+
+`validate_dag_document()` returns a `ValidationResult` whose issues carry a
+JSON-pointer-ish `path` (e.g. `$.nodes[2].args`, `$.conditionals[0].routes.true`).
+Common errors:
+
+| message | cause |
+|---|---|
+| `required key is missing` | missing `schema_version`/`graph`/`entrypoint`/`nodes` |
+| `unsupported schema version N` | `schema_version` not in `SUPPORTED_SCHEMA_VERSIONS` |
+| `duplicate node id 'x'` | two nodes share an id |
+| `node must declare either 'verb' or 'custom'` | neither set |
+| `unknown verb 'x'` | verb not in the catalogue |
+| `verb 'x' requires arg 'y'` | missing required `args` key |
+| `unknown custom node 'x'` | `custom:` not in the registry |
+| `unknown target node 'x'` | edge/route points at a missing node |
+| `Unknown predicate 'x'` | named condition not registered |
+| `only '.get(...)' calls are allowed` | unsafe expression |
+| `execution graph contains a cycle` | cycle without `allow_cycles: true` |
+| `layout references unknown node 'x'` | stale UI metadata |
