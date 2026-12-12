@@ -8757,3 +8757,4232 @@ from models import get_model_for_role, load_role_prompt
 from workspace import EphemeralWorkspace, WorkspaceManager
 
 t
+[2026-12-12 15:07:58] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+"""Human-in-the-Loop Backlog Groomer implementation."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from langgraph.types import interrupt
+
+from config import config
+from models import get_m
+[2026-12-12 15:07:59] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+37:class MemoryEmbedder(Protocol):
+44:    def embed_query(self, text: str) -> List[float]: ...
+46:    def embed_passage(self, text: str) -> List[float]: ...
+48:    def embed_passages(self, texts: Sequence[str]) -> List[List[float]]: ...
+51:def _cpu_supports_avx512_vnni() -> bool:
+63:class E5
+[2026-12-12 15:08:01] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+def groomer_node_exec(
+    state: AgentState,
+    plan_id: str,
+    telemetry: Optional[Any] = None,
+    store: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Pre-flight backlog groomer node execution."""
+    # If looping back with prior proposed plan and human feedback, apply approved pl
+[2026-12-12 15:08:01] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+193:def code_writer_node_exec(
+194-    state: AgentState,
+195-    repo_root: Path,
+196-    plan_id: str,
+197-    workspace_manager: WorkspaceManager,
+198-    validation_runner: Optional[Any] = None,
+199-    telemetry: Optional[Any] = None,
+200-    store: Optional[Any] = None,
+201-) -> Dict[s
+[2026-12-12 15:08:03] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+74-            )
+75-        for r in repair_report["deps_remapped"]:
+76-            repair_logs.append(
+77-                f"[Planner] Remapped dependency '{r['from']}' -> '{r['to']}' for task '{r['task']}'."
+78-            )
+79-        for r in repair_report["deps_dropped"]:
+80-
+[2026-12-12 15:08:04] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"review_status": "COMPLETED",
+            "logs": state.get("logs", [])
+            + repair_logs
+            + ["No pending unblocked tasks found."],
+        }
+
+    task_id = selected_task["id"]
+    task_spec = read_task_spec(task_id, plan_id, store=store)
+    if not task_spec.get("requirem
+[2026-12-12 15:08:06] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"current_task": task_spec,
+        "workspace_path": str(ws.worktree_path),
+        "workspace_branch": ws.branch_name,
+        "base_branch": ws.base_branch,
+        "attempt_count": 0,
+        "review_status": "PENDING",
+        "feedback": "",
+        "retrieved_memories": retrieved_memor
+[2026-12-12 15:08:08] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+merge_summary = workspace_manager.merge_and_teardown(ws)
+            logs.append(f"[Reviewer] {merge_summary}")
+        except Exception as e:
+            logs.append(f"[Reviewer] Merge failed: {str(e)}")
+            review_passed = False
+            feedback = f"Git merge failed: {str(e)}"
+[2026-12-12 15:08:10] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+699:    def retrieve_for_task(
+700-        self,
+701-        task_spec: Dict[str, Any],
+702-        *,
+703-        project: str = "default",
+704-        top_k: int = 5,
+705-        min_similarity: float = 0.75,
+706-    ) -> List[Dict[str, Any]]:
+707-        """Orchestrator-level retrieval of
+[2026-12-12 15:08:11] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Model provider harness and role prompt engine for LangGraph agents."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Dict, List, Optional
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import S
+[2026-12-12 15:08:14] [WORKER] [Tool Call 16] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_plan.md, graph.py, main.py, nodes, state, tests
+  design. [~] (in_progress) Decide schema design: conditional routing representation (named predicates + expression strings), verb set, custom node escape hatch, UI layout separation
+  stu
+[2026-12-12 15:08:22] [WORKER] [Tool Call 17] write_file -> Successfully wrote 10569 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/types.py'.
+[2026-12-12 15:08:29] [WORKER] [Tool Call 18] write_file -> Successfully wrote 7661 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/verbs.py'.
+[2026-12-12 15:08:39] [WORKER] [Tool Call 19] write_file -> Successfully wrote 13565 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/conditions.py'.
+[2026-12-12 15:08:53] [WORKER] [Tool Call 20] write_file -> Successfully wrote 23476 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:08:59] [WORKER] [Tool Call 21] write_file -> Successfully wrote 8708 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/loader.py'.
+[2026-12-12 15:09:06] [WORKER] [Tool Call 22] write_file -> Successfully wrote 8302 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/layout.py'.
+[2026-12-12 15:09:09] [WORKER] [Tool Call 23] write_file -> Successfully wrote 3360 characters to '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:09:12] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+('human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit')
+('groomer_approved', 'has_current_task', 'plan_exhausted', 'review_approved', 'review_blocked', 'review_rejected')
+ConditionKind(kind='predicate', value='review_approved') Condit
+[2026-12-12 15:09:13] [WORKER] [Tool Call 25] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/conditions.py'.
+[2026-12-12 15:09:15] [WORKER] [Tool Call 26] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/conditions.py'.
+[2026-12-12 15:09:18] [WORKER] [Tool Call 27] execute_command -> STDERR:
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    print(d.evaluate_expression("state.get('x', 3) == 3", {}))
+          ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/conditions.
+[2026-12-12 15:09:19] [WORKER] [Tool Call 28] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/conditions.py'.
+[2026-12-12 15:09:21] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+true
+false
+true
+rejected: __import__("os") -> only '.get(...)' calls are allowed in condition expressions
+rejected: a.b -> disallowed attribute access '.b' in condition expression
+rejected: lambda: 1 -> disallowed syntax in condition expression: Lambda
+rejected: [x for x in y] -> disallowed
+[2026-12-12 15:09:28] [WORKER] [Tool Call 30] write_file -> Successfully wrote 7607 characters to '/home/pdavis/dev/agentic/worktrees/task_1/pipelines/orchestrator.yaml'.
+[2026-12-12 15:09:30] [WORKER] [Tool Call 31] execute_command -> STDERR:
+Traceback (most recent call last):
+  File "<string>", line 6, in <module>
+    dag, layout = load_dag_with_layout('pipelines/orchestrator.yaml', registry=default_predicate_registry(), custom_nodes=customs)
+                  ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-12 15:09:32] [WORKER] [Tool Call 32] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/types.py'.
+[2026-12-12 15:09:34] [WORKER] [Tool Call 33] replace_file_content -> Error executing tool 'replace_file_content': 2 validation errors for replace_file_content
+target_content
+  Field required [type=missing, input_value={'path': '/home/pdavis/de...oin(cycle),\n        )'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing
+rep
+[2026-12-12 15:09:36] [WORKER] [Tool Call 34] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:09:37] [WORKER] [Tool Call 35] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_1/pipelines/orchestrator.yaml'.
+[2026-12-12 15:09:39] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+groomer ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+('__end__',)
+ConditionalTransition(source='human_review', condition='groomer_approved', routes={'approved': 'planner', 'rejected': 'groomer'}, default=None)
+ConditionalTransition(source='planner', condi
+[2026-12-12 15:09:42] [WORKER] [Tool Call 37] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_plan.md, graph.py, main.py, nodes, state, tests
+  design. [x] (completed) Decide schema design: conditional routing representation (named predicates + expression strings), verb set, custom node escape hatch, UI layout separation
+  stub-
+[2026-12-12 15:09:44] [WORKER] [Tool Call 38] write_file -> Successfully wrote 1392 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/dag_schema_conftest.py'.
+[2026-12-12 15:09:46] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.
+[2026-12-12 15:09:48] [WORKER] [Tool Call 40] write_file -> Successfully wrote 1392 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/dag_schema_fixtures.py'.
+[2026-12-12 15:09:51] [WORKER] [Tool Call 41] write_file -> Successfully wrote 2988 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/test_dag_schema_verbs.py'.
+[2026-12-12 15:09:56] [WORKER] [Tool Call 42] write_file -> Successfully wrote 6671 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/test_dag_schema_conditions.py'.
+[2026-12-12 15:10:03] [WORKER] [Tool Call 43] write_file -> Successfully wrote 11272 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/test_dag_schema_validator.py'.
+[2026-12-12 15:10:12] [WORKER] [Tool Call 44] write_file -> Successfully wrote 12291 characters to '/home/pdavis/dev/agentic/worktrees/task_1/tests/test_dag_schema_loader.py'.
+[2026-12-12 15:10:15] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+ERROR tests/test_dag_schema_validator.py::test_edge_to_end_marker_allowed
+ERROR tests/test_dag_schema_validator.py::test_entrypoint_must_exist
+ERROR tests/test_dag_schema_validator.py::test_terminal_state_must_exist
+ERROR tests/test_dag_schema_validator.py::test_conditional_unknown_condition
+[2026-12-12 15:10:18] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+_______________ ERROR at setup of test_minimal_document_is_valid _______________
+file /home/pdavis/dev/agentic/worktrees/task_1/tests/test_dag_schema_validator.py, line 22
+  def test_minimal_document_is_valid(minimal_doc, registry):
+E       fixture 'minimal_doc' not found
+>       available f
+[2026-12-12 15:10:22] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+........................................................................ [ 65%]
+......................................                                   [100%]
+110 passed in 0.30s
+
+EXIT CODE: 0
+[2026-12-12 15:10:35] [WORKER] [Tool Call 48] write_file -> Successfully wrote 13816 characters to '/home/pdavis/dev/agentic/worktrees/task_1/docs/dag_schema.md'.
+[2026-12-12 15:11:00] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+# Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_
+[2026-12-12 15:11:29] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:11:37] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+........................................................................ [ 62%]
+............................................                             [100%]
+116 passed in 3.73s
+---
+compiled-ok
+
+EXIT CODE: 0
+[2026-12-12 15:11:40] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/__init__.py possibly unused: ['annotations']
+.shared_orchestrator/dag_schema/verbs.py possibly unused: ['annotations', 'Optional']
+.shared_orchestrator/dag_schema/validator.py possibly unused: ['annotations', 'normalize_route_key']
+.shared_orchestrator/dag_sch
+[2026-12-12 15:11:42] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/validator.py:31:from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+.shared_orchestrator/dag_schema/validator.py:134:def _require_mapping(value: Any, path: str, result: ValidationResult) -> Optional[Mapping[str, Any]]:
+.shared_orchestra
+[2026-12-12 15:11:45] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+........................................................................ [ 65%]
+......................................                                   [100%]
+110 passed in 0.32s
+
+EXIT CODE: 0
+[2026-12-12 15:11:47] [WORKER] [Tool Call 55] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_plan.md, graph.py, main.py, nodes, state, tests
+  design. [x] (completed) Decide schema design: conditional routing representation (named predicates + expression strings), verb set, custom node escape hatch, UI layout separation
+  stub-
+[2026-12-12 15:11:49] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+A  .shared_orchestrator/dag_schema/__init__.py
+A  .shared_orchestrator/dag_schema/conditions.py
+A  .shared_orchestrator/dag_schema/layout.py
+A  .shared_orchestrator/dag_schema/loader.py
+A  .shared_orchestrator/dag_schema/types.py
+A  .shared_orchestrator/dag_schema/validator.py
+A  .shared_orc
+[2026-12-12 15:11:52] [WORKER] [Tool Call 57] git_commit -> Successfully committed: [task/task_1 6577bb1] feat(dag-schema): define YAML DAG pipeline schema v1
+ 14 files changed, 3873 insertions(+)
+ create mode 100644 .shared_orchestrator/dag_schema/__init__.py
+ create mode 100644 .shared_orchestrator/dag_schema/conditions.py
+ create mode 100644 .shared_orche
+[2026-12-12 15:11:56] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+6577bb1 feat(dag-schema): define YAML DAG pipeline schema v1
+8b92b1c chore(plan): start task 'task_1'
+......................................                                   [100%]
+110 passed in 0.27s
+
+EXIT CODE: 0
+[2026-12-12 15:11:58] [WORKER] [Tool Call 59] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_plan.md, graph.py, main.py, nodes, state, tests
+  design. [x] (completed) Decide schema design: conditional routing representation (named predicates + expression strings), verb set, custom node escape hatch, UI layout separation
+  stub-
+[2026-12-12 15:12:02] [WORKER] Attempt 1 completed for 'task_1'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+Now I have a clear picture. Let me set up the todo list.
+
+Now the verbs registry (stub first, then implement):
+
+Now the conditions module (the pinned decision):
+
+Now the validator:
+
+Now the loader (raw YAML → normalized `Dag`):
+
+N
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+new file mode 100644
+index 0000000..6a0394a
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -0,0 +1,149 @@
++"""YAML DAG schema for the agentic orchestrator pipeline.
++
++This package defines the *canonical* pipeline format: a YAML document that
++describes graph metadata, a schema version, an entrypoint, nodes (generic
++verbs or custom nodes), edges, conditional transitions, terminal states, node
++arguments / context injection, retry / timeout metadata, and an optional UI
++``layout`` block that is kept separate from execution metadata.
++
++Quick start
++-----------
++.. code-block:: python
++
++    from dag_schema import load_dag, load_dag_with_layout
++
++    dag = load_dag("pipelines/orchestrator.yaml")
++    print(dag.entrypoint, dag.node_ids())
++
++    dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
++    print(layout.nodes["planner"].x)
++
++Modules
++-------
++``types``       normalized dataclasses (``Dag``, ``Node``, ``Edge``, ...)
++``verbs``       built-in verb catalogue + custom node contract
++``conditions``  named predicate registry + safe expression conditions
++``validator``   structural validation of raw YAML documents
++``loader``      YAML -> normalized ``Dag``
++``layout``      UI layout metadata (never mixed into execution metadata)
++"""
++
++from __future__ import annotations
++
++from .conditions import (
++    ConditionError,
++    ConditionKind,
++    PredicateRegistry,
++    classify_condition,
++    compile_expression,
++    default_predicate_registry,
++    evaluate_condition,
++    evaluate_expression,
++    validate_condition,
++)
++from .layout import (
++    EdgeLayout,
++    GroupLayout,
++    Layout,
++    NodeLayout,
++    Viewport,
++    extract_layout,
++    layout_for_dag,
++    merge_layout,
++    strip_layout,
++)
++from .loader import (
++    DagLoadError,
++    build_dag,
++    load_dag,
++    load_dag_with_layout,
++    parse_yaml,
++    read_yaml,
++)
++from .types import (
++    END,
++    SCHEMA_VERSION,
++    START,
++    SUPPORTED_SCHEMA_VERSIONS,
++    ConditionalTransition,
++    ContextInjection,
++    Dag,
++    Edge,
++    GraphMetadata,
++    Node,
++    RetryPolicy,
++    TimeoutPolicy,
++)
++from .validator import (
++    DagValidationError,
++    ValidationIssue,
++    ValidationResult,
++    find_cycles,
++    validate_dag_document,
++)
++from .verbs import (
++    CustomNodeSpec,
++    VerbSpec,
++    get_verb_spec,
++    is_supported_verb,
++    list_verbs,
++    validate_verb_args,
++    verb_catalogue,
++)
++
++__all__ = [
++    # types
++    "END",
++    "START",
++    "SCHEMA_VERSION",
++    "SUPPORTED_SCHEMA_VERSIONS",
++    "ConditionalTransition",
++    "ContextInjection",
++    "Dag",
++    "Edge",
++    "GraphMetadata",
++    "Node",
++    "RetryPolicy",
++    "TimeoutPolicy",
++    # verbs
++    "CustomNodeSpec",
++    "VerbSpec",
++    "get_verb_spec",
++    "is_supported_verb",
++    "list_verbs",
++    "validate_verb_args",
++    "verb_catalogue",
++    # conditions
++    "ConditionError",
++    "ConditionKind",
++    "PredicateRegistry",
++    "classify_condition",
++    "compile_expression",
++    "default_predicate_registry",
++    "evaluate_condition",
++    "evaluate_expression",
++    "validate_condition",
++    # validator
++    "DagValidationError",
++    "ValidationIssue",
++    "ValidationResult",
++    "find_cycles",
++    "validate_dag_document",
++    # loader
++    "DagLoadError",
++    "build_dag",
++    "load_dag",
++    "load_dag_with_layout",
++    "parse_yaml",
++    "read_yaml",
++    # layout
++    "EdgeLayout",
++    "GroupLayout",
++    "Layout",
++    "NodeLayout",
++    "Viewport",
++    "extract_layout",
++    "layout_for_dag",
++    "merge_layout",
++    "strip_layout",
++]
+diff --git a/.shared_orchestrator/dag_schema/conditions.py b/.shared_orchestrator/dag_schema/conditions.py
+new file mode 100644
+index 0000000..71d3556
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/conditions.py
+@@ -0,0 +1,384 @@
++"""Conditional routing: named predicate references *and* small expression strings.
++
++Pinned decision
++---------------
++The YAML schema supports **both** representations and auto-detects which one a
++``condition`` string uses:
++
++1. **Named predicate reference** — a bare identifier such as
++   ``review_approved``.  Predicates are registered in a
++   :class:`PredicateRegistry` and are plain ``state -> route_key`` callables.
++   This is the recommended form for anything non-trivial because it is
++   testable in isolation and cannot be typo'd into a silent no-op.
++
++2. **Small expression string** — a restricted boolean expression such as
++   ``review_status == 'APPROVED'`` or
++   ``current_task_id != '' and review_status not in ('COMPLETED', 'STALLED')``.
++   Expressions are parsed with :mod:`ast` and evaluated against the state dict
++   with a strict allow-list (comparisons, boolean ops, ``in``/``not in``,
++   literals, names, ``.get`` on names).  No attribute access, no calls other
++   than ``.get``, no comprehensions, no lambdas.
++
++Both forms return a *route key* (a string).  Expression conditions return
++``"true"``/``"false"``.  The route key is then looked up in the transition's
++``routes`` mapping to find the target node id.
++
++Detection rule: a condition is a *named reference* when it matches
++``^[A-Za-z_][A-Za-z0-9_]*$`` **and** is not a reserved literal
++(``true``/``false``/``none``).  Everything else is parsed as an expression.
++"""
++
++from __future__ import annotations
++
++import ast
++import re
++from dataclasses import dataclass
++from typing import Any, Callable, Dict, Mapping, Optional, Tuple
++
++#: Regex matching a bare identifier (a candidate named predicate reference).
++_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
++
++#: Identifiers that are literals, not predicate names.
++_RESERVED_LITERALS = {"true", "false", "none", "null"}
++
++#: Route keys produced by expression conditions.
++EXPRESSION_TRUE = "true"
++EXPRESSION_FALSE = "false"
++
++#: Maximum length of an expression string (keeps conditions "small").
++MAX_EXPRESSION_LENGTH = 400
++
++#: AST node types permitted inside an expression.
++_ALLOWED_AST_NODES: Tuple[type, ...] = (
++    ast.Expression,
++    ast.BoolOp,
++    ast.And,
++    ast.Or,
++    ast.UnaryOp,
++    ast.Not,
++    ast.USub,
++    ast.Compare,
++    ast.Eq,
++    ast.NotEq,
++    ast.Lt,
++    ast.LtE,
++    ast.Gt,
++    ast.GtE,
++    ast.In,
++    ast.NotIn,
++    ast.Is,
++    ast.IsNot,
++    ast.Name,
++    ast.Load,
++    ast.Constant,
++    ast.Tuple,
++    ast.List,
++    ast.Set,
++    ast.Call,
++    ast.Attribute,
++    ast.keyword,
++)
++
++#: The only attribute name callable from an expression.
++_ALLOWED_ATTRIBUTE = "get"
++
++#: The only callable name permitted in an expression.
++_ALLOWED_CALLABLE = "get"
++
++
++class ConditionError(ValueError):
++    """Raised when a condition string is malformed or unsafe."""
++
++
++@dataclass(frozen=True)
++class ConditionKind:
++    """Classification of a condition string."""
++
++    kind: str  # "predicate" | "expression"
++    value: str
++
++
++def classify_condition(condition: str) -> ConditionKind:
++    """Return whether ``condition`` is a named predicate or an expression."""
++    if not isinstance(condition, str) or not condition.strip():
++        raise ConditionError("condition must be a non-empty string")
++    text = condition.strip()
++    if _IDENTIFIER_RE.match(text) and text.lower() not in _RESERVED_LITERALS:
++        return ConditionKind(kind="predicate", value=text)
++    return ConditionKind(kind="expression", value=text)
++
++
++# ---------------------------------------------------------------------------
++# Predicate registry
++# ---------------------------------------------------------------------------
++PredicateFn = Callable[[Mapping[str, Any]], str]
++
++
++class PredicateRegistry:
++    """Registry of named routing predicates.
++
++    A predicate receives the current state mapping and returns a route key
++    (a string).  Predicates must be deterministic and side-effect free.
++    """
++
++    def __init__(self, predicates: Optional[Mapping[str, PredicateFn]] = None) -> None:
++        self._predicates: Dict[str, PredicateFn] = dict(predicates or {})
++
++    def register(self, name: str, fn: PredicateFn) -> None:
++        if not _IDENTIFIER_RE.match(name):
++            raise ConditionError(f"predicate name {name!r} is not a valid identifier")
++        if name.lower() in _RESERVED_LITERALS:
++            raise ConditionError(f"predicate name {name!r} is a reserved literal")
++        self._predicates[name] = fn
++
++    def register_many(self, mapping: Mapping[str, PredicateFn]) -> None:
++        for name, fn in mapping.items():
++            self.register(name, fn)
++
++    def has(self, name: str) -> bool:
++        return name in self._predicates
++
++    def names(self) -> Tuple[str, ...]:
++        return tuple(sorted(self._predicates))
++
++    def get(self, name: str) -> PredicateFn:
++        try:
++            return self._predicates[name]
++        except KeyError:
++            raise ConditionError(
++                f"Unknown predicate {name!r}. Registered predicates: {list(self.names())}"
++            ) from None
++
++    def evaluate(self, name: str, state: Mapping[str, Any]) -> str:
++        result = self.get(name)(state)
++        if not isinstance(result, str):
++            raise ConditionError(
++                f"predicate {name!r} returned {type(result).__name__}, expected str route key"
++            )
++        return result
++
++
++# ---------------------------------------------------------------------------
++# Expression conditions
++# ---------------------------------------------------------------------------
++def _validate_ast(tree: ast.AST) -> None:
++    for node in ast.walk(tree):
++        if not isinstance(node, _ALLOWED_AST_NODES):
++            raise ConditionError(
++                f"disallowed syntax in condition expression: {type(node).__name__}"
++            )
++        if isinstance(node, ast.Attribute) and node.attr != _ALLOWED_ATTRIBUTE:
++            raise ConditionError(
++                f"disallowed attribute access '.{node.attr}' in condition expression"
++            )
++        if isinstance(node, ast.Call):
++            func = node.func
++            if not (isinstance(func, ast.Attribute) and func.attr == _ALLOWED_CALLABLE):
++                raise ConditionError(
++                    "only '.get(...)' calls are allowed in condition expressions"
++                )
++            if len(node.args) > 2:
++                raise ConditionError(
++                    "'.get(...)' in conditions accepts at most 2 positional args"
++                )
++            for kw in node.keywords:
++                if kw.arg not in {"key", "default"}:
++                    raise ConditionError(
++                        "'.get(...)' in conditions accepts only 'key' and 'default'"
++                    )
++
++
++def compile_expression(condition: str) -> ast.Expression:
++    """Parse and validate an expression condition, returning its AST."""
++    text = condition.strip()
++    if len(text) > MAX_EXPRESSION_LENGTH:
++        raise ConditionError(
++            f"condition expression too long ({len(text)} > {MAX_EXPRESSION_LENGTH} chars); "
++            "use a named predicate instead"
++        )
++    try:
++        tree = ast.parse(text, mode="eval")
++    except SyntaxError as exc:
++        raise ConditionError(f"invalid condition expression {condition!r}: {exc.msg}") from None
++    _validate_ast(tree)
++    return tree
++
++
++def _eval_node(node: ast.AST, state: Mapping[str, Any]) -> Any:
++    if isinstance(node, ast.Expression):
++        return _eval_node(node.body, state)
++    if isinstance(node, ast.Constant):
++        return node.value
++    if isinstance(node, ast.Name):
++        if node.id in {"true", "True"}:
++            return True
++        if node.id in {"false", "False"}:
++            return False
++        if node.id in {"none", "None", "null"}:
++            return None
++        return state.get(node.id)
++    if isinstance(node, ast.Tuple):
++        return tuple(_eval_node(e, state) for e in node.elts)
++    if isinstance(node, ast.List):
++        return [_eval_node(e, state) for e in node.elts]
++    if isinstance(node, ast.Set):
++        return {_eval_node(e, state) for e in node.elts}
++    if isinstance(node, ast.UnaryOp):
++        operand = _eval_node(node.operand, state)
++        if isinstance(node.op, ast.Not):
++            return not operand
++        if isinstance(node.op, ast.USub):
++            return -operand
++        raise ConditionError(f"unsupported unary operator {type(node.op).__name__}")
++    if isinstance(node, ast.BoolOp):
++        values = [_eval_node(v, state) for v in node.values]
++        if isinstance(node.op, ast.And):
++            return all(values)
++        return any(values)
++    if isinstance(node, ast.Compare):
++        left = _eval_node(node.left, state)
++        for op, comparator in zip(node.ops, node.comparators):
++            right = _eval_node(comparator, state)
++            if not _compare(op, left, right):
++                return False
++            left = right
++        return True
++    if isinstance(node, ast.Call):
++        # Only `<name>.get(key[, default])` is permitted.
++        func = node.func
++        assert isinstance(func, ast.Attribute)  # guaranteed by _validate_ast
++        if isinstance(func.value, ast.Name) and func.value.id == "state":
++            target: Any = state
++        else:
++            target = _eval_node(func.value, state)
++        if not isinstance(target, Mapping):
++            raise ConditionError("'.get(...)' target is not a mapping")
++        positional = [_eval_node(arg, state) for arg in node.args]
++        kwargs = {kw.arg: _eval_node(kw.value, state) for kw in node.keywords}
++        if positional and "key" in kwargs:
++            raise ConditionError("'.get(...)' received 'key' twice")
++        key = positional[0] if positional else kwargs.get("key")
++        if key is None:
++            raise ConditionError("'.get(...)' requires a 'key' argument")
++        if len(positional) > 1 and "default" in kwargs:
++            raise ConditionError("'.get(...)' received 'default' twice")
++        default = positional[1] if len(positional) > 1 else kwargs.get("default")
++        return target.get(key, default)
++    raise ConditionError(f"unsupported expression node {type(node).__name__}")
++
++
++def _compare(op: ast.cmpop, left: Any, right: Any) -> bool:
++    if isinstance(op, ast.Eq):
++        return left == right
++    if isinstance(op, ast.NotEq):
++        return left != right
++    if isinstance(op, ast.Lt):
++        return left < right
++    if isinstance(op, ast.LtE):
++        return left <= right
++    if isinstance(op, ast.Gt):
++        return left > right
++    if isinstance(op, ast.GtE):
++        return left >= right
++    if isinstance(op, ast.In):
++        return left in right
++    if isinstance(op, ast.NotIn):
++        return left not in right
++    if isinstance(op, ast.Is):
++        return left is right
++    if isinstance(op, ast.IsNot):
++        return left is not right
++    raise ConditionError(f"unsupported comparison operator {type(op).__name__}")
++
++
++def evaluate_expression(condition: str, state: Mapping[str, Any]) -> str:
++    """Evaluate an expression condition and return ``"true"``/``"false"``."""
++    tree = compile_expression(condition)
++    return EXPRESSION_TRUE if _eval_node(tree, state) else EXPRESSION_FALSE
++
++
++# ---------------------------------------------------------------------------
++# Unified evaluation
++# ---------------------------------------------------------------------------
++def evaluate_condition(
++    condition: str,
++    state: Mapping[str, Any],
++    registry: Optional[PredicateRegistry] = None,
++) -> str:
++    """Evaluate ``condition`` against ``state`` and return a route key."""
++    kind = classify_condition(condition)
++    if kind.kind == "predicate":
++        if registry is None or not registry.has(kind.value):
++            registered = list(registry.names()) if registry else []
++            raise ConditionError(
++                f"Unknown predicate {kind.value!r}. Registered predicates: {registered}"
++            )
++        return registry.evaluate(kind.value, state)
++    return evaluate_expression(kind.value, state)
++
++
++def validate_condition(
++    condition: str,
++    registry: Optional[PredicateRegistry] = None,
++) -> ConditionKind:
++    """Validate a condition string without evaluating it.
++
++    Raises :class:`ConditionError` for malformed expressions or unknown
++    predicate references.
++    """
++    kind = classify_condition(condition)
++    if kind.kind == "predicate":
++        if registry is None or not registry.has(kind.value):
++            registered = list(registry.names()) if registry else []
++            raise ConditionError(
++                f"Unknown predicate {kind.value!r}. Registered predicates: {registered}"
++            )
++    else:
++        compile_expression(kind.value)
++    return kind
++
++
++# ---------------------------------------------------------------------------
++# Default predicate registry mirroring the current orchestrator routing
++# ---------------------------------------------------------------------------
++def _review_approved(state: Mapping[str, Any]) -> str:
++    return "approved" if state.get("review_status") == "APPROVED" else "not_approved"
++
++
++def _review_rejected(state: Mapping[str, Any]) -> str:
++    return "rejected" if state.get("review_status") == "REJECTED" else "not_rejected"
++
++
++def _review_blocked(state: Mapping[str, Any]) -> str:
++    return "blocked" if state.get("review_status") == "BLOCKED" else "not_blocked"
++
++
++def _has_current_task(state: Mapping[str, Any]) -> str:
++    return "has_task" if state.get("current_task_id") else "no_task"
++
++
++def _plan_exhausted(state: Mapping[str, Any]) -> str:
++    status = state.get("review_status")
++    if not state.get("current_task_id") or status in ("COMPLETED", "STALLED"):
++        return "exhausted"
++    return "has_task"
++
++
++def _groomer_approved(state: Mapping[str, Any]) -> str:
++    return "approved" if state.get("groomer_approved", False) else "rejected"
++
++
++def default_predicate_registry() -> PredicateRegistry:
++    """Return a registry pre-populated with the orchestrator's routing predicates."""
++    registry = PredicateRegistry()
++    registry.register_many(
++        {
++            "review_approved": _review_approved,
++            "review_rejected": _review_rejected,
++            "review_blocked": _review_blocked,
++            "has_current_task": _has_current_task,
++            "plan_exhausted": _plan_exhausted,
++            "groomer_approved": _groomer_approved,
++        }
++    )
++    return registry
+diff --git a/.shared_orchestrator/dag_schema/layout.py b/.shared_orchestrator/dag_schema/layout.py
+new file mode 100644
+index 0000000..5708709
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/layout.py
+@@ -0,0 +1,266 @@
++"""UI layout metadata, kept strictly separate from execution metadata.
++
++The YAML document may carry an optional top-level ``layout`` block.  It is
++*never* read by the execution path: :func:`dag_schema.loader.build_dag` drops
++it, and this module is the only place that understands it.
++
++Layout block shape (schema version 1)
++-------------------------------------
++.. code-block:: yaml
++
++    layout:
++      viewport: {x: 0, y: 0, zoom: 1.0}
++      groups:
++        grooming: {label: "Backlog grooming", color: "#f5c542"}
++      nodes:
++        groomer: {x: 80, y: 120, group: grooming}
++        planner: {x: 320, y: 120, width: 180, height: 72}
++      edges:
++        - {from: groomer, to: human_review, style: solid}
++      metadata:
++        editor: "dag-editor"
++        revision: 7
++
++The frontend save format is the same mapping; the backend re-validates it via
++:func:`dag_schema.validator.validate_dag_document` and then re-attaches it with
++:func:`merge_layout`.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Mapping, Optional, Tuple
++
++from .types import Dag
++
++#: Keys that are allowed inside the ``layout`` block.
++LAYOUT_KEYS: Tuple[str, ...] = ("nodes", "edges", "groups", "viewport", "metadata")
++
++
++@dataclass(frozen=True)
++class NodeLayout:
++    """Position/size of a single node on the canvas."""
++
++    x: float = 0.0
++    y: float = 0.0
++    width: Optional[float] = None
++    height: Optional[float] = None
++    group: Optional[str] = None
++    collapsed: bool = False
++    color: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "x": self.x,
++            "y": self.y,
++            "width": self.width,
++            "height": self.height,
++            "group": self.group,
++            "collapsed": self.collapsed,
++            "color": self.color,
++        }
++
++
++@dataclass(frozen=True)
++class EdgeLayout:
++    """Styling for a single edge."""
++
++    source: str
++    target: str
++    style: str = "solid"
++    color: Optional[str] = None
++    width: Optional[float] = None
++    label_position: Optional[str] = None
++    waypoints: Tuple[Tuple[float, float], ...] = ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "from": self.source,
++            "to": self.target,
++            "style": self.style,
++            "color": self.color,
++            "width": self.width,
++            "label_position": self.label_position,
++            "waypoints": [list(p) for p in self.waypoints],
++        }
++
++
++@dataclass(frozen=True)
++class GroupLayout:
++    """A visual grouping of nodes (purely cosmetic)."""
++
++    id: str
++    label: Optional[str] = None
++    color: Optional[str] = None
++    collapsed: bool = False
++    parent: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "id": self.id,
++            "label": self.label,
++            "color": self.color,
++            "collapsed": self.collapsed,
++            "parent": self.parent,
++        }
++
++
++@dataclass(frozen=True)
++class Viewport:
++    """Canvas viewport state."""
++
++    x: float = 0.0
++    y: float = 0.0
++    zoom: float = 1.0
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"x": self.x, "y": self.y, "zoom": self.zoom}
++
++
++@dataclass(frozen=True)
++class Layout:
++    """The complete UI layout block."""
++
++    nodes: Dict[str, NodeLayout] = field(default_factory=dict)
++    edges: Tuple[EdgeLayout, ...] = ()
++    groups: Dict[str, GroupLayout] = field(default_factory=dict)
++    viewport: Viewport = field(default_factory=Viewport)
++    metadata: Dict[str, Any] = field(default_factory=dict)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "nodes": {k: v.to_dict() for k, v in self.nodes.items()},
++            "edges": [e.to_dict() for e in self.edges],
++            "groups": {k: v.to_dict() for k, v in self.groups.items()},
++            "viewport": self.viewport.to_dict(),
++            "metadata": dict(self.metadata),
++        }
++
++
++def _as_float(value: Any, default: float = 0.0) -> float:
++    try:
++        return float(value)
++    except (TypeError, ValueError):
++        return default
++
++
++def _normalize_node_layout(raw: Mapping[str, Any]) -> NodeLayout:
++    return NodeLayout(
++        x=_as_float(raw.get("x")),
++        y=_as_float(raw.get("y")),
++        width=_as_float(raw["width"]) if raw.get("width") is not None else None,
++        height=_as_float(raw["height"]) if raw.get("height") is not None else None,
++        group=raw.get("group"),
++        collapsed=bool(raw.get("collapsed", False)),
++        color=raw.get("color"),
++    )
++
++
++def _normalize_edge_layout(raw: Mapping[str, Any]) -> Optional[EdgeLayout]:
++    source = raw.get("from")
++    target = raw.get("to")
++    if source is None or target is None:
++        return None
++    waypoints: List[Tuple[float, float]] = []
++    for point in raw.get("waypoints") or []:
++        if isinstance(point, (list, tuple)) and len(point) == 2:
++            waypoints.append((_as_float(point[0]), _as_float(point[1])))
++    return EdgeLayout(
++        source=str(source),
++        target=str(target),
++        style=str(raw.get("style") or "solid"),
++        color=raw.get("color"),
++        width=_as_float(raw["width"]) if raw.get("width") is not None else None,
++        label_position=raw.get("label_position"),
++        waypoints=tuple(waypoints),
++    )
++
++
++def _normalize_group_layout(group_id: str, raw: Mapping[str, Any]) -> GroupLayout:
++    return GroupLayout(
++        id=group_id,
++        label=raw.get("label"),
++        color=raw.get("color"),
++        collapsed=bool(raw.get("collapsed", False)),
++        parent=raw.get("parent"),
++    )
++
++
++def extract_layout(doc: Mapping[str, Any]) -> Layout:
++    """Extract the UI layout block from a raw DAG document.
++
++    Returns an empty :class:`Layout` when the document has no ``layout`` key.
++    """
++    raw = doc.get("layout") if isinstance(doc, Mapping) else None
++    if not isinstance(raw, Mapping):
++        return Layout()
++
++    nodes: Dict[str, NodeLayout] = {}
++    for node_id, entry in (raw.get("nodes") or {}).items():
++        if isinstance(entry, Mapping):
++            nodes[str(node_id)] = _normalize_node_layout(entry)
++
++    edges: List[EdgeLayout] = []
++    raw_edges = raw.get("edges") or []
++    if isinstance(raw_edges, Mapping):
++        raw_edges = list(raw_edges.values())
++    for entry in raw_edges:
++        if isinstance(entry, Mapping):
++            normalized = _normalize_edge_layout(entry)
++            if normalized is not None:
++                edges.append(normalized)
++
++    groups: Dict[str, GroupLayout] = {}
++    for group_id, entry in (raw.get("groups") or {}).items():
++        if isinstance(entry, Mapping):
++            groups[str(group_id)] = _normalize_group_layout(str(group_id), entry)
++
++    viewport_raw = raw.get("viewport") or {}
++    viewport = Viewport(
++        x=_as_float(viewport_raw.get("x")),
++        y=_as_float(viewport_raw.get("y")),
++        zoom=_as_float(viewport_raw.get("zoom"), 1.0),
++    )
++
++    return Layout(
++        nodes=nodes,
++        edges=tuple(edges),
++        groups=groups,
++        viewport=viewport,
++        metadata=dict(raw.get("metadata") or {}),
++    )
++
++
++def merge_layout(doc: Mapping[str, Any], layout: Layout) -> Dict[str, Any]:
++    """Return a copy of ``doc`` with ``layout`` attached under the ``layout`` key.
++
++    Execution keys are copied verbatim; only the ``layout`` key is replaced.
++    """
++    merged = {k: v for k, v in doc.items() if k != "layout"}
++    merged["layout"] = layout.to_dict()
++    return merged
++
++
++def strip_layout(doc: Mapping[str, Any]) -> Dict[str, Any]:
++    """Return a copy of ``doc`` with the UI ``layout`` block removed."""
++    return {k: v for k, v in doc.items() if k != "layout"}
++
++
++def layout_for_dag(dag: Dag, layout: Optional[Layout] = None) -> Layout:
++    """Return a layout that covers every node in ``dag``.
++
++    Missing nodes get a deterministic left-to-right placement so a freshly
++    authored pipeline still renders sensibly in the editor.
++    """
++    base = layout or Layout()
++    nodes = dict(base.nodes)
++    for index, node in enumerate(dag.nodes):
++        if node.id not in nodes:
++            nodes[node.id] = NodeLayout(x=80.0 + index * 240.0, y=120.0)
++    return Layout(
++        nodes=nodes,
++        edges=base.edges,
++        groups=base.groups,
++        viewport=base.viewport,
++        metadata=base.metadata,
++    )
+diff --git a/.shared_orchestrator/dag_schema/loader.py b/.shared_orchestrator/dag_schema/loader.py
+new file mode 100644
+index 0000000..846a1a1
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/loader.py
+@@ -0,0 +1,275 @@
++"""YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
++
++The loader is deliberately thin: it validates first (see
++:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
++downstream consumers (compiler, UI serializer) never have to deal with
++``None``/string-vs-list ambiguity.
++
++Layout metadata is stripped here: the returned :class:`Dag` contains only
++execution metadata.  Use :func:`dag_schema.layout.extract_layout` to read the
++UI block from the same document.
++"""
++
++from __future__ import annotations
++
++from pathlib import Path
++from typing import Any, Dict, List, Mapping, Optional, Union
++
++import yaml
++
++from .conditions import PredicateRegistry, default_predicate_registry
++from .types import (
++    END,
++    SCHEMA_VERSION,
++    ConditionalTransition,
++    ContextInjection,
++    Dag,
++    Edge,
++    GraphMetadata,
++    Node,
++    RetryPolicy,
++    TimeoutPolicy,
++    as_list,
++    normalize_route_key,
++    normalize_target,
++)
++from .validator import DagValidationError, ValidationResult, validate_dag_document
++
++PathLike = Union[str, Path]
++
++
++class DagLoadError(ValueError):
++    """Raised when a YAML document cannot be read or parsed."""
++
++
++# ---------------------------------------------------------------------------
++# Raw YAML reading
++# ---------------------------------------------------------------------------
++def read_yaml(path: PathLike) -> Any:
++    """Read and parse a YAML file with ``yaml.safe_load``."""
++    file_path = Path(path)
++    try:
++        text = file_path.read_text(encoding="utf-8")
++    except OSError as exc:
++        raise DagLoadError(f"cannot read DAG file {file_path}: {exc}") from exc
++    return parse_yaml(text, source=str(file_path))
++
++
++def parse_yaml(text: str, source: str = "<string>") -> Any:
++    """Parse a YAML string with ``yaml.safe_load``."""
++    try:
++        return yaml.safe_load(text)
++    except yaml.YAMLError as exc:
++        raise DagLoadError(f"invalid YAML in {source}: {exc}") from exc
++
++
++# ---------------------------------------------------------------------------
++# Normalization helpers
++# ---------------------------------------------------------------------------
++def _normalize_context(raw: Any) -> tuple:
++    entries: List[ContextInjection] = []
++    for item in as_list(raw):
++        if not isinstance(item, Mapping):
++            continue
++        entries.append(
++            ContextInjection(
++                file=item.get("file"),
++                text=item.get("text"),
++                state_key=item.get("state_key"),
++                role=str(item.get("role") or "context"),
++                optional=bool(item.get("optional", False)),
++                label=item.get("label"),
++            )
++        )
++    return tuple(entries)
++
++
++def _normalize_retry(raw: Any) -> Optional[RetryPolicy]:
++    if not isinstance(raw, Mapping):
++        return None
++    return RetryPolicy(
++        max_attempts=int(raw.get("max_attempts", 1)),
++        backoff_seconds=float(raw.get("backoff_seconds", 0.0)),
++        backoff_multiplier=float(raw.get("backoff_multiplier", 1.0)),
++        on_exhausted=raw.get("on_exhausted"),
++    )
++
++
++def _normalize_timeout(raw: Any) -> Optional[TimeoutPolicy]:
++    if not isinstance(raw, Mapping):
++        return None
++    return TimeoutPolicy(
++        seconds=float(raw.get("seconds", 0.0)),
++        on_timeout=raw.get("on_timeout"),
++    )
++
++
++def _normalize_node(raw: Mapping[str, Any]) -> Node:
++    return Node(
++        id=str(raw["id"]).strip(),
++        verb=raw.get("verb"),
++        custom=raw.get("custom"),
++        label=raw.get("label"),
++        description=raw.get("description"),
++        args=dict(raw.get("args") or {}),
++        context=_normalize_context(raw.get("context")),
++        retry=_normalize_retry(raw.get("retry")),
++        timeout=_normalize_timeout(raw.get("timeout")),
++        terminal=bool(raw.get("terminal", False)),
++        metadata=dict(raw.get("metadata") or {}),
++    )
++
++
++def _normalize_graph(raw: Mapping[str, Any]) -> GraphMetadata:
++    return GraphMetadata(
++        id=str(raw.get("id") or "pipeline").strip(),
++        name=raw.get("name"),
++        description=raw.get("description"),
++        version=raw.get("version"),
++        owner=raw.get("owner"),
++        tags=tuple(str(t) for t in as_list(raw.get("tags"))),
++        state_schema=str(raw.get("state_schema") or "AgentState"),
++        checkpointer=str(raw.get("checkpointer") or "memory"),
++        interactive=bool(raw.get("interactive", False)),
++        metadata=dict(raw.get("metadata") or {}),
++    )
++
++
++def _normalize_edges(raw_edges: Any) -> tuple:
++    edges: List[Edge] = []
++    for raw in as_list(raw_edges):
++        if not isinstance(raw, Mapping):
++            continue
++        edges.append(
++            Edge(
++                source=str(raw["from"]).strip(),
++                target=normalize_target(raw.get("to")),
++                label=raw.get("label"),
++            )
++        )
++    return tuple(edges)
++
++
++def _normalize_conditionals(raw_conditionals: Any) -> tuple:
++    conditionals: List[ConditionalTransition] = []
++    for raw in as_list(raw_conditionals):
++        if not isinstance(raw, Mapping):
++            continue
++        routes: Dict[str, str] = {}
++        for key, target in (raw.get("routes") or {}).items():
++            routes[normalize_route_key(key)] = normalize_target(target)
++        default = raw.get("default")
++        conditionals.append(
++            ConditionalTransition(
++                source=str(raw["from"]).strip(),
++                condition=str(raw["condition"]).strip(),
++                routes=routes,
++                default=normalize_target(default) if default is not None else None,
++            )
++        )
++    return tuple(conditionals)
++
++
++# ---------------------------------------------------------------------------
++# Public API
++# ---------------------------------------------------------------------------
++def build_dag(
++    doc: Mapping[str, Any],
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> Dag:
++    """Validate ``doc`` and normalize it into a :class:`Dag`.
++
++    Raises :class:`DagValidationError` when the document is invalid.
++    """
++    result = validate_dag_document(
++        doc,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=allow_cycles,
++    )
++    if not result.ok:
++        raise DagValidationError(result)
++
++    nodes = tuple(_normalize_node(raw) for raw in as_list(doc.get("nodes")))
++    terminal_states = tuple(
++        normalize_target(t) for t in as_list(doc.get("terminal_states"))
++    )
++    return Dag(
++        schema_version=int(doc.get("schema_version", SCHEMA_VERSION)),
++        graph=_normalize_graph(doc.get("graph") or {}),
++        entrypoint=str(doc["entrypoint"]).strip(),
++        nodes=nodes,
++        edges=_normalize_edges(doc.get("edges")),
++        conditionals=_normalize_conditionals(doc.get("conditionals")),
++        terminal_states=terminal_states,
++    )
++
++
++def load_dag(
++    path: PathLike,
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> Dag:
++    """Load a YAML DAG file into a normalized :class:`Dag`."""
++    doc = read_yaml(path)
++    if not isinstance(doc, Mapping):
++        result = ValidationResult()
++        result.add("$", "expected a mapping at the document root")
++        raise DagValidationError(result)
++    return build_dag(
++        doc,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=allow_cycles,
++    )
++
++
++def load_dag_with_layout(
++    path: PathLike,
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> tuple:
++    """Load a YAML DAG file and return ``(dag, layout)``.
++
++    ``layout`` is the raw UI metadata mapping (``{}`` when absent).  It is
++    never merged into the returned :class:`Dag`.
++    """
++    from .layout import extract_layout
++
++    doc = read_yaml(path)
++    if not isinstance(doc, Mapping):
++        result = ValidationResult()
++        result.add("$", "expected a mapping at the document root")
++        raise DagValidationError(result)
++    dag = build_dag(
++        doc,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=allow_cycles,
++    )
++    return dag, extract_layout(doc)
++
++
++def default_registry() -> PredicateRegistry:
++    """Convenience re-export of the default predicate registry."""
++    return default_predicate_registry()
++
++
++__all__ = [
++    "DagLoadError",
++    "DagValidationError",
++    "END",
++    "build_dag",
++    "default_registry",
++    "load_dag",
++    "load_dag_with_layout",
++    "parse_yaml",
++    "read_yaml",
++]
+diff --git a/.shared_orchestrator/dag_schema/types.py b/.shared_orchestrator/dag_schema/types.py
+new file mode 100644
+index 0000000..d3fa5f9
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/types.py
+@@ -0,0 +1,368 @@
++"""Normalized in-memory model for the YAML DAG pipeline schema.
++
++The dataclasses in this module are the canonical Python representation of a
++pipeline definition.  They are intentionally *execution-only*: UI layout data
++lives in :mod:`dag_schema.layout` and is never mixed into these objects.
++
++Schema version history
++----------------------
++``1``
++    Initial schema.  Graph metadata, entrypoint, nodes (generic verbs or
++    custom nodes), edges, conditional transitions, terminal states, node
++    arguments / context injection, retry / timeout metadata and an optional
++    ``layout`` block that is stripped before execution.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Optional, Tuple
++
++#: Current schema version understood by this package.
++SCHEMA_VERSION = 1
++
++#: Schema versions this package can load.
++SUPPORTED_SCHEMA_VERSIONS: Tuple[int, ...] = (1,)
++
++#: Reserved node id that represents a terminal state in the graph.
++END = "__end__"
++
++#: Reserved node id that represents the graph entrypoint marker.
++START = "__start__"
++
++#: Keys that are allowed at the top level of a pipeline document.
++TOP_LEVEL_KEYS: Tuple[str, ...] = (
++    "schema_version",
++    "graph",
++    "entrypoint",
++    "nodes",
++    "edges",
++    "conditionals",
++    "terminal_states",
++    "layout",
++)
++
++#: Keys that are allowed inside the ``graph`` metadata block.
++GRAPH_METADATA_KEYS: Tuple[str, ...] = (
++    "id",
++    "name",
++    "description",
++    "version",
++    "owner",
++    "tags",
++    "state_schema",
++    "checkpointer",
++    "interactive",
++    "metadata",
++)
++
++#: Keys that are allowed on a node definition.
++NODE_KEYS: Tuple[str, ...] = (
++    "id",
++    "verb",
++    "custom",
++    "label",
++    "description",
++    "args",
++    "context",
++    "retry",
++    "timeout",
++    "terminal",
++    "metadata",
++)
++
++#: Keys that are allowed on a retry policy.
++RETRY_KEYS: Tuple[str, ...] = (
++    "max_attempts",
++    "backoff_seconds",
++    "backoff_multiplier",
++    "on_exhausted",
++)
++
++#: Keys that are allowed on a timeout policy.
++TIMEOUT_KEYS: Tuple[str, ...] = (
++    "seconds",
++    "on_timeout",
++)
++
++#: Keys that are allowed on a context injection entry.
++CONTEXT_KEYS: Tuple[str, ...] = (
++    "file",
++    "text",
++    "state_key",
++    "role",
++    "optional",
++    "label",
++)
++
++#: Keys that are allowed on a conditional transition.
++CONDITIONAL_KEYS: Tuple[str, ...] = (
++    "from",
++    "condition",
++    "routes",
++    "default",
++)
++
++#: Keys that are allowed on a plain edge.
++EDGE_KEYS: Tuple[str, ...] = (
++    "from",
++    "to",
++    "label",
++)
++
++
++@dataclass(frozen=True)
++class RetryPolicy:
++    """Retry metadata attached to a node.
++
++    ``on_exhausted`` names the route taken when retries are exhausted; it is
++    resolved against the node's outgoing transitions by the compiler.
++    """
++
++    max_attempts: int = 1
++    backoff_seconds: float = 0.0
++    backoff_multiplier: float = 1.0
++    on_exhausted: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "max_attempts": self.max_attempts,
++            "backoff_seconds": self.backoff_seconds,
++            "backoff_multiplier": self.backoff_multiplier,
++            "on_exhausted": self.on_exhausted,
++        }
++
++
++@dataclass(frozen=True)
++class TimeoutPolicy:
++    """Timeout metadata attached to a node."""
++
++    seconds: float
++    on_timeout: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"seconds": self.seconds, "on_timeout": self.on_timeout}
++
++
++@dataclass(frozen=True)
++class ContextInjection:
++    """A single extra-context payload injected into a node.
++
++    Exactly one of ``file``, ``text`` or ``state_key`` must be provided:
++
++    * ``file``      — path (relative to the repo root) of a file to inline,
++      e.g. ``soul.md`` or ``skills.md``.
++    * ``text``      — a free-form literal context block.
++    * ``state_key`` — read the value from the runtime state dict.
++    """
++
++    file: Optional[str] = None
++    text: Optional[str] = None
++    state_key: Optional[str] = None
++    role: str = "context"
++    optional: bool = False
++    label: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "file": self.file,
++            "text": self.text,
++            "state_key": self.state_key,
++            "role": self.role,
++            "optional": self.optional,
++            "label": self.label,
++        }
++
++
++@dataclass(frozen=True)
++class Node:
++    """A single node in the pipeline.
++
++    A node is either *generic* (``verb`` names a built-in verb from
++    :mod:`dag_schema.verbs`) or *custom* (``custom`` names a registered
++    callable).  Exactly one of the two must be set.
++    """
++
++    id: str
++    verb: Optional[str] = None
++    custom: Optional[str] = None
++    label: Optional[str] = None
++    description: Optional[str] = None
++    args: Dict[str, Any] = field(default_factory=dict)
++    context: Tuple[ContextInjection, ...] = ()
++    retry: Optional[RetryPolicy] = None
++    timeout: Optional[TimeoutPolicy] = None
++    terminal: bool = False
++    metadata: Dict[str, Any] = field(default_factory=dict)
++
++    @property
++    def is_custom(self) -> bool:
++        return self.custom is not None
++
++    @property
++    def kind(self) -> str:
++        """Return ``"custom"`` or ``"generic"`` for reporting purposes."""
++        return "custom" if self.is_custom else "generic"
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "id": self.id,
++            "verb": self.verb,
++            "custom": self.custom,
++            "label": self.label,
++            "description": self.description,
++            "args": dict(self.args),
++            "context": [c.to_dict() for c in self.context],
++            "retry": self.retry.to_dict() if self.retry else None,
++            "timeout": self.timeout.to_dict() if self.timeout else None,
++            "terminal": self.terminal,
++            "metadata": dict(self.metadata),
++        }
++
++
++@dataclass(frozen=True)
++class Edge:
++    """An unconditional transition between two nodes."""
++
++    source: str
++    target: str
++    label: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"from": self.source, "to": self.target, "label": self.label}
++
++
++@dataclass(frozen=True)
++class ConditionalTransition:
++    """A conditional transition out of ``source``.
++
++    ``condition`` is either a named predicate reference (``"review_approved"``)
++    or a small expression string (``"review_status == 'APPROVED'"``).  The
++    representation is auto-detected by :mod:`dag_schema.conditions`.
++
++    ``routes`` maps a route key to a target node id.  Route keys are the
++    values a predicate may return (``"true"``/``"false"`` for expressions) or
++    the literal ``END`` marker.
++    """
++
++    source: str
++    condition: str
++    routes: Dict[str, str] = field(default_factory=dict)
++    default: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "from": self.source,
++            "condition": self.condition,
++            "routes": dict(self.routes),
++            "default": self.default,
++        }
++
++
++@dataclass(frozen=True)
++class GraphMetadata:
++    """Execution metadata for the whole graph (never UI layout data)."""
++
++    id: str
++    name: Optional[str] = None
++    description: Optional[str] = None
++    version: Optional[str] = None
++    owner: Optional[str] = None
++    tags: Tuple[str, ...] = ()
++    state_schema: str = "AgentState"
++    checkpointer: str = "memory"
++    interactive: bool = False
++    metadata: Dict[str, Any] = field(default_factory=dict)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "id": self.id,
++            "name": self.name,
++            "description": self.description,
++            "version": self.version,
++            "owner": self.owner,
++            "tags": list(self.tags),
++            "state_schema": self.state_schema,
++            "checkpointer": self.checkpointer,
++            "interactive": self.interactive,
++            "metadata": dict(self.metadata),
++        }
++
++
++@dataclass(frozen=True)
++class Dag:
++    """A fully normalized, execution-only pipeline definition."""
++
++    schema_version: int
++    graph: GraphMetadata
++    entrypoint: str
++    nodes: Tuple[Node, ...] = ()
++    edges: Tuple[Edge, ...] = ()
++    conditionals: Tuple[ConditionalTransition, ...] = ()
++    terminal_states: Tuple[str, ...] = ()
++
++    # -- lookups ---------------------------------------------------------
++    def node(self, node_id: str) -> Node:
++        """Return the node with ``node_id`` or raise :class:`KeyError`."""
++        for node in self.nodes:
++            if node.id == node_id:
++                return node
++        raise KeyError(f"Unknown node id: {node_id!r}")
++
++    def node_ids(self) -> Tuple[str, ...]:
++        return tuple(n.id for n in self.nodes)
++
++    def outgoing(self, node_id: str) -> Tuple[Edge, ...]:
++        return tuple(e for e in self.edges if e.source == node_id)
++
++    def conditionals_from(self, node_id: str) -> Tuple[ConditionalTransition, ...]:
++        return tuple(c for c in self.conditionals if c.source == node_id)
++
++    def is_terminal(self, node_id: str) -> bool:
++        return node_id == END or node_id in self.terminal_states
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Serialize back to the canonical YAML-compatible mapping."""
++        return {
++            "schema_version": self.schema_version,
++            "graph": self.graph.to_dict(),
++            "entrypoint": self.entrypoint,
++            "nodes": [n.to_dict() for n in self.nodes],
++            "edges": [e.to_dict() for e in self.edges],
++            "conditionals": [c.to_dict() for c in self.conditionals],
++            "terminal_states": list(self.terminal_states),
++        }
++
++
++def normalize_target(target: Any) -> str:
++    """Normalize a transition target to a canonical node id.
++
++    Accepts ``None``/``"END"``/``"end"``/``"__end__"`` as the terminal marker.
++    """
++    if target is None:
++        return END
++    text = str(target).strip()
++    if text.lower() in {"end", "__end__", "stop", "halt"}:
++        return END
++    return text
++
++
++def normalize_route_key(key: Any) -> str:
++    """Normalize a route key so ``True``/``"true"``/``"yes"`` compare equal."""
++    if isinstance(key, bool):
++        return "true" if key else "false"
++    text = str(key).strip().lower()
++    if text in {"yes", "y", "1"}:
++        return "true"
++    if text in {"no", "n", "0"}:
++        return "false"
++    return text
++
++
++def as_list(value: Any) -> List[Any]:
++    """Coerce a scalar/``None``/sequence into a list."""
++    if value is None:
++        return []
++    if isinstance(value, (list, tuple)):
++        return list(value)
++    return [value]
+diff --git a/.shared_orchestrator/dag_schema/validator.py b/.shared_orchestrator/dag_schema/validator.py
+new file mode 100644
+index 0000000..39aafba
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/validator.py
+@@ -0,0 +1,602 @@
++"""Structural validation for raw YAML DAG documents.
++
++The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
++returns a list of :class:`ValidationIssue` objects.  It never raises for
++user-facing schema problems; callers decide whether to raise
++:class:`DagValidationError` (see :func:`dag_schema.loader.load_dag`).
++
++Checks performed
++----------------
++* top-level keys are known and required keys are present
++* ``schema_version`` is supported
++* ``graph`` metadata block is well formed
++* node ids are unique, non-empty and do not collide with reserved ids
++* every node declares exactly one of ``verb`` / ``custom``
++* generic verbs are supported and their ``args`` match the verb contract
++* custom nodes reference a registered custom node name
++* ``context`` entries are well formed (exactly one source)
++* ``retry`` / ``timeout`` blocks are well formed
++* edges reference existing nodes (or the terminal marker)
++* conditional transitions reference existing nodes, known conditions and
++  existing route targets
++* the entrypoint exists and is not a terminal state
++* terminal states exist
++* the execution graph is acyclic (cycles are rejected)
++* ``layout`` metadata is present but never mixed into execution metadata
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
++
++from .conditions import ConditionError, PredicateRegistry, validate_condition
++from .types import (
++    CONDITIONAL_KEYS,
++    CONTEXT_KEYS,
++    EDGE_KEYS,
++    END,
++    GRAPH_METADATA_KEYS,
++    NODE_KEYS,
++    RETRY_KEYS,
++    START,
++    SUPPORTED_SCHEMA_VERSIONS,
++    TIMEOUT_KEYS,
++    TOP_LEVEL_KEYS,
++    as_list,
++    normalize_target,
++)
++from .verbs import is_supported_verb, list_verbs, validate_verb_args
++
++#: Keys that are allowed inside the ``layout`` block.
++LAYOUT_KEYS: Tuple[str, ...] = ("nodes", "edges", "groups", "viewport", "metadata")
++
++#: Keys that are allowed on a layout node entry.
++LAYOUT_NODE_KEYS: Tuple[str, ...] = ("x", "y", "width", "height", "group", "collapsed", "color")
++
++#: Keys that are allowed on a layout edge entry.
++LAYOUT_EDGE_KEYS: Tuple[str, ...] = ("style", "color", "width", "label_position", "waypoints")
++
++#: Keys that are allowed on a layout group entry.
++LAYOUT_GROUP_KEYS: Tuple[str, ...] = ("label", "color", "collapsed", "parent")
++
++#: Keys that are allowed on the layout viewport entry.
++LAYOUT_VIEWPORT_KEYS: Tuple[str, ...] = ("x", "y", "zoom")
++
++#: Reserved node ids that may not be used as real node ids.
++RESERVED_NODE_IDS: Tuple[str, ...] = (END, START)
++
++
++@dataclass(frozen=True)
++class ValidationIssue:
++    """A single schema problem, with a JSON-pointer-ish location."""
++
++    path: str
++    message: str
++    severity: str = "error"
++
++    def __str__(self) -> str:
++        return f"[{self.severity}] {self.path}: {self.message}"
++
++    def to_dict(self) -> Dict[str, str]:
++        return {"path": self.path, "message": self.message, "severity": self.severity}
++
++
++@dataclass
++class ValidationResult:
++    """Aggregate result of validating a raw DAG document."""
++
++    issues: List[ValidationIssue] = field(default_factory=list)
++
++    @property
++    def errors(self) -> List[ValidationIssue]:
++        return [i for i in self.issues if i.severity == "error"]
++
++    @property
++    def warnings(self) -> List[ValidationIssue]:
++        return [i for i in self.issues if i.severity == "warning"]
++
++    @property
++    def ok(self) -> bool:
++        return not self.errors
++
++    def add(self, path: str, message: str, severity: str = "error") -> None:
++        self.issues.append(ValidationIssue(path=path, message=message, severity=severity))
++
++    def extend(self, other: "ValidationResult") -> None:
++        self.issues.extend(other.issues)
++
++    def format(self) -> str:
++        if not self.issues:
++            return "DAG document is valid."
++        return "\n".join(str(i) for i in self.issues)
++
++
++class DagValidationError(ValueError):
++    """Raised when a DAG document fails validation."""
++
++    def __init__(self, result: ValidationResult) -> None:
++        self.result = result
++        super().__init__("Invalid DAG document:\n" + result.format())
++
++
++# ---------------------------------------------------------------------------
++# Helpers
++# ---------------------------------------------------------------------------
++def _unknown_keys(
++    mapping: Mapping[str, Any], allowed: Sequence[str], path: str, result: ValidationResult
++) -> None:
++    for key in mapping:
++        if key not in allowed:
++            result.add(f"{path}.{key}", f"unknown key {key!r} (allowed: {list(allowed)})")
++
++
++def _require_mapping(value: Any, path: str, result: ValidationResult) -> Optional[Mapping[str, Any]]:
++    if not isinstance(value, Mapping):
++        result.add(path, f"expected a mapping, got {type(value).__name__}")
++        return None
++    return value
++
++
++def _require_str(value: Any, path: str, result: ValidationResult) -> Optional[str]:
++    if not isinstance(value, str) or not value.strip():
++        result.add(path, f"expected a non-empty string, got {value!r}")
++        return None
++    return value.strip()
++
++
++def _require_number(value: Any, path: str, result: ValidationResult) -> Optional[float]:
++    if isinstance(value, bool) or not isinstance(value, (int, float)):
++        result.add(path, f"expected a number, got {value!r}")
++        return None
++    return float(value)
++
++
++# ---------------------------------------------------------------------------
++# Section validators
++# ---------------------------------------------------------------------------
++def _validate_top_level(doc: Mapping[str, Any], result: ValidationResult) -> None:
++    _unknown_keys(doc, TOP_LEVEL_KEYS, "$", result)
++    for required in ("schema_version", "graph", "entrypoint", "nodes"):
++        if required not in doc:
++            result.add(f"$.{required}", "required key is missing")
++
++    version = doc.get("schema_version")
++    if version is not None:
++        if isinstance(version, bool) or not isinstance(version, int):
++            result.add("$.schema_version", f"expected an integer, got {version!r}")
++        elif version not in SUPPORTED_SCHEMA_VERSIONS:
++            result.add(
++                "$.schema_version",
++                f"unsupported schema version {version}; supported: {list(SUPPORTED_SCHEMA_VERSIONS)}",
++            )
++
++
++def _validate_graph_metadata(doc: Mapping[str, Any], result: ValidationResult) -> None:
++    graph = doc.get("graph")
++    if graph is None:
++        return
++    mapping = _require_mapping(graph, "$.graph", result)
++    if mapping is None:
++        return
++    _unknown_keys(mapping, GRAPH_METADATA_KEYS, "$.graph", result)
++    _require_str(mapping.get("id"), "$.graph.id", result)
++    if "tags" in mapping and not isinstance(mapping["tags"], (list, tuple)):
++        result.add("$.graph.tags", "expected a list of strings")
++    if "interactive" in mapping and not isinstance(mapping["interactive"], bool):
++        result.add("$.graph.interactive", "expected a boolean")
++    if "metadata" in mapping and not isinstance(mapping["metadata"], Mapping):
++        result.add("$.graph.metadata", "expected a mapping")
++
++
++def _validate_context(
++    node_id: str, context: Any, result: ValidationResult
++) -> None:
++    path = f"$.nodes[{node_id}].context"
++    if context is None:
++        return
++    if not isinstance(context, (list, tuple)):
++        result.add(path, "expected a list of context entries")
++        return
++    for idx, entry in enumerate(context):
++        entry_path = f"{path}[{idx}]"
++        mapping = _require_mapping(entry, entry_path, result)
++        if mapping is None:
++            continue
++        _unknown_keys(mapping, CONTEXT_KEYS, entry_path, result)
++        sources = [k for k in ("file", "text", "state_key") if mapping.get(k) is not None]
++        if len(sources) != 1:
++            result.add(
++                entry_path,
++                "exactly one of 'file', 'text' or 'state_key' must be set "
++                f"(found: {sources or 'none'})",
++            )
++        for key in ("file", "text", "state_key", "role", "label"):
++            if key in mapping and mapping[key] is not None and not isinstance(mapping[key], str):
++                result.add(f"{entry_path}.{key}", "expected a string")
++        if "optional" in mapping and not isinstance(mapping["optional"], bool):
++            result.add(f"{entry_path}.optional", "expected a boolean")
++
++
++def _validate_retry(node_id: str, retry: Any, result: ValidationResult) -> None:
++    path = f"$.nodes[{node_id}].retry"
++    if retry is None:
++        return
++    mapping = _require_mapping(retry, path, result)
++    if mapping is None:
++        return
++    _unknown_keys(mapping, RETRY_KEYS, path, result)
++    if "max_attempts" in mapping:
++        attempts = mapping["max_attempts"]
++        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
++            result.add(f"{path}.max_attempts", "expected an integer >= 1")
++    for key in ("backoff_seconds", "backoff_multiplier"):
++        if key in mapping:
++            _require_number(mapping[key], f"{path}.{key}", result)
++    if "on_exhausted" in mapping and mapping["on_exhausted"] is not None:
++        if not isinstance(mapping["on_exhausted"], str):
++            result.add(f"{path}.on_exhausted", "expected a route key string")
++
++
++def _validate_timeout(node_id: str, timeout: Any, result: ValidationResult) -> None:
++    path = f"$.nodes[{node_id}].timeout"
++    if timeout is None:
++        return
++    mapping = _require_mapping(timeout, path, result)
++    if mapping is None:
++        return
++    _unknown_keys(mapping, TIMEOUT_KEYS, path, result)
++    if "seconds" not in mapping:
++        result.add(f"{path}.seconds", "required key is missing")
++    else:
++        seconds = _require_number(mapping["seconds"], f"{path}.seconds", result)
++        if seconds is not None and seconds <= 0:
++            result.add(f"{path}.seconds", "expected a positive number")
++    if "on_timeout" in mapping and mapping["on_timeout"] is not None:
++        if not isinstance(mapping["on_timeout"], str):
++            result.add(f"{path}.on_timeout", "expected a route key string")
++
++
++def _validate_nodes(
++    doc: Mapping[str, Any],
++    result: ValidationResult,
++    custom_nodes: Optional[Mapping[str, Any]],
++) -> Set[str]:
++    """Validate the node list and return the set of declared node ids."""
++    nodes = doc.get("nodes")
++    node_ids: Set[str] = set()
++    if nodes is None:
++        return node_ids
++    if not isinstance(nodes, (list, tuple)):
++        result.add("$.nodes", "expected a list of node definitions")
++        return node_ids
++
++    for idx, raw in enumerate(nodes):
++        path = f"$.nodes[{idx}]"
++        mapping = _require_mapping(raw, path, result)
++        if mapping is None:
++            continue
++        _unknown_keys(mapping, NODE_KEYS, path, result)
++
++        node_id = _require_str(mapping.get("id"), f"{path}.id", result)
++        if node_id is None:
++            continue
++        if node_id in RESERVED_NODE_IDS:
++            result.add(f"{path}.id", f"node id {node_id!r} is reserved")
++        if node_id in node_ids:
++            result.add(f"{path}.id", f"duplicate node id {node_id!r}")
++        node_ids.add(node_id)
++
++        verb = mapping.get("verb")
++        custom = mapping.get("custom")
++        if verb is None and custom is None:
++            result.add(path, "node must declare either 'verb' or 'custom'")
++        elif verb is not None and custom is not None:
++            result.add(path, "node must declare only one of 'verb' or 'custom'")
++
++        if verb is not None:
++            if not isinstance(verb, str):
++                result.add(f"{path}.verb", "expected a string")
++            elif not is_supported_verb(verb):
++                result.add(
++                    f"{path}.verb",
++                    f"unknown verb {verb!r}; supported verbs: {list(list_verbs())}",
++                )
++            else:
++                args = mapping.get("args") or {}
++                if not isinstance(args, Mapping):
++                    result.add(f"{path}.args", "expected a mapping")
++                else:
++                    for problem in validate_verb_args(verb, args):
++                        result.add(f"{path}.args", problem)
++
++        if custom is not None:
++            if not isinstance(custom, str):
++                result.add(f"{path}.custom", "expected a string")
++            elif custom_nodes is not None and custom not in custom_nodes:
++                result.add(
++                    f"{path}.custom",
++                    f"unknown custom node {custom!r}; registered: {sorted(custom_nodes)}",
++                )
++
++        if "terminal" in mapping and not isinstance(mapping["terminal"], bool):
++            result.add(f"{path}.terminal", "expected a boolean")
++        if "metadata" in mapping and not isinstance(mapping["metadata"], Mapping):
++            result.add(f"{path}.metadata", "expected a mapping")
++
++        _validate_context(node_id, mapping.get("context"), result)
++        _validate_retry(node_id, mapping.get("retry"), result)
++        _validate_timeout(node_id, mapping.get("timeout"), result)
++
++    return node_ids
++
++
++def _validate_edges(
++    doc: Mapping[str, Any], node_ids: Set[str], result: ValidationResult
++) -> None:
++    edges = doc.get("edges")
++    if edges is None:
++        return
++    if not isinstance(edges, (list, tuple)):
++        result.add("$.edges", "expected a list of edge definitions")
++        return
++    for idx, raw in enumerate(edges):
++        path = f"$.edges[{idx}]"
++        mapping = _require_mapping(raw, path, result)
++        if mapping is None:
++            continue
++        _unknown_keys(mapping, EDGE_KEYS, path, result)
++        source = _require_str(mapping.get("from"), f"{path}.from", result)
++        target = _require_str(mapping.get("to"), f"{path}.to", result)
++        if source is not None and source not in node_ids:
++            result.add(f"{path}.from", f"unknown source node {source!r}")
++        if target is not None:
++            normalized = normalize_target(target)
++            if normalized != END and normalized not in node_ids:
++                result.add(f"{path}.to", f"unknown target node {target!r}")
++
++
++def _validate_conditionals(
++    doc: Mapping[str, Any],
++    node_ids: Set[str],
++    result: ValidationResult,
++    registry: Optional[PredicateRegistry],
++) -> None:
++    conditionals = doc.get("conditionals")
++    if conditionals is None:
++        return
++    if not isinstance(conditionals, (list, tuple)):
++        result.add("$.conditionals", "expected a list of conditional transitions")
++        return
++    for idx, raw in enumerate(conditionals):
++        path = f"$.conditionals[{idx}]"
++        mapping = _require_mapping(raw, path, result)
++        if mapping is None:
++            continue
++        _unknown_keys(mapping, CONDITIONAL_KEYS, path, result)
++
++        source = _require_str(mapping.get("from"), f"{path}.from", result)
++        if source is not None and source not in node_ids:
++            result.add(f"{path}.from", f"unknown source node {source!r}")
++
++        condition = mapping.get("condition")
++        if condition is None:
++            result.add(f"{path}.condition", "required key is missing")
++        elif not isinstance(condition, str):
++            result.add(f"{path}.condition", "expected a string")
++        else:
++            try:
++                validate_condition(condition, registry)
++            except ConditionError as exc:
++                result.add(f"{path}.condition", str(exc))
++
++        routes = mapping.get("routes")
++        if routes is None:
++            result.add(f"{path}.routes", "required key is missing")
++        elif not isinstance(routes, Mapping):
++            result.add(f"{path}.routes", "expected a mapping of route key -> node id")
++        elif not routes:
++            result.add(f"{path}.routes", "must declare at least one route")
++        else:
++            for key, target in routes.items():
++                if not isinstance(target, str):
++                    result.add(f"{path}.routes.{key}", "expected a node id string")
++                    continue
++                normalized = normalize_target(target)
++                if normalized != END and normalized not in node_ids:
++                    result.add(f"{path}.routes.{key}", f"unknown target node {target!r}")
++
++        default = mapping.get("default")
++        if default is not None:
++            if not isinstance(default, str):
++                result.add(f"{path}.default", "expected a node id string")
++            else:
++                normalized = normalize_target(default)
++                if normalized != END and normalized not in node_ids:
++                    result.add(f"{path}.default", f"unknown target node {default!r}")
++
++
++def _validate_entrypoint_and_terminals(
++    doc: Mapping[str, Any], node_ids: Set[str], result: ValidationResult
++) -> None:
++    entrypoint = doc.get("entrypoint")
++    if entrypoint is not None:
++        if not isinstance(entrypoint, str):
++            result.add("$.entrypoint", "expected a node id string")
++        elif entrypoint not in node_ids:
++            result.add("$.entrypoint", f"unknown entrypoint node {entrypoint!r}")
++
++    terminals = doc.get("terminal_states")
++    if terminals is None:
++        return
++    if not isinstance(terminals, (list, tuple)):
++        result.add("$.terminal_states", "expected a list of node ids")
++        return
++    for idx, terminal in enumerate(terminals):
++        if not isinstance(terminal, str):
++            result.add(f"$.terminal_states[{idx}]", "expected a node id string")
++        elif normalize_target(terminal) != END and terminal not in node_ids:
++            result.add(f"$.terminal_states[{idx}]", f"unknown terminal node {terminal!r}")
++
++
++def _validate_layout(doc: Mapping[str, Any], node_ids: Set[str], result: ValidationResult) -> None:
++    layout = doc.get("layout")
++    if layout is None:
++        return
++    mapping = _require_mapping(layout, "$.layout", result)
++    if mapping is None:
++        return
++    _unknown_keys(mapping, LAYOUT_KEYS, "$.layout", result)
++
++    nodes = mapping.get("nodes")
++    if nodes is not None:
++        if not isinstance(nodes, Mapping):
++            result.add("$.layout.nodes", "expected a mapping of node id -> layout")
++        else:
++            for node_id, entry in nodes.items():
++                path = f"$.layout.nodes.{node_id}"
++                if node_id not in node_ids:
++                    result.add(path, f"layout references unknown node {node_id!r}")
++                entry_map = _require_mapping(entry, path, result)
++                if entry_map is None:
++                    continue
++                _unknown_keys(entry_map, LAYOUT_NODE_KEYS, path, result)
++                for key in ("x", "y"):
++                    if key in entry_map:
++                        _require_number(entry_map[key], f"{path}.{key}", result)
++
++    edges = mapping.get("edges")
++    if edges is not None and not isinstance(edges, (list, Mapping)):
++        result.add("$.layout.edges", "expected a list or mapping of edge layout entries")
++
++    groups = mapping.get("groups")
++    if groups is not None:
++        if not isinstance(groups, Mapping):
++            result.add("$.layout.groups", "expected a mapping of group id -> layout")
++        else:
++            for group_id, entry in groups.items():
++                path = f"$.layout.groups.{group_id}"
++                entry_map = _require_mapping(entry, path, result)
++                if entry_map is None:
++                    continue
++                _unknown_keys(entry_map, LAYOUT_GROUP_KEYS, path, result)
++
++    viewport = mapping.get("viewport")
++    if viewport is not None:
++        viewport_map = _require_mapping(viewport, "$.layout.viewport", result)
++        if viewport_map is not None:
++            _unknown_keys(viewport_map, LAYOUT_VIEWPORT_KEYS, "$.layout.viewport", result)
++
++
++def _execution_adjacency(doc: Mapping[str, Any]) -> Dict[str, List[str]]:
++    """Build the execution adjacency list (edges + conditional routes)."""
++    adjacency: Dict[str, List[str]] = {}
++    for raw in as_list(doc.get("edges")):
++        if not isinstance(raw, Mapping):
++            continue
++        source = raw.get("from")
++        target = normalize_target(raw.get("to"))
++        if isinstance(source, str) and target != END:
++            adjacency.setdefault(source, []).append(target)
++    for raw in as_list(doc.get("conditionals")):
++        if not isinstance(raw, Mapping):
++            continue
++        source = raw.get("from")
++        if not isinstance(source, str):
++            continue
++        targets: List[str] = []
++        routes = raw.get("routes")
++        if isinstance(routes, Mapping):
++            targets.extend(normalize_target(t) for t in routes.values())
++        if raw.get("default") is not None:
++            targets.append(normalize_target(raw.get("default")))
++        for target in targets:
++            if target != END:
++                adjacency.setdefault(source, []).append(target)
++    return adjacency
++
++
++def find_cycles(doc: Mapping[str, Any]) -> List[List[str]]:
++    """Return a list of cycles (each a list of node ids) in the execution graph."""
++    adjacency = _execution_adjacency(doc)
++    cycles: List[List[str]] = []
++    seen_cycles: Set[Tuple[str, ...]] = set()
++    WHITE, GREY, BLACK = 0, 1, 2
++    color: Dict[str, int] = {}
++    stack: List[str] = []
++
++    def visit(node: str) -> None:
++        color[node] = GREY
++        stack.append(node)
++        for neighbour in adjacency.get(node, []):
++            state = color.get(neighbour, WHITE)
++            if state == GREY:
++                start = stack.index(neighbour)
++                cycle = tuple(stack[start:] + [neighbour])
++                if cycle not in seen_cycles:
++                    seen_cycles.add(cycle)
++                    cycles.append(list(cycle))
++            elif state == WHITE:
++                visit(neighbour)
++        stack.pop()
++        color[node] = BLACK
++
++    for node in list(adjacency):
++        if color.get(node, WHITE) == WHITE:
++            visit(node)
++    return cycles
++
++
++def _validate_acyclic(doc: Mapping[str, Any], result: ValidationResult) -> None:
++    """Reject cycles in the execution graph.
++
++    Cycles are a hard error by default.  A pipeline may opt in to *bounded*
++    loops (e.g. the reviewer -> code_writer retry loop) by declaring
++    ``graph.metadata.allow_cycles: true``; in that case cycles are reported as
++    warnings so the compiler can still enforce retry limits at runtime.
++    """
++    graph = doc.get("graph")
++    metadata = graph.get("metadata") if isinstance(graph, Mapping) else None
++    allow_cycles = (
++        bool(metadata.get("allow_cycles", False)) if isinstance(metadata, Mapping) else False
++    )
++    severity = "warning" if allow_cycles else "error"
++    for cycle in find_cycles(doc):
++        result.add(
++            "$.edges",
++            "execution graph contains a cycle: " + " -> ".join(cycle),
++            severity=severity,
++        )
++
++
++# ---------------------------------------------------------------------------
++# Public API
++# ---------------------------------------------------------------------------
++def validate_dag_document(
++    doc: Any,
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> ValidationResult:
++    """Validate a raw YAML DAG document and return a :class:`ValidationResult`.
++
++    ``registry`` supplies the named predicates available to conditions.
++    ``custom_nodes`` maps registered custom node names to their specs; when
++    provided, unknown ``custom:`` references are rejected.
++    """
++    result = ValidationResult()
++    if not isinstance(doc, Mapping):
++        result.add("$", f"expected a mapping at the document root, got {type(doc).__name__}")
++        return result
++
++    _validate_top_level(doc, result)
++    _validate_graph_metadata(doc, result)
++    node_ids = _validate_nodes(doc, result, custom_nodes)
++    _validate_edges(doc, node_ids, result)
++    _validate_conditionals(doc, node_ids, result, registry)
++    _validate_entrypoint_and_terminals(doc, node_ids, result)
++    _validate_layout(doc, node_ids, result)
++    if not allow_cycles:
++        _validate_acyclic(doc, result)
++    return result
+diff --git a/.shared_orchestrator/dag_schema/verbs.py b/.shared_orchestrator/dag_schema/verbs.py
+new file mode 100644
+index 0000000..dbdc43f
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/verbs.py
+@@ -0,0 +1,223 @@
++"""Built-in node verbs and the custom-node contract for the YAML DAG schema.
++
++A *verb* is the generic, reusable behaviour a node declares.  The runtime
++understands a small closed set of verbs; anything else must be expressed as a
++*custom* node that names a registered callable.
++
++Verb catalogue (schema version 1)
++---------------------------------
++``llm_prompt``
++    Render a prompt (role prompt + injected context) and call an LLM.
++``memory_lookup``
++    Retrieve relevant memories for the current task and inject them into state.
++``sql_query``
++    Run a read/write SQL statement against the orchestrator SQLite store.
++``workspace_edit``
++    Provision / mutate / commit an ephemeral git worktree (code writing).
++``review``
++    Inspect the diff + validation output and decide APPROVED/REJECTED/BLOCKED.
++``route``
++    Pure routing node: no side effects, only evaluates conditions.
++``human_review``
++    Human-in-the-loop interrupt that pauses the graph for a decision.
++``skill_lookup``
++    Infer curated skills for the current task and inject them into state.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, Mapping, Tuple
++
++#: Verb name -> short human description.
++VERB_DESCRIPTIONS: Dict[str, str] = {
++    "llm_prompt": "Render a prompt (role + injected context) and call an LLM.",
++    "memory_lookup": "Retrieve relevant memories for the current task into state.",
++    "sql_query": "Execute a SQL statement against the orchestrator SQLite store.",
++    "workspace_edit": "Provision/mutate/commit an ephemeral git worktree.",
++    "review": "Inspect diff + validation output and decide APPROVED/REJECTED/BLOCKED.",
++    "route": "Pure routing node with no side effects.",
++    "human_review": "Human-in-the-loop interrupt that pauses for a decision.",
++    "skill_lookup": "Infer curated skills for the current task into state.",
++}
++
++#: Verb name -> required ``args`` keys.
++VERB_REQUIRED_ARGS: Dict[str, Tuple[str, ...]] = {
++    "llm_prompt": ("role",),
++    "memory_lookup": (),
++    "sql_query": ("statement",),
++    "workspace_edit": (),
++    "review": (),
++    "route": (),
++    "human_review": (),
++    "skill_lookup": (),
++}
++
++#: Verb name -> optional ``args`` keys with their default values.
++VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
++    "llm_prompt": {
++        "prompt_template": None,
++        "temperature": 0.0,
++        "max_tokens": None,
++        "output_state_key": None,
++        "tools": (),
++    },
++    "memory_lookup": {
++        "top_k": 5,
++        "min_similarity": 0.75,
++        "project": None,
++        "output_state_key": "memory_context",
++    },
++    "sql_query": {
++        "mode": "read",
++        "params": (),
++        "output_state_key": None,
++    },
++    "workspace_edit": {
++        "validation_runner": None,
++        "commit_message": None,
++        "preserve_on_failure": True,
++    },
++    "review": {
++        "max_attempts": 3,
++        "on_blocked": "preserve_branch",
++    },
++    "route": {},
++    "human_review": {
++        "report_state_key": "grooming_report",
++        "approve_state_key": "groomer_approved",
++    },
++    "skill_lookup": {
++        "skills_dir": None,
++        "output_state_key": "suggested_skills",
++    },
++}
++
++#: Verb name -> state keys the verb reads.
++VERB_INPUTS: Dict[str, Tuple[str, ...]] = {
++    "llm_prompt": ("current_task", "memory_context", "feedback"),
++    "memory_lookup": ("current_task",),
++    "sql_query": (),
++    "workspace_edit": ("current_task_id", "current_task", "workspace_path", "feedback"),
++    "review": ("diff", "validation_output", "attempt_count"),
++    "route": (),
++    "human_review": ("grooming_report",),
++    "skill_lookup": ("current_task",),
++}
++
++#: Verb name -> state keys the verb writes.
++VERB_OUTPUTS: Dict[str, Tuple[str, ...]] = {
++    "llm_prompt": ("logs",),
++    "memory_lookup": ("retrieved_memories", "memory_context"),
++    "sql_query": ("logs",),
++    "workspace_edit": ("diff", "validation_output", "attempt_count"),
++    "review": ("review_status", "feedback", "attempt_count"),
++    "route": (),
++    "human_review": ("groomer_approved", "groomer_feedback"),
++    "skill_lookup": ("suggested_skills",),
++}
++
++#: Verbs that are allowed to be the graph entrypoint.
++ENTRYPOINT_SAFE_VERBS: Tuple[str, ...] = tuple(VERB_DESCRIPTIONS)
++
++
++@dataclass(frozen=True)
++class VerbSpec:
++    """Machine-readable contract for a single verb."""
++
++    name: str
++    description: str
++    required_args: Tuple[str, ...] = ()
++    optional_args: Mapping[str, Any] = field(default_factory=dict)
++    inputs: Tuple[str, ...] = ()
++    outputs: Tuple[str, ...] = ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "name": self.name,
++            "description": self.description,
++            "required_args": list(self.required_args),
++            "optional_args": dict(self.optional_args),
++            "inputs": list(self.inputs),
++            "outputs": list(self.outputs),
++        }
++
++
++@dataclass(frozen=True)
++class CustomNodeSpec:
++    """Contract for a custom node registered by the runtime.
++
++    ``name`` is the value used in YAML (``custom: my_node``); ``callable_path``
++    is a dotted import path (``"nodes.planner:planner_node_exec"``) or a bare
++    registry key resolved by the compiler.
++    """
++
++    name: str
++    callable_path: str
++    description: str = ""
++    inputs: Tuple[str, ...] = ()
++    outputs: Tuple[str, ...] = ()
++    required_args: Tuple[str, ...] = ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "name": self.name,
++            "callable_path": self.callable_path,
++            "description": self.description,
++            "inputs": list(self.inputs),
++            "outputs": list(self.outputs),
++            "required_args": list(self.required_args),
++        }
++
++
++def list_verbs() -> Tuple[str, ...]:
++    """Return the sorted tuple of supported verb names."""
++    return tuple(sorted(VERB_DESCRIPTIONS))
++
++
++def is_supported_verb(name: Any) -> bool:
++    """Return True when ``name`` is a built-in verb."""
++    return isinstance(name, str) and name in VERB_DESCRIPTIONS
++
++
++def get_verb_spec(name: str) -> VerbSpec:
++    """Return the :class:`VerbSpec` for ``name`` or raise :class:`KeyError`."""
++    if name not in VERB_DESCRIPTIONS:
++        raise KeyError(f"Unknown verb: {name!r}. Supported verbs: {list_verbs()}")
++    return VerbSpec(
++        name=name,
++        description=VERB_DESCRIPTIONS[name],
++        required_args=VERB_REQUIRED_ARGS.get(name, ()),
++        optional_args=dict(VERB_OPTIONAL_ARGS.get(name, {})),
++        inputs=VERB_INPUTS.get(name, ()),
++        outputs=VERB_OUTPUTS.get(name, ()),
++    )
++
++
++def validate_verb_args(name: str, args: Mapping[str, Any]) -> Tuple[str, ...]:
++    """Return a tuple of human-readable problems with ``args`` for verb ``name``.
++
++    An empty tuple means the arguments are valid.
++    """
++    if name not in VERB_DESCRIPTIONS:
++        return (f"Unknown verb {name!r}. Supported verbs: {list_verbs()}",)
++
++    problems = []
++    required = VERB_REQUIRED_ARGS.get(name, ())
++    optional = VERB_OPTIONAL_ARGS.get(name, {})
++    for key in required:
++        if key not in args or args[key] in (None, ""):
++            problems.append(f"verb {name!r} requires arg {key!r}")
++    allowed = set(required) | set(optional)
++    for key in args:
++        if key not in allowed:
++            problems.append(
++                f"verb {name!r} does not accept arg {key!r} "
++                f"(allowed: {sorted(allowed) or 'none'})"
++            )
++    return tuple(problems)
++
++
++def verb_catalogue() -> Dict[str, Dict[str, Any]]:
++    """Return the full verb catalogue as plain dicts (for docs / UI)."""
++    return {name: get_verb_spec(name).to_dict() for name in list_verbs()}
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+new file mode 100644
+index 0000000..84b8a2a
+--- /dev/null
++++ b/docs/dag_schema.md
+@@ -0,0 +1,366 @@
++# YAML DAG Schema (v1)
++
++The canonical pipeline format for the agentic orchestrator is a single YAML
++document. It is parsed and validated by the `dag_schema` package in
++`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
++LangGraph `StateGraph`.
++
++A complete, working example that reproduces the current orchestrator flow lives
++at [`pipelines/orchestrator.yaml`](../pipelines/orchestrator.yaml).
++
++---
++
++## 1. Document shape
++
++```yaml
++schema_version: 1          # required, integer, currently only 1
++graph: {...}               # required, execution metadata
++entrypoint: groomer        # required, node id
++nodes: [...]               # required, list of node definitions
++edges: [...]               # optional, unconditional transitions
++conditionals: [...]        # optional, conditional transitions
++terminal_states: [...]     # optional, node ids that end the run
++layout: {...}              # optional, UI-only metadata (never executed)
++```
++
++Unknown keys at any level are rejected by the validator, so typos fail loudly
++instead of being silently ignored.
++
++### `schema_version`
++
++Explicit and required. `dag_schema.types.SUPPORTED_SCHEMA_VERSIONS` lists the
++versions the runtime understands (`(1,)` today). Loading a document with an
++unsupported version is a validation error.
++
++### `graph` — execution metadata
++
++| key            | type    | default        | meaning |
++|----------------|---------|----------------|---------|
++| `id`           | string  | `pipeline`     | stable pipeline identifier |
++| `name`         | string  | –              | human-readable name |
++| `description`  | string  | –              | free-form description |
++| `version`      | string  | –              | pipeline revision (independent of `schema_version`) |
++| `owner`        | string  | –              | owning role/team |
++| `tags`         | list    | `[]`           | searchable tags |
++| `state_schema` | string  | `AgentState`   | runtime state TypedDict name |
++| `checkpointer` | string  | `memory`       | `memory` \| `none` \| `sqlite` |
++| `interactive`  | bool    | `false`        | enables human-in-the-loop interrupts |
++| `metadata`     | mapping | `{}`           | escape hatch for runtime flags |
++
++`graph.metadata.allow_cycles: true` opts a pipeline into *bounded* loops (see
++§6). Without it, any cycle in the execution graph is a hard validation error.
++
++---
++
++## 2. Nodes
++
++Every node declares **exactly one** of `verb` (generic) or `custom` (escape
++hatch).
++
++```yaml
++- id: code_writer            # required, unique, not "__end__"/"__start__"
++  verb: workspace_edit       # generic verb (mutually exclusive with `custom`)
++  label: Code Writer         # optional display label
++  description: ...           # optional
++  args: {...}                # verb-specific arguments (validated per verb)
++  context: [...]             # extra context injection (see §4)
++  retry: {...}               # retry metadata (see §5)
++  timeout: {...}             # timeout metadata (see §5)
++  terminal: false            # optional; marks the node as a terminal state
++  metadata: {...}            # free-form, ignored by the runtime
++```
++
++### 2.1 Generic verbs
++
++A verb is the reusable behaviour a node performs. The runtime understands a
++small closed set; anything else must be a custom node.
++
++| verb             | purpose | required `args` | optional `args` |
++|------------------|---------|-----------------|-----------------|
++| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools` |
++| `memory_lookup`  | retrieve relevant memories for the current task into state | – | `top_k`, `min_similarity`, `project`, `output_state_key` |
++| `sql_query`      | run a SQL statement against the orchestrator SQLite store | `statement` | `mode` (`read`/`write`), `params`, `output_state_key` |
++| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure` |
++| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked` |
++| `route`          | pure routing node, no side effects | – | – |
++| `human_review`   | human-in-the-loop interrupt | – | `report_state_key`, `approve_state_key` |
++| `skill_lookup`   | infer curated skills for the current task into state | – | `skills_dir`, `output_state_key` |
++
++The machine-readable contract (inputs, outputs, required/optional args) is
++exposed by `dag_schema.verbs.verb_catalogue()` and enforced by the validator:
++unknown verbs and unknown/missing `args` keys are rejected.
++
++### 2.2 Custom nodes
++
++When no generic verb fits, a node names a registered custom implementation:
++
++```yaml
++- id: planner
++  custom: planner            # key in the custom-node registry
++  args:
++    plan_id: "${plan_id}"
++```
++
++The registry maps the YAML name to a callable (dotted import path or a
++runtime-registered function) via `dag_schema.verbs.CustomNodeSpec`:
++
++```python
++CustomNodeSpec(
++    name="planner",
++    callable_path="nodes.planner:planner_node_exec",
++    inputs=("tasks", "target_task_ids"),
++    outputs=("current_task_id", "workspace_path"),
++)
++```
++
++When the loader is given `custom_nodes=...`, unknown `custom:` references are
++rejected at validation time. Custom nodes are the intended home for
++special-purpose logic (backlog grooming, task selection, memory curation) that
++would otherwise be forced into an awkward generic shape.
++
++---
++
++## 3. Edges and conditional transitions
++
++### 3.1 Unconditional edges
++
++```yaml
++edges:
++  - from: code_writer
++    to: memory_agent
++  - from: memory_agent
++    to: reviewer
++```
++
++`to` may be `END` / `end` / `__end__` to terminate the run.
++
++### 3.2 Conditional transitions — the pinned decision
++
++**Decision: the schema supports *both* named predicate references and small
++expression strings, and auto-detects which one is used.**
++
++```yaml
++conditionals:
++  # (a) named predicate reference
++  - from: human_review
++    condition: groomer_approved
++    routes:
++      approved: planner
++      rejected: groomer
++
++  # (b) small expression string
++  - from: reviewer
++    condition: "review_status == 'APPROVED'"
++    routes:
++      "true": planner
++      "false": code_writer
++    default: __end__
++```
++
++Detection rule (`dag_schema.conditions.classify_condition`): a condition is a
++**named predicate** when it matches `^[A-Za-z_][A-Za-z0-9_]*$` and is not a
++reserved literal (`true`/`false`/`none`). Everything else is parsed as an
++**expression**.
++
++#### Named predicates (recommended for anything non-trivial)
++
++Predicates are plain `state -> route_key` callables registered in a
++`PredicateRegistry`. They are unit-testable in isolation, cannot be typo'd into
++a silent no-op (unknown names are validation errors), and keep routing logic
++out of YAML strings.
++
++The default registry mirrors the current orchestrator helpers:
++
++| predicate          | mirrors | route keys |
++|--------------------|---------|------------|
++| `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
++| `review_rejected`  | `should_continue_reviewer()` | `rejected` / `not_rejected` |
++| `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
++| `has_current_task` | `should_continue_planner()`  | `has_task` / `no_task` |
++| `plan_exhausted`   | `should_continue_planner()`  | `exhausted` / `has_task` |
++| `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
++
++#### Expression strings (for simple, local checks)
++
++Expressions are parsed with `ast` and evaluated against the state dict with a
++strict allow-list:
++
++* allowed: comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`,
++  `is`, `is not`), boolean ops (`and`, `or`, `not`), literals, tuples/lists/sets,
++  bare state names, and `state.get(key[, default])`.
++* rejected: attribute access other than `.get`, any other call, lambdas,
++  comprehensions, imports, and expressions longer than 400 characters.
++
++Expression conditions return the route keys `"true"` / `"false"`.
++
++#### Route resolution
++
++`routes` maps a route key to a target node id (or `END`). Route keys are
++normalized (`True`/`"yes"` → `"true"`, `False`/`"no"` → `"false"`). If a
++predicate returns a key that is not in `routes`, the transition's `default`
++target is used; if there is no `default`, the run ends.
++
++---
++
++## 4. Node arguments and context injection
++
++`args` are verb-specific (validated against the verb contract). `context`
++declares extra payloads injected into the node's prompt/execution:
++
++```yaml
++context:
++  - file: .shared_orchestrator/roles/code-writer.md   # inline a file
++    role: system_prompt
++  - file: AGENTS.md
++    role: instructions
++  - text: "Free-form context block"                   # literal text
++    role: context
++  - state_key: memory_context                         # read from runtime state
++    role: memory
++    optional: true
++```
++
++Exactly one of `file`, `text` or `state_key` must be set per entry. `role`
++labels the payload for the prompt builder; `optional: true` means a missing
++file/state key is not an error. This is how `soul.md`, `skills.md`, role
++prompts, memory blocks and reviewer feedback reach a node without hard-coding
++them in Python.
++
++---
++
++## 5. Retry and timeout metadata
++
++```yaml
++retry:
++  max_attempts: 3          # integer >= 1
++  backoff_seconds: 2       # number
++  backoff_multiplier: 2.0  # number
++  on_exhausted: blocked    # route key taken when retries are exhausted
++
++timeout:
++  seconds: 3600            # positive number, required
++  on_timeout: abort        # route key taken on timeout
++```
++
++Both blocks are optional. `on_exhausted` / `on_timeout` are route keys resolved
++against the node's outgoing transitions by the compiler.
++
++---
++
++## 6. Terminal states and cycles
++
++`terminal_states` lists node ids that end the run; `__end__` is always
++implicitly terminal and may be used directly as an edge/route target.
++
++The validator rejects cycles in the execution graph by default. Pipelines with
++intentional bounded loops (the orchestrator's `reviewer → code_writer` retry and
++`human_review → groomer` revision loops) opt in with:
++
++```yaml
++graph:
++  metadata:
++    allow_cycles: true
++```
++
++Cycles then become warnings, and the compiler is responsible for enforcing
++retry limits at runtime.
++
++---
++
++## 7. UI layout metadata is separate from execution metadata
++
++The optional top-level `layout` block is **cosmetic only**. It is stripped by
++`dag_schema.loader.build_dag()` and never appears in the normalized `Dag`, so
++execution semantics cannot depend on canvas coordinates.
++
++```yaml
++layout:
++  viewport: {x: 0, y: 0, zoom: 1.0}
++  groups:
++    execution: {label: "Task execution", color: "#4c9aff"}
++  nodes:
++    planner: {x: 560, y: 120, group: execution}
++  edges:
++    - {from: reviewer, to: code_writer, style: dashed, color: "#d9534f"}
++  metadata:
++    editor: dag-editor
++    revision: 1
++```
++
++Helpers in `dag_schema.layout`:
++
++* `extract_layout(doc)` → `Layout` (nodes, edges, groups, viewport, metadata)
++* `merge_layout(doc, layout)` → document with the layout re-attached
++* `strip_layout(doc)` → document without the layout block
++* `layout_for_dag(dag, layout=None)` → layout covering every node (auto-places
++  missing nodes left-to-right)
++
++The frontend save format is the same mapping; the backend re-validates the
++whole document (including `layout`) before persisting.
++
++---
++
++## 8. Python API
++
++```python
++from dag_schema import (
++    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
++    default_predicate_registry, verb_catalogue, evaluate_condition,
++)
++
++dag = load_dag("pipelines/orchestrator.yaml", registry=default_predicate_registry())
++dag.entrypoint            # "groomer"
++dag.node_ids()            # ("groomer", "human_review", ...)
++dag.node("reviewer").verb # "review"
++dag.conditionals_from("reviewer")[0].routes
++
++dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
++layout.nodes["planner"].x
++
++result = validate_dag_document(raw_doc, registry=default_predicate_registry())
++if not result.ok:
++    print(result.format())   # actionable, path-prefixed errors
++```
++
++---
++
++## 9. How to add a new generic verb or custom node
++
++**New generic verb** (only when it is genuinely reusable):
++
++1. Add the name + description to `VERB_DESCRIPTIONS` in
++   `.shared_orchestrator/dag_schema/verbs.py`.
++2. Declare `VERB_REQUIRED_ARGS`, `VERB_OPTIONAL_ARGS`, `VERB_INPUTS` and
++   `VERB_OUTPUTS` for it.
++3. Implement the runtime handler in the compiler/executor (Task 4).
++4. Add a test in `tests/test_dag_schema_verbs.py`.
++
++**New custom node** (for special-purpose logic):
++
++1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime.
++2. Reference it from YAML with `custom: <name>`.
++3. Pass the registry to `load_dag(..., custom_nodes=...)` so unknown names are
++   rejected early.
++
++---
++
++## 10. Validation error reference
++
++`validate_dag_document()` returns a `ValidationResult` whose issues carry a
++JSON-pointer-ish `path` (e.g. `$.nodes[2].args`, `$.conditionals[0].routes.true`).
++Common errors:
++
++| message | cause |
++|---|---|
++| `required key is missing` | missing `schema_version`/`graph`/`entrypoint`/`nodes` |
++| `unsupported schema version N` | `schema_version` not in `SUPPORTED_SCHEMA_VERSIONS` |
++| `duplicate node id 'x'` | two nodes share an id |
++| `node must declare either 'verb' or 'custom'` | neither set |
++| `unknown verb 'x'` | verb not in the catalogue |
++| `verb 'x' requires arg 'y'` | missing required `args` key |
++| `unknown custom node 'x'` | `custom:` not in the registry |
++| `unknown target node 'x'` | edge/route points at a missing node |
++| `Unknown predicate 'x'` | named condition not registered |
++| `only '.get(...)' calls are allowed` | unsafe expression |
++| `execution graph contains a cycle` | cycle without `allow_cycles: true` |
++| `layout references unknown node 'x'` | stale UI metadata |
+diff --git a/pipelines/orchestrator.yaml b/pipelines/orchestrator.yaml
+new file mode 100644
+index 0000000..ae51a21
+--- /dev/null
++++ b/pipelines/orchestrator.yaml
+@@ -0,0 +1,271 @@
++# Canonical YAML DAG for the agentic orchestrator pipeline.
++#
++# This file describes the *current* LangGraph workflow implemented in
++# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
++# generic verb vocabulary from `dag_schema.verbs`.
++#
++# Execution metadata lives at the top level.  UI layout metadata lives only
++# under the `layout:` key and is never read by the runtime.
++schema_version: 1
++
++graph:
++  id: orchestrator
++  name: Agentic Orchestrator
++  description: >-
++    Groom the backlog, plan the next task, write code in an ephemeral
++    worktree, curate memories, then review and either merge or retry.
++  version: "1.0.0"
++  owner: orchestrator
++  tags: [orchestrator, langgraph, migration]
++  state_schema: AgentState
++  checkpointer: memory
++  interactive: true
++  metadata:
++    source: .shared_orchestrator/graph.py
++    migrated_from: create_orchestrator_graph
++    # The orchestrator intentionally contains bounded loops:
++    #   human_review -> groomer (revise proposal)
++    #   reviewer -> code_writer (retry, capped by the 3-attempt circuit breaker)
++    #   reviewer -> planner (next task)
++    # Declaring this keeps cycle detection as a warning instead of an error.
++    allow_cycles: true
++
++entrypoint: groomer
++
++terminal_states:
++  - __end__
++
++nodes:
++  # ---------------------------------------------------------------------
++  # Backlog grooming (custom node: LLM + plan-store side effects)
++  # ---------------------------------------------------------------------
++  - id: groomer
++    custom: groomer
++    label: Backlog Groomer
++    description: >-
++      Pre-flight backlog review: proposes decompositions, flags missing
++      credentials and sanity issues, and writes a grooming report.
++    args:
++      plan_id: "${plan_id}"
++    context:
++      - file: .shared_orchestrator/roles/groomer.md
++        role: system_prompt
++      - state_key: target_task_ids
++        role: context
++        optional: true
++    retry:
++      max_attempts: 1
++    timeout:
++      seconds: 600
++    metadata:
++      legacy_function: groomer_node_exec
++
++  # ---------------------------------------------------------------------
++  # Human-in-the-loop approval of the grooming proposal
++  # ---------------------------------------------------------------------
++  - id: human_review
++    verb: human_review
++    label: Human Review
++    description: Pause the graph and ask the operator to accept or revise the grooming proposal.
++    args:
++      report_state_key: grooming_report
++      approve_state_key: groomer_approved
++    timeout:
++      seconds: 86400
++      on_timeout: rejected
++
++  # ---------------------------------------------------------------------
++  # Task selection / workspace provisioning (custom node)
++  # ---------------------------------------------------------------------
++  - id: planner
++    custom: planner
++    label: Planner
++    description: >-
++      Select the next pending unblocked task, provision an ephemeral git
++      worktree, retrieve memories and infer skills.
++    args:
++      plan_id: "${plan_id}"
++    context:
++      - file: .shared_orchestrator/roles/arch-planner.md
++        role: system_prompt
++      - file: .shared_orchestrator/roles/skills/sqlite.md
++        role: skill
++        optional: true
++    retry:
++      max_attempts: 2
++      backoff_seconds: 2
++      backoff_multiplier: 2.0
++    timeout:
++      seconds: 900
++    metadata:
++      legacy_function: planner_node_exec
++
++  # ---------------------------------------------------------------------
++  # Code writing in the ephemeral worktree (generic verb)
++  # ---------------------------------------------------------------------
++  - id: code_writer
++    verb: workspace_edit
++    label: Code Writer
++    description: Run the coder agent with tools inside the task worktree and validate the result.
++    args:
++      validation_runner: null
++      preserve_on_failure: true
++    context:
++      - file: .shared_orchestrator/roles/code-writer.md
++        role: system_prompt
++      - file: AGENTS.md
++        role: instructions
++      - state_key: memory_context
++        role: memory
++        optional: true
++      - state_key: feedback
++        role: feedback
++        optional: true
++    retry:
++      max_attempts: 3
++      backoff_seconds: 0
++      on_exhausted: blocked
++    timeout:
++      seconds: 3600
++    metadata:
++      legacy_function: code_writer_node_exec
++
++  # ---------------------------------------------------------------------
++  # Memory curation over worker output (custom node)
++  # ---------------------------------------------------------------------
++  - id: memory_agent
++    custom: memory_agent
++    label: Memory Curator
++    description: Parse [MEMORY] candidates from worker logs and create/update memories.
++    args:
++      log_stream: worker.log
++    context:
++      - file: .shared_orchestrator/roles/memory-curator.md
++        role: system_prompt
++    retry:
++      max_attempts: 1
++    timeout:
++      seconds: 300
++    metadata:
++      legacy_function: memory_agent_node_exec
++
++  # ---------------------------------------------------------------------
++  # Review + merge / reject (generic verb)
++  # ---------------------------------------------------------------------
++  - id: reviewer
++    verb: review
++    label: Reviewer
++    description: Inspect diff and validation output, merge on approval, enforce the 3-attempt circuit breaker.
++    args:
++      max_attempts: 3
++      on_blocked: preserve_branch
++    context:
++      - file: .shared_orchestrator/roles/code-reviewer.md
++        role: system_prompt
++      - state_key: diff
++        role: diff
++      - state_key: validation_output
++        role: validation
++    retry:
++      max_attempts: 1
++    timeout:
++      seconds: 1800
++    metadata:
++      legacy_function: reviewer_node_exec
++
++# -------------------------------------------------------------------------
++# Unconditional edges
++# -------------------------------------------------------------------------
++edges:
++  - from: groomer
++    to: human_review
++  - from: code_writer
++    to: memory_agent
++  - from: memory_agent
++    to: reviewer
++
++# -------------------------------------------------------------------------
++# Conditional transitions
++#
++# Both representations are supported:
++#   * named predicate references  -> `condition: groomer_approved`
++#   * small expression strings    -> `condition: "review_status == 'APPROVED'"`
++# -------------------------------------------------------------------------
++conditionals:
++  # should_continue_groomer_review()
++  - from: human_review
++    condition: groomer_approved
++    routes:
++      approved: planner
++      rejected: groomer
++
++  # should_continue_planner()
++  - from: planner
++    condition: plan_exhausted
++    routes:
++      exhausted: __end__
++      has_task: code_writer
++
++  # should_continue_reviewer()
++  - from: reviewer
++    condition: "review_status == 'APPROVED'"
++    routes:
++      "true": planner
++      "false": code_writer
++    default: __end__
++
++# -------------------------------------------------------------------------
++# UI layout metadata — cosmetic only, never read by the runtime.
++# -------------------------------------------------------------------------
++layout:
++  viewport:
++    x: 0
++    y: 0
++    zoom: 1.0
++  groups:
++    grooming:
++      label: Backlog grooming
++      color: "#f5c542"
++    execution:
++      label: Task execution
++      color: "#4c9aff"
++  nodes:
++    groomer:
++      x: 80
++      y: 120
++      group: grooming
++    human_review:
++      x: 320
++      y: 120
++      group: grooming
++    planner:
++      x: 560
++      y: 120
++      group: execution
++    code_writer:
++      x: 800
++      y: 120
++      group: execution
++    memory_agent:
++      x: 1040
++      y: 120
++      group: execution
++    reviewer:
++      x: 1280
++      y: 120
++      group: execution
++  edges:
++    - from: groomer
++      to: human_review
++      style: solid
++    - from: human_review
++      to: groomer
++      style: dashed
++      color: "#d9534f"
++    - from: reviewer
++      to: code_writer
++      style: dashed
++      color: "#d9534f"
++  metadata:
++    editor: dag-editor
++    revision: 1
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 02a6276..9ee999e 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -14,3 +14,45 @@ def disable_external_api_calls_in_tests(request, monkeypatch):
+     if "test_config" in str(request.node.fspath) or "test_models" in str(request.node.fspath):
+         return
+     monkeypatch.setattr("config.config.validate_keys", lambda roles: {r: False for r in roles})
++
++
++# ---------------------------------------------------------------------------
++# YAML DAG schema fixtures
++# ---------------------------------------------------------------------------
++from dag_schema import default_predicate_registry  # noqa: E402
++from dag_schema.verbs import CustomNodeSpec  # noqa: E402
++
++
++@pytest.fixture
++def registry():
++    """Default predicate registry (mirrors the orchestrator routing helpers)."""
++    return default_predicate_registry()
++
++
++@pytest.fixture
++def custom_nodes():
++    """Custom node specs used by the sample orchestrator pipeline."""
++    return {
++        name: CustomNodeSpec(
++            name=name,
++            callable_path=f"nodes.{name}:{name}_node_exec",
++            description=f"custom {name} node",
++        )
++        for name in ("groomer", "planner", "memory_agent")
++    }
++
++
++@pytest.fixture
++def minimal_doc():
++    """A tiny valid two-node pipeline document."""
++    return {
++        "schema_version": 1,
++        "graph": {"id": "minimal", "name": "Minimal"},
++        "entrypoint": "start_node",
++        "nodes": [
++            {"id": "start_node", "verb": "route"},
++            {"id": "finish_node", "verb": "route"},
++        ],
++        "edges": [{"from": "start_node", "to": "finish_node"}],
++        "terminal_states": ["__end__"],
++    }
+diff --git a/tests/test_dag_schema_conditions.py b/tests/test_dag_schema_conditions.py
+new file mode 100644
+index 0000000..6bc2783
+--- /dev/null
++++ b/tests/test_dag_schema_conditions.py
+@@ -0,0 +1,181 @@
++"""Tests for conditional routing: named predicates and expression strings."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.conditions import (
++    ConditionError,
++    PredicateRegistry,
++    classify_condition,
++    compile_expression,
++    default_predicate_registry,
++    evaluate_condition,
++    evaluate_expression,
++    validate_condition,
++)
++
++
++# ---------------------------------------------------------------------------
++# Classification
++# ---------------------------------------------------------------------------
++def test_classify_named_predicate():
++    kind = classify_condition("review_approved")
++    assert kind.kind == "predicate"
++    assert kind.value == "review_approved"
++
++
++@pytest.mark.parametrize(
++    "condition",
++    [
++        "review_status == 'APPROVED'",
++        "current_task_id != '' and review_status not in ('COMPLETED', 'STALLED')",
++        "not groomer_approved",
++        "true",
++        "false",
++        "state.get('attempt_count', 0) >= 3",
++    ],
++)
++def test_classify_expression(condition):
++    assert classify_condition(condition).kind == "expression"
++
++
++def test_classify_rejects_empty():
++    with pytest.raises(ConditionError):
++        classify_condition("   ")
++    with pytest.raises(ConditionError):
++        classify_condition(None)  # type: ignore[arg-type]
++
++
++# ---------------------------------------------------------------------------
++# Named predicates
++# ---------------------------------------------------------------------------
++def test_predicate_registry_register_and_evaluate():
++    registry = PredicateRegistry()
++    registry.register("always_yes", lambda state: "yes")
++    assert registry.has("always_yes")
++    assert registry.evaluate("always_yes", {}) == "yes"
++    assert registry.names() == ("always_yes",)
++
++
++def test_predicate_registry_rejects_bad_names():
++    registry = PredicateRegistry()
++    with pytest.raises(ConditionError):
++        registry.register("not an identifier", lambda s: "x")
++    with pytest.raises(ConditionError):
++        registry.register("true", lambda s: "x")
++
++
++def test_predicate_registry_unknown_predicate():
++    registry = PredicateRegistry()
++    with pytest.raises(ConditionError):
++        registry.evaluate("missing", {})
++
++
++def test_predicate_must_return_string():
++    registry = PredicateRegistry({"bad": lambda s: 1})
++    with pytest.raises(ConditionError):
++        registry.evaluate("bad", {})
++
++
++def test_default_registry_mirrors_orchestrator_routing():
++    registry = default_predicate_registry()
++    assert set(registry.names()) == {
++        "review_approved",
++        "review_rejected",
++        "review_blocked",
++        "has_current_task",
++        "plan_exhausted",
++        "groomer_approved",
++    }
++
++    # should_continue_reviewer()
++    assert registry.evaluate("review_approved", {"review_status": "APPROVED"}) == "approved"
++    assert registry.evaluate("review_approved", {"review_status": "REJECTED"}) == "not_approved"
++    assert registry.evaluate("review_rejected", {"review_status": "REJECTED"}) == "rejected"
++    assert registry.evaluate("review_blocked", {"review_status": "BLOCKED"}) == "blocked"
++
++    # should_continue_planner()
++    assert registry.evaluate("plan_exhausted", {"current_task_id": "t1", "review_status": "PENDING"}) == "has_task"
++    assert registry.evaluate("plan_exhausted", {"current_task_id": "", "review_status": "COMPLETED"}) == "exhausted"
++    assert registry.evaluate("plan_exhausted", {"current_task_id": "t1", "review_status": "STALLED"}) == "exhausted"
++
++    # should_continue_groomer_review()
++    assert registry.evaluate("groomer_approved", {"groomer_approved": True}) == "approved"
++    assert registry.evaluate("groomer_approved", {}) == "rejected"
++
++
++# ---------------------------------------------------------------------------
++# Expression conditions
++# ---------------------------------------------------------------------------
++def test_expression_equality():
++    assert evaluate_expression("review_status == 'APPROVED'", {"review_status": "APPROVED"}) == "true"
++    assert evaluate_expression("review_status == 'APPROVED'", {"review_status": "REJECTED"}) == "false"
++
++
++def test_expression_boolean_operators():
++    state = {"current_task_id": "t1", "review_status": "PENDING"}
++    expr = "current_task_id != '' and review_status not in ('COMPLETED', 'STALLED')"
++    assert evaluate_expression(expr, state) == "true"
++    assert evaluate_expression(expr, {"current_task_id": "", "review_status": "PENDING"}) == "false"
++
++
++def test_expression_missing_state_key_is_none():
++    assert evaluate_expression("review_status == 'APPROVED'", {}) == "false"
++    assert evaluate_expression("review_status is none", {}) == "true"
++
++
++def test_expression_state_get_with_default():
++    assert evaluate_expression("state.get('attempt_count', 0) >= 3", {}) == "false"
++    assert evaluate_expression("state.get('attempt_count', 0) >= 3", {"attempt_count": 3}) == "true"
++
++
++def test_expression_literals():
++    assert evaluate_expression("true", {}) == "true"
++    assert evaluate_expression("false", {}) == "false"
++
++
++@pytest.mark.parametrize(
++    "bad",
++    [
++        "__import__('os').system('echo hi')",
++        "open('/etc/passwd')",
++        "review_status.upper() == 'X'",
++        "lambda: 1",
++        "[x for x in range(3)]",
++        "review_status == 'APPROVED' or",
++        "a.get(1, 2, 3)",
++        "a.get(key=1, other=2)",
++    ],
++)
++def test_expression_rejects_unsafe_or_invalid(bad):
++    with pytest.raises(ConditionError):
++        compile_expression(bad)
++
++
++def test_expression_length_limit():
++    long_expr = "x == " + "1" * 500
++    with pytest.raises(ConditionError):
++        compile_expression(long_expr)
++
++
++# ---------------------------------------------------------------------------
++# Unified evaluation
++# ---------------------------------------------------------------------------
++def test_evaluate_condition_dispatches_predicate_and_expression():
++    registry = default_predicate_registry()
++    assert evaluate_condition("review_approved", {"review_status": "APPROVED"}, registry) == "approved"
++    assert evaluate_condition("review_status == 'APPROVED'", {"review_status": "APPROVED"}, registry) == "true"
++
++
++def test_evaluate_condition_unknown_predicate():
++    with pytest.raises(ConditionError):
++        evaluate_condition("no_such_predicate", {}, default_predicate_registry())
++
++
++def test_validate_condition_does_not_evaluate():
++    registry = default_predicate_registry()
++    assert validate_condition("review_approved", registry).kind == "predicate"
++    assert validate_condition("review_status == 'X'", registry).kind == "expression"
++    with pytest.raises(ConditionError):
++        validate_condition("unknown_predicate", registry)
+diff --git a/tests/test_dag_schema_loader.py b/tests/test_dag_schema_loader.py
+new file mode 100644
+index 0000000..6d7f711
+--- /dev/null
++++ b/tests/test_dag_schema_loader.py
+@@ -0,0 +1,332 @@
++"""Tests for the YAML loader, normalized model, layout separation and sample pipeline."""
++
++from __future__ import annotations
++
++import copy
++from pathlib import Path
++
++import pytest
++
++from dag_schema import (
++    END,
++    SCHEMA_VERSION,
++    Dag,
++    DagLoadError,
++    DagValidationError,
++    build_dag,
++    extract_layout,
++    layout_for_dag,
++    load_dag,
++    load_dag_with_layout,
++    merge_layout,
++    parse_yaml,
++    read_yaml,
++    strip_layout,
++)
++from dag_schema.types import normalize_route_key, normalize_target
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++
++# ---------------------------------------------------------------------------
++# Normalization helpers
++# ---------------------------------------------------------------------------
++@pytest.mark.parametrize(
++    "raw,expected",
++    [
++        (None, END),
++        ("END", END),
++        ("end", END),
++        ("__end__", END),
++        ("planner", "planner"),
++    ],
++)
++def test_normalize_target(raw, expected):
++    assert normalize_target(raw) == expected
++
++
++@pytest.mark.parametrize(
++    "raw,expected",
++    [
++        (True, "true"),
++        (False, "false"),
++        ("yes", "true"),
++        ("no", "false"),
++        ("APPROVED", "approved"),
++    ],
++)
++def test_normalize_route_key(raw, expected):
++    assert normalize_route_key(raw) == expected
++
++
++# ---------------------------------------------------------------------------
++# build_dag / load_dag
++# ---------------------------------------------------------------------------
++def test_build_dag_normalizes_minimal_document(minimal_doc, registry):
++    dag = build_dag(minimal_doc, registry=registry)
++    assert isinstance(dag, Dag)
++    assert dag.schema_version == SCHEMA_VERSION
++    assert dag.entrypoint == "start_node"
++    assert dag.node_ids() == ("start_node", "finish_node")
++    assert dag.graph.id == "minimal"
++    assert dag.terminal_states == (END,)
++    assert dag.is_terminal(END)
++    assert not dag.is_terminal("start_node")
++
++
++def test_build_dag_raises_on_invalid(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["entrypoint"] = "ghost"
++    with pytest.raises(DagValidationError) as excinfo:
++        build_dag(doc, registry=registry)
++    assert "unknown entrypoint node" in str(excinfo.value)
++
++
++def test_build_dag_normalizes_retry_timeout_context(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["retry"] = {"max_attempts": 3, "backoff_seconds": 1.5, "on_exhausted": "blocked"}
++    doc["nodes"][0]["timeout"] = {"seconds": 30, "on_timeout": "abort"}
++    doc["nodes"][0]["context"] = [
++        {"file": "soul.md", "role": "system_prompt"},
++        {"text": "free-form", "role": "context"},
++        {"state_key": "feedback", "optional": True},
++    ]
++    dag = build_dag(doc, registry=registry)
++    node = dag.node("start_node")
++    assert node.retry.max_attempts == 3
++    assert node.retry.backoff_seconds == 1.5
++    assert node.retry.on_exhausted == "blocked"
++    assert node.timeout.seconds == 30
++    assert node.timeout.on_timeout == "abort"
++    assert [c.role for c in node.context] == ["system_prompt", "context", "context"]
++    assert node.context[2].state_key == "feedback"
++    assert node.context[2].optional is True
++
++
++def test_build_dag_normalizes_conditionals(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {
++            "from": "start_node",
++            "condition": "review_approved",
++            "routes": {"approved": "finish_node", "rejected": "END"},
++            "default": "END",
++        }
++    ]
++    dag = build_dag(doc, registry=registry)
++    (conditional,) = dag.conditionals
++    assert conditional.source == "start_node"
++    assert conditional.routes == {"approved": "finish_node", "rejected": END}
++    assert conditional.default == END
++    assert dag.conditionals_from("start_node") == (conditional,)
++
++
++def test_dag_to_dict_roundtrip(minimal_doc, registry):
++    dag = build_dag(minimal_doc, registry=registry)
++    payload = dag.to_dict()
++    assert payload["schema_version"] == SCHEMA_VERSION
++    assert payload["entrypoint"] == "start_node"
++    assert payload["nodes"][0]["id"] == "start_node"
++    # Re-building from the serialized form must succeed.
++    rebuilt = build_dag(payload, registry=registry)
++    assert rebuilt.node_ids() == dag.node_ids()
++
++
++def test_node_kind_and_lookup(minimal_doc, registry, custom_nodes):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "groom", "custom": "groomer"})
++    dag = build_dag(doc, registry=registry, custom_nodes=custom_nodes)
++    assert dag.node("groom").kind == "custom"
++    assert dag.node("groom").is_custom
++    assert dag.node("start_node").kind == "generic"
++    with pytest.raises(KeyError):
++        dag.node("missing")
++
++
++def test_parse_yaml_invalid_raises():
++    with pytest.raises(DagLoadError):
++        parse_yaml("key: [unclosed")
++
++
++def test_read_yaml_missing_file(tmp_path):
++    with pytest.raises(DagLoadError):
++        read_yaml(tmp_path / "nope.yaml")
++
++
++def test_load_dag_from_file(tmp_path, minimal_doc, registry):
++    import yaml
++
++    path = tmp_path / "pipeline.yaml"
++    path.write_text(yaml.safe_dump(minimal_doc), encoding="utf-8")
++    dag = load_dag(path, registry=registry)
++    assert dag.entrypoint == "start_node"
++
++
++def test_load_dag_non_mapping_root(tmp_path, registry):
++    path = tmp_path / "pipeline.yaml"
++    path.write_text("- just\n- a\n- list\n", encoding="utf-8")
++    with pytest.raises(DagValidationError):
++        load_dag(path, registry=registry)
++
++
++# ---------------------------------------------------------------------------
++# Layout separation
++# ---------------------------------------------------------------------------
++def test_layout_is_stripped_from_execution_model(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["layout"] = {
++        "nodes": {"start_node": {"x": 10, "y": 20}},
++        "viewport": {"x": 1, "y": 2, "zoom": 0.5},
++        "metadata": {"editor": "test"},
++    }
++    dag = build_dag(doc, registry=registry)
++    assert "layout" not in dag.to_dict()
++    assert "layout" not in dag.graph.metadata
++
++    layout = extract_layout(doc)
++    assert layout.nodes["start_node"].x == 10
++    assert layout.viewport.zoom == 0.5
++    assert layout.metadata["editor"] == "test"
++
++
++def test_extract_layout_absent_returns_empty(minimal_doc):
++    layout = extract_layout(minimal_doc)
++    assert layout.nodes == {}
++    assert layout.edges == ()
++    assert layout.groups == {}
++
++
++def test_extract_layout_full_block(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    doc["layout"] = {
++        "viewport": {"x": 5, "y": 6, "zoom": 2.0},
++        "groups": {"g1": {"label": "Group", "color": "#fff"}},
++        "nodes": {"start_node": {"x": 1, "y": 2, "width": 100, "height": 50, "group": "g1"}},
++        "edges": [{"from": "start_node", "to": "finish_node", "style": "dashed", "waypoints": [[1, 2]]}],
++        "metadata": {"revision": 3},
++    }
++    layout = extract_layout(doc)
++    node = layout.nodes["start_node"]
++    assert (node.x, node.y, node.width, node.height, node.group) == (1.0, 2.0, 100.0, 50.0, "g1")
++    assert layout.groups["g1"].label == "Group"
++    assert layout.edges[0].style == "dashed"
++    assert layout.edges[0].waypoints == ((1.0, 2.0),)
++    assert layout.metadata["revision"] == 3
++
++
++def test_merge_and_strip_layout(minimal_doc):
++    layout = extract_layout({"layout": {"nodes": {"start_node": {"x": 3, "y": 4}}}})
++    merged = merge_layout(minimal_doc, layout)
++    assert merged["layout"]["nodes"]["start_node"]["x"] == 3.0
++    assert "layout" not in strip_layout(merged)
++    # Execution keys are preserved verbatim.
++    assert merged["entrypoint"] == minimal_doc["entrypoint"]
++
++
++def test_layout_for_dag_fills_missing_nodes(minimal_doc, registry):
++    dag = build_dag(minimal_doc, registry=registry)
++    layout = layout_for_dag(dag)
++    assert set(layout.nodes) == set(dag.node_ids())
++    xs = [layout.nodes[n].x for n in dag.node_ids()]
++    assert xs == sorted(xs)
++
++
++# ---------------------------------------------------------------------------
++# Sample pipeline: describes the current orchestrator flow
++# ---------------------------------------------------------------------------
++def test_sample_pipeline_exists():
++    assert SAMPLE_PIPELINE.exists(), f"missing sample pipeline at {SAMPLE_PIPELINE}"
++
++
++def test_sample_pipeline_loads(registry, custom_nodes):
++    dag, layout = load_dag_with_layout(
++        SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes
++    )
++    assert dag.schema_version == SCHEMA_VERSION
++    assert dag.graph.id == "orchestrator"
++    assert dag.entrypoint == "groomer"
++    assert dag.node_ids() == (
++        "groomer",
++        "human_review",
++        "planner",
++        "code_writer",
++        "memory_agent",
++        "reviewer",
++    )
++    assert END in dag.terminal_states
++    # Layout covers every node and is not part of the execution model.
++    assert set(layout.nodes) == set(dag.node_ids())
++    assert "layout" not in dag.to_dict()
++
++
++def test_sample_pipeline_matches_current_graph_wiring(registry, custom_nodes):
++    """The YAML must reproduce create_orchestrator_graph()'s edges exactly."""
++    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
++
++    # Unconditional edges from graph.py
++    plain = {(e.source, e.target) for e in dag.edges}
++    assert plain == {
++        ("groomer", "human_review"),
++        ("code_writer", "memory_agent"),
++        ("memory_agent", "reviewer"),
++    }
++
++    # Conditional edges from graph.py
++    conditionals = {c.source: c for c in dag.conditionals}
++    assert set(conditionals) == {"human_review", "planner", "reviewer"}
++
++    groomer_route = conditionals["human_review"]
++    assert groomer_route.routes == {"approved": "planner", "rejected": "groomer"}
++
++    planner_route = conditionals["planner"]
++    assert planner_route.routes == {"exhausted": END, "has_task": "code_writer"}
++
++    reviewer_route = conditionals["reviewer"]
++    assert reviewer_route.routes == {"true": "planner", "false": "code_writer"}
++    assert reviewer_route.default == END
++
++
++def test_sample_pipeline_uses_generic_and_custom_nodes(registry, custom_nodes):
++    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
++    generic = {n.id: n.verb for n in dag.nodes if not n.is_custom}
++    custom = {n.id: n.custom for n in dag.nodes if n.is_custom}
++    assert generic == {"human_review": "human_review", "code_writer": "workspace_edit", "reviewer": "review"}
++    assert custom == {"groomer": "groomer", "planner": "planner", "memory_agent": "memory_agent"}
++
++
++def test_sample_pipeline_declares_retry_and_timeout(registry, custom_nodes):
++    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
++    writer = dag.node("code_writer")
++    assert writer.retry is not None and writer.retry.max_attempts == 3
++    assert writer.timeout is not None and writer.timeout.seconds > 0
++    for node in dag.nodes:
++        assert node.timeout is not None, f"{node.id} should declare a timeout"
++
++
++def test_sample_pipeline_context_injection(registry, custom_nodes):
++    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
++    writer = dag.node("code_writer")
++    roles = {c.role for c in writer.context}
++    assert {"system_prompt", "instructions", "memory", "feedback"} <= roles
++    files = {c.file for c in writer.context if c.file}
++    assert "AGENTS.md" in files
++
++
++def test_sample_pipeline_conditionals_evaluate_against_state(registry, custom_nodes):
++    from dag_schema import evaluate_condition
++
++    dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
++    reviewer_route = dag.conditionals_from("reviewer")[0]
++
++    approved = evaluate_condition(reviewer_route.condition, {"review_status": "APPROVED"}, registry)
++    assert reviewer_route.routes[approved] == "planner"
++
++    rejected = evaluate_condition(reviewer_route.condition, {"review_status": "REJECTED"}, registry)
++    assert reviewer_route.routes[rejected] == "code_writer"
++
++    planner_route = dag.conditionals_from("planner")[0]
++    exhausted = evaluate_condition(
++        planner_route.condition, {"current_task_id": "", "review_status": "COMPLETED"}, registry
++    )
++    assert planner_route.routes[exhausted] == END
+diff --git a/tests/test_dag_schema_validator.py b/tests/test_dag_schema_validator.py
+new file mode 100644
+index 0000000..33c0af6
+--- /dev/null
++++ b/tests/test_dag_schema_validator.py
+@@ -0,0 +1,309 @@
++"""Tests for structural validation of raw YAML DAG documents."""
++
++from __future__ import annotations
++
++import copy
++import pytest
++
++from dag_schema.validator import (
++    DagValidationError,
++    ValidationResult,
++    find_cycles,
++    validate_dag_document,
++)
++
++
++def _messages(result: ValidationResult) -> str:
++    return "\n".join(str(i) for i in result.issues)
++
++
++def test_minimal_document_is_valid(minimal_doc, registry):
++    result = validate_dag_document(minimal_doc, registry=registry)
++    assert result.ok, _messages(result)
++
++
++def test_root_must_be_mapping(registry):
++    result = validate_dag_document(["not", "a", "mapping"], registry=registry)
++    assert not result.ok
++    assert "expected a mapping" in _messages(result)
++
++
++def test_missing_required_top_level_keys(registry):
++    result = validate_dag_document({}, registry=registry)
++    text = _messages(result)
++    for key in ("schema_version", "graph", "entrypoint", "nodes"):
++        assert key in text
++
++
++def test_unknown_top_level_key_rejected(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["surprise"] = True
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown key 'surprise'" in _messages(result)
++
++
++def test_unsupported_schema_version(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["schema_version"] = 99
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unsupported schema version 99" in _messages(result)
++
++
++def test_schema_version_must_be_int(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["schema_version"] = "1"
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "expected an integer" in _messages(result)
++
++
++def test_duplicate_node_ids(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "start_node", "verb": "route"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "duplicate node id 'start_node'" in _messages(result)
++
++
++def test_reserved_node_id(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "__end__", "verb": "route"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "reserved" in _messages(result)
++
++
++def test_node_requires_verb_or_custom(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "orphan"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "either 'verb' or 'custom'" in _messages(result)
++
++
++def test_node_cannot_have_both_verb_and_custom(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "both", "verb": "route", "custom": "groomer"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "only one of 'verb' or 'custom'" in _messages(result)
++
++
++def test_unknown_verb_rejected(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "weird", "verb": "teleport"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown verb 'teleport'" in _messages(result)
++
++
++def test_verb_args_validated(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "prompt", "verb": "llm_prompt", "args": {"bogus": 1}})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    text = _messages(result)
++    assert "requires arg 'role'" in text
++    assert "does not accept arg 'bogus'" in text
++
++
++def test_unknown_custom_node_rejected(minimal_doc, registry, custom_nodes):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "mystery", "custom": "not_registered"})
++    result = validate_dag_document(doc, registry=registry, custom_nodes=custom_nodes)
++    assert not result.ok
++    assert "unknown custom node 'not_registered'" in _messages(result)
++
++
++def test_known_custom_node_accepted(minimal_doc, registry, custom_nodes):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "groom", "custom": "groomer"})
++    result = validate_dag_document(doc, registry=registry, custom_nodes=custom_nodes)
++    assert result.ok, _messages(result)
++
++
++def test_edge_targets_must_exist(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "start_node", "to": "ghost"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown target node 'ghost'" in _messages(result)
++
++
++def test_edge_source_must_exist(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "ghost", "to": "finish_node"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown source node 'ghost'" in _messages(result)
++
++
++def test_edge_to_end_marker_allowed(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "finish_node", "to": "END"})
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++
++
++def test_entrypoint_must_exist(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["entrypoint"] = "nowhere"
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown entrypoint node 'nowhere'" in _messages(result)
++
++
++def test_terminal_state_must_exist(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["terminal_states"] = ["ghost"]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown terminal node 'ghost'" in _messages(result)
++
++
++def test_conditional_unknown_condition(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {"from": "start_node", "condition": "no_such_predicate", "routes": {"x": "finish_node"}}
++    ]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "Unknown predicate 'no_such_predicate'" in _messages(result)
++
++
++def test_conditional_unknown_route_target(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {"from": "start_node", "condition": "review_approved", "routes": {"approved": "ghost"}}
++    ]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown target node 'ghost'" in _messages(result)
++
++
++def test_conditional_requires_routes(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [{"from": "start_node", "condition": "review_approved"}]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "required key is missing" in _messages(result)
++
++
++def test_conditional_expression_validated(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {"from": "start_node", "condition": "__import__('os')", "routes": {"true": "finish_node"}}
++    ]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "only '.get(...)' calls are allowed" in _messages(result)
++
++
++def test_context_requires_exactly_one_source(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["context"] = [{"file": "a.md", "text": "b"}]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "exactly one of 'file', 'text' or 'state_key'" in _messages(result)
++
++
++def test_context_unknown_key(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["context"] = [{"file": "a.md", "bogus": 1}]
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown key 'bogus'" in _messages(result)
++
++
++def test_retry_validation(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["retry"] = {"max_attempts": 0, "bogus": 1}
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    text = _messages(result)
++    assert "expected an integer >= 1" in text
++    assert "unknown key 'bogus'" in text
++
++
++def test_timeout_validation(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["timeout"] = {"seconds": -5}
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "expected a positive number" in _messages(result)
++
++
++def test_timeout_requires_seconds(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][0]["timeout"] = {"on_timeout": "x"}
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "required key is missing" in _messages(result)
++
++
++def test_cycle_is_rejected_by_default(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "finish_node", "to": "start_node"})
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "cycle" in _messages(result)
++
++
++def test_cycle_allowed_when_opted_in(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["graph"]["metadata"] = {"allow_cycles": True}
++    doc["edges"].append({"from": "finish_node", "to": "start_node"})
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert result.warnings, "expected a cycle warning"
++
++
++def test_allow_cycles_kwarg(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "finish_node", "to": "start_node"})
++    result = validate_dag_document(doc, registry=registry, allow_cycles=True)
++    assert result.ok, _messages(result)
++
++
++def test_find_cycles_detects_loop(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "finish_node", "to": "start_node"})
++    cycles = find_cycles(doc)
++    assert cycles
++    assert set(cycles[0]) == {"start_node", "finish_node"}
++
++
++def test_find_cycles_ignores_conditional_end_routes(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}}
++    ]
++    assert find_cycles(doc) == []
++
++
++def test_layout_references_unknown_node(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["layout"] = {"nodes": {"ghost": {"x": 1, "y": 2}}}
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "layout references unknown node 'ghost'" in _messages(result)
++
++
++def test_layout_unknown_key(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["layout"] = {"bogus": 1}
++    result = validate_dag_document(doc, registry=registry)
++    assert not result.ok
++    assert "unknown key 'bogus'" in _messages(result)
++
++
++def test_validation_result_formatting(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["entrypoint"] = "nowhere"
++    result = validate_dag_document(doc, registry=registry)
++    assert "Invalid" not in result.format()
++    assert "$.entrypoint" in result.format()
++    with pytest.raises(DagValidationError):
++        raise DagValidationError(result)
+diff --git a/tests/test_dag_schema_verbs.py b/tests/test_dag_schema_verbs.py
+new file mode 100644
+index 0000000..071a107
+--- /dev/null
++++ b/tests/test_dag_schema_verbs.py
+@@ -0,0 +1,105 @@
++"""Tests for the built-in verb catalogue and custom node contract."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.verbs import (
++    CustomNodeSpec,
++    ENTRYPOINT_SAFE_VERBS,
++    get_verb_spec,
++    is_supported_verb,
++    list_verbs,
++    validate_verb_args,
++    verb_catalogue,
++)
++
++#: The verbs the task explicitly requires the schema to support.
++REQUIRED_VERBS = (
++    "llm_prompt",
++    "memory_lookup",
++    "sql_query",
++    "workspace_edit",
++    "review",
++    "route",
++)
++
++
++def test_required_verbs_are_supported():
++    supported = set(list_verbs())
++    for verb in REQUIRED_VERBS:
++        assert verb in supported, f"missing required verb {verb!r}"
++
++
++def test_list_verbs_is_sorted_and_unique():
++    verbs = list_verbs()
++    assert list(verbs) == sorted(verbs)
++    assert len(verbs) == len(set(verbs))
++
++
++def test_is_supported_verb():
++    assert is_supported_verb("llm_prompt")
++    assert not is_supported_verb("teleport")
++    assert not is_supported_verb(None)
++    assert not is_supported_verb(42)
++
++
++def test_get_verb_spec_contract():
++    spec = get_verb_spec("llm_prompt")
++    assert spec.name == "llm_prompt"
++    assert "role" in spec.required_args
++    assert "prompt_template" in spec.optional_args
++    assert spec.inputs and spec.outputs
++    assert spec.to_dict()["name"] == "llm_prompt"
++
++
++def test_get_verb_spec_unknown_raises():
++    with pytest.raises(KeyError):
++        get_verb_spec("does_not_exist")
++
++
++def test_validate_verb_args_accepts_valid_args():
++    assert validate_verb_args("llm_prompt", {"role": "coder"}) == ()
++    assert validate_verb_args("memory_lookup", {"top_k": 3}) == ()
++    assert validate_verb_args("route", {}) == ()
++
++
++def test_validate_verb_args_rejects_missing_required():
++    problems = validate_verb_args("llm_prompt", {})
++    assert any("requires arg 'role'" in p for p in problems)
++
++
++def test_validate_verb_args_rejects_unknown_arg():
++    problems = validate_verb_args("review", {"bogus": 1})
++    assert any("does not accept arg 'bogus'" in p for p in problems)
++
++
++def test_validate_verb_args_rejects_unknown_verb():
++    problems = validate_verb_args("nope", {})
++    assert problems and "Unknown verb" in problems[0]
++
++
++def test_verb_catalogue_covers_all_verbs():
++    catalogue = verb_catalogue()
++    assert set(catalogue) == set(list_verbs())
++    for name, entry in catalogue.items():
++        assert entry["description"]
++        assert isinstance(entry["required_args"], list)
++
++
++def test_entrypoint_safe_verbs_cover_catalogue():
++    assert set(ENTRYPOINT_SAFE_VERBS) == set(list_verbs())
++
++
++def test_custom_node_spec_roundtrip():
++    spec = CustomNodeSpec(
++        name="groomer",
++        callable_path="nodes.groomer:groomer_node_exec",
++        description="Backlog groomer",
++        inputs=("tasks",),
++        outputs=("grooming_report",),
++    )
++    payload = spec.to_dict()
++    assert payload["name"] == "groomer"
++    assert payload["callable_path"] == "nodes.groomer:groomer_node_exec"
++    assert payload["inputs"] == ["tasks"]
+[2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "Modules under .shared_orchestrator/ are imported as top-level modules (e.g. `from graph import ...`) because tests/conftest.py inserts .shared_orchestrator onto sys.path; new subpackages there (like dag_schema) are importable as `dag_schema` in tests.", "category": "convention", "summary": "Orchestrator modules import via sys.path insertion", "tags": ["imports", "pytest", "orchestrator"], "scope": "project", "metadata": {}}
+[2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "tests/test_tools.py::test_docker_tools, tests/test_workspace.py container tests and tests/test_e2e_autonomous.py fail inside the agentic-pdm container because the `docker` CLI is not installed; these 4 failures are pre-existing and unrelated to code changes.", "category": "gotcha", "summary": "Docker-dependent tests fail in the agent container", "tags": ["tests", "docker", "environment"], "scope": "project", "metadata": {}}
+[2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "create_orchestrator_graph() in .shared_orchestrator/graph.py contains cycles (human_review->groomer, reviewer->code_writer, reviewer->planner); any DAG schema/compiler must allow bounded cycles (dag_schema uses graph.metadata.allow_cycles: true) rather than enforcing strict acyclicity.", "category": "architecture", "summary": "Orchestrator graph has intentional bounded loops", "tags": ["langgraph", "dag", "routing"], "scope": "project", "metadata": {}}
