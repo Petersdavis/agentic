@@ -4094,3 +4094,395 @@ M .shared_orchestrator/dag_schema/__init__.py
  M tests/test_graph.py
 ?? .shared_orchestrator/dag_schema/compiler.py
 ?? tests/test_dag_schema_compiler.py
+[2026-12-12 15:28:25] [CONTAINER] Image: agentic-pdm:latest
+Command: pwd && ls -la && cat AGENTS.md 2>/dev/null | head -100
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_5
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:28 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:28 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:28 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:28 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 20:28 .gitignore
+-rw-rw-r--  1 agent agent  1173 Dec 12 20:28 .roomodes
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:28 .shared_orchestrator
+drwxrwxr-x  5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent  4917 Dec 12 20:28 AGENTS.md
+-rw-rw-r--  1 agent agent  6683 Dec 12 20:28 README.md
+-rw-rw-r--  1 agent agent  8777 Dec 12 20:28 dag_plan.md
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:28 docker
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:28 docs
+-rw-rw-r--  1 agent agent 94482 Dec 12 20:28 pdm.lock
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:28 pipelines
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:28 plan
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:28 projects
+-rw-rw-r--  1 agent agent   783 Dec 12 20:28 pyproject.toml
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:28 tests
+# AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.shared_orchestrator/`](file:///home/pdavis/dev/agentic/.shared_orchestrator) | LangGraph-based workflow orchestrator | Orchestrator / Planner agents |
+| [`.shared_orchestrator/graph.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/graph.py) | Master StateGraph definition | Orchestrator agents |
+| [`.shared_orchestrator/plan_store.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/plan_store.py) | Unified SQLite plan & task repository (`plans`, `tasks`, `task_dependencies`, `task_notes`) | Planner & Orchestrator |
+| [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles) | Role prompts & constraints for worker/reviewer/planner agents | System definitions |
+| [`plan/orchestrator.db`](file:///home/pdavis/dev/agentic/plan/orchestrator.db) | Primary SQLite database storing project registry, plans, tasks, dependencies, notes & memories | Sole source of truth |
+| [`plan/logs/`](file:///home/pdavis/dev/agentic/plan/logs) | Multi-stream execution telemetry logs | Orchestrator / Worker / Containers |
+| [`projects/`](file:///home/pdavis/dev/agentic/projects) | Individual application repositories | Sub-project workspaces |
+| [`docker/`](file:///home/pdavis/dev/agentic/docker) | Dockerfiles and container configurations for task isolation | Shared infrastructure |
+
+---
+
+## 🔒 Golden Rules of Engagement
+
+### 1. Serial Execution & Explicit Task Targeting
+Work on any project plan proceeds **serially** (or across user-selected target tasks in interactive mode). Unless specific tasks are explicitly picked by the user, always check:
+- Are all dependencies in `depends_on` marked `done`?
+
+### 2. State & Database Modification Boundaries
+- **Single Source of Truth**: `plan/orchestrator.db` (`plans`, `tasks`, `task_dependencies`, `task_notes`, `projects`) is authoritative for the entire roadmap, task specifications, requirements, context globs, and execution status.
+- **Planner Ownership & Task Delivery**: The Planner / Orchestrator manages SQLite plans via `PlanStore`, queries the current task specification, and passes the localized task specification directly to the worker in its execution state and prompt.
+- **Atomic SQLite Updates**: Task `status`, `notes`, and note history are updated atomically inside SQLite transactions via `PlanStore`.
+
+### 3. Docker Containers & Ephemeral Git Workspaces
+- All task development occurs inside isolated **Docker containers**.
+- Each task operates in an ephemeral Git workspace (e.g., git worktree on an isolated feature branch).
+- Never leave untracked temporary files or dirty states in the main branch.
+- Once a task passes review and is committed, clean up the ephemeral workspace.
+
+### 4. Role Responsibilities
+- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on.
+- **Planner / Orchestrator**: Queries `PlanStore`, selects the next pending unblocked (or user-selected) task, provisions the workspace, and triggers the worker.
+- **Code Writer**: Receives the task specification directly from the orchestrator, modifies code within the `context` globs, executes validation tests, and requests review.
+- **Reviewer / QA**: Inspects `git diff`, ensures acceptance criteria are satisfied, verifies tests pass, and marks `done` (or rejects with actionable feedback). Circuit breaker halts execution after 3 failed attempts.
+
+---
+
+## 🛠️ Tooling & Command Patterns (SQLite & Pytest)
+
+Inspecting and querying the SQLite plan store:
+
+```bash
+# 1. List projects and pending counts via sqlite3
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT id, name, plan_id FROM projects ORDER BY name;"
+
+# 2. List tasks for a project plan
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT position, id, status, phase, title FROM tasks WHERE plan_id = 'options' ORDER BY position;"
+
+# 3. Launch interactive planning mode for a project
+pdm run python .shared_orchestrator/main.py options --plan
+```
+
+### Running Orchestrator Tests
+
+`pyproject.toml` configures `pytest` to collect `./tests` and exclude `projects/`:
+
+```bash
+pdm run pytest
+```
+
+---
+
+## ⚙️ Antigravity CLI Permissions Note
+
+Antigravity CLI enforces a permission boundary. Agents cannot modify their own permissions file (`~/.gemini/antigravity-cli/settings.json`).
+Users can authorize CLI commands (such as `sqlite3`, `git`, `docker`, `pdm`, read/write utilities) by configuring `~/.gemini/antigravity-cli/settings.json` or by running the `/permissions` slash command in the CLI.
+[2026-12-12 15:28:29] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && grep -rn "should_continue" --include=*.py --include=*.md --include=*.yaml . | grep -v ".venv"
+Exit Code: 0
+STDOUT:
+./.shared_orchestrator/graph.py:253:def should_continue_reviewer(state: AgentState) -> str:
+./.shared_orchestrator/graph.py:259:def should_continue_planner(state: AgentState) -> str:
+./.shared_orchestrator/graph.py:266:def should_continue_groomer_review(state: AgentState) -> str:
+./.shared_orchestrator/dag_schema/conditions.py:372:    """Mirror ``should_continue_reviewer()``: APPROVED/REJECTED/BLOCKED."""
+./docs/dag_schema.md:159:  # (c) named predicate mirroring should_continue_reviewer() exactly
+./docs/dag_schema.md:186:| `review_approved`  | `should_continue_reviewer()` | `approved` / `not_approved` |
+./docs/dag_schema.md:187:| `review_rejected`  | `should_continue_reviewer()` | `rejected` / `not_rejected` |
+./docs/dag_schema.md:188:| `review_blocked`   | `should_continue_reviewer()` | `blocked` / `not_blocked` |
+./docs/dag_schema.md:189:| `review_outcome`   | `should_continue_reviewer()` | `approved` / `rejected` / `blocked` |
+./docs/dag_schema.md:190:| `has_current_task` | `should_continue_planner()`  | `has_task` / `no_task` |
+./docs/dag_schema.md:191:| `plan_exhausted`   | `should_continue_planner()`  | `exhausted` / `has_task` |
+./docs/dag_schema.md:192:| `groomer_approved` | `should_continue_groomer_review()` | `approved` / `rejected` |
+./dag_plan.md:96:- Convert routing logic from [`should_continue_reviewer()`](.shared_orchestrator/graph.py:139), [`should_continue_planner()`](.shared_orchestrator/graph.py:145), and [`should_continue_groomer_review()`](.shared_orchestrator/graph.py:152) into named conditions or a predicate registry.
+./tests/test_dag_schema_conditions.py:93:    # should_continue_reviewer()
+./tests/test_dag_schema_conditions.py:99:    # review_outcome mirrors should_continue_reviewer() exactly
+./tests/test_dag_schema_conditions.py:105:    # should_continue_planner()
+./tests/test_dag_schema_conditions.py:110:    # should_continue_groomer_review()
+./tests/test_graph.py:11:    should_continue_planner,
+./tests/test_graph.py:12:    should_continue_reviewer,
+./tests/test_graph.py:29:def test_should_continue_routing():
+./tests/test_graph.py:30:    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "APPROVED"}) == "planner"
+./tests/test_graph.py:31:    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "REJECTED"}) == "code_writer"
+./tests/test_graph.py:32:    assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "BLOCKED"}) == END
+./tests/test_graph.py:34:    assert should_continue_planner({"current_task_id": "task-1", "review_status": "PENDING"}) == "code_writer"
+./tests/test_graph.py:35:    assert should_continue_planner({"current_task_id": "", "review_status": "COMPLETED"}) == END
+./pipelines/orchestrator.yaml:195:  # should_continue_groomer_review()
+./pipelines/orchestrator.yaml:202:  # should_continue_planner()
+./pipelines/orchestrator.yaml:209:  # should_continue_reviewer()
+[2026-12-12 15:28:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest tests/test_graph.py tests/test_dag_schema_conditions.py -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+.......................................                                  [100%]
+39 passed in 3.52s
+[2026-12-12 15:28:42] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && grep -n "normalize_route_key\|def normalize" .shared_orchestrator/dag_schema/types.py && echo "---DOCS ROUTING---" && grep -n "routing\|Routing\|route" docs/dag_schema.md | head -40
+Exit Code: 0
+STDOUT:
+337:def normalize_target(target: Any) -> str:
+350:def normalize_route_key(key: Any) -> str:
+---DOCS ROUTING---
+85:| `route`          | pure routing node, no side effects | – | – |
+147:    routes:
+154:    routes:
+163:    routes:
+177:Predicates are plain `state -> route_key` callables registered in a
+179:a silent no-op (unknown names are validation errors), and keep routing logic
+184:| predicate          | mirrors | route keys |
+205:Expression conditions return the route keys `"true"` / `"false"`.
+209:`routes` maps a route key to a target node id (or `END`). Route keys are
+211:predicate returns a key that is not in `routes`, the transition's `default`
+249:  on_exhausted: blocked    # route key taken when retries are exhausted
+253:  on_timeout: abort        # route key taken on timeout
+256:Both blocks are optional. `on_exhausted` / `on_timeout` are route keys resolved
+264:implicitly terminal and may be used directly as an edge/route target.
+326:dag.conditionals_from("reviewer")[0].routes
+355:* `NodeResult` carries a `state` `update` mapping, an optional `route` key and
+372:| `route`          | – | – |
+464:| `conditionals[]` | `add_conditional_edges(from, router, path_map)` |
+468:predicate or expression) and return a *route key* that LangGraph resolves
+563:JSON-pointer-ish `path` (e.g. `$.nodes[2].args`, `$.conditionals[0].routes.true`).
+575:| `unknown target node 'x'` | edge/route points at a missing node |
+591:| `node 'x' has no outgoing edge or route and is not a terminal state` | the run would dead-end at `x` |
+596:the entrypoint (following both edges and conditional routes).
+[2026-12-12 15:28:54] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && grep -n "class ConditionalTransition" -A 30 .shared_orchestrator/dag_schema/types.py
+Exit Code: 0
+STDOUT:
+236:class ConditionalTransition:
+237-    """A conditional transition out of ``source``.
+238-
+239-    ``condition`` is either a named predicate reference (``"review_approved"``)
+240-    or a small expression string (``"review_status == 'APPROVED'"``).  The
+241-    representation is auto-detected by :mod:`dag_schema.conditions`.
+242-
+243-    ``routes`` maps a route key to a target node id.  Route keys are the
+244-    values a predicate may return (``"true"``/``"false"`` for expressions) or
+245-    the literal ``END`` marker.
+246-    """
+247-
+248-    source: str
+249-    condition: str
+250-    routes: Dict[str, str] = field(default_factory=dict)
+251-    default: Optional[str] = None
+252-
+253-    def to_dict(self) -> Dict[str, Any]:
+254-        return {
+255-            "from": self.source,
+256-            "condition": self.condition,
+257-            "routes": dict(self.routes),
+258-            "default": self.default,
+259-        }
+260-
+261-
+262-@dataclass(frozen=True)
+263-class GraphMetadata:
+264-    """Execution metadata for the whole graph (never UI layout data)."""
+265-
+266-    id: str
+[2026-12-12 15:29:01] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && grep -n "END" .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+14:from langgraph.graph import END
+[2026-12-12 15:29:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator && ../.venv/bin/python -c "
+import sys; sys.path.insert(0, '.')
+from graph import should_continue_reviewer, should_continue_planner, should_continue_groomer_review, END
+print('reviewer APPROVED:', should_continue_reviewer({'current_task_id':'t1','review_status':'APPROVED'}))
+print('reviewer REJECTED:', should_continue_reviewer({'current_task_id':'t1','review_status':'REJECTED'}))
+print('reviewer BLOCKED:', should_continue_reviewer({'current_task_id':'t1','review_status':'BLOCKED'}), '== END', END)
+print('planner has_task:', should_continue_planner({'current_task_id':'t1','review_status':'PENDING'}))
+print('planner exhausted:', should_continue_planner({'current_task_id':'','review_status':'COMPLETED'}), '== END', END)
+print('groomer approved:', should_continue_groomer_review({'groomer_approved':True}))
+print('groomer rejected:', should_continue_groomer_review({}))
+"
+Exit Code: 1
+STDERR:
+<frozen site>:101: RuntimeWarning: Unexpected value in sys.prefix, expected /home/pdavis/dev/agentic/worktrees/task_5/.venv, got /home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator/../.venv
+<frozen site>:101: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /home/pdavis/dev/agentic/worktrees/task_5/.venv, got /home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator/../.venv
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    print('reviewer APPROVED:', should_continue_reviewer({'current_task_id':'t1','review_status':'APPROVED'}))
+                                ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator/graph.py", line 283, in should_continue_reviewer
+    return _resolve_legacy_route("reviewer", state)
+  File "/home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator/graph.py", line 269, in _resolve_legacy_route
+    from dag_schema import build_routing_table, default_predicate_registry
+ImportError: cannot import name 'build_routing_table' from 'dag_schema' (/home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator/dag_schema/__init__.py)
+[2026-12-12 15:29:16] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator && ../.venv/bin/python -c "
+import sys; sys.path.insert(0, '.')
+from graph import should_continue_reviewer, should_continue_planner, should_continue_groomer_review, END
+print('reviewer APPROVED:', should_continue_reviewer({'current_task_id':'t1','review_status':'APPROVED'}))
+print('reviewer REJECTED:', should_continue_reviewer({'current_task_id':'t1','review_status':'REJECTED'}))
+print('reviewer BLOCKED:', should_continue_reviewer({'current_task_id':'t1','review_status':'BLOCKED'}), '== END', END)
+print('planner has_task:', should_continue_planner({'current_task_id':'t1','review_status':'PENDING'}))
+print('planner exhausted:', should_continue_planner({'current_task_id':'','review_status':'COMPLETED'}), '== END', END)
+print('groomer approved:', should_continue_groomer_review({'groomer_approved':True}))
+print('groomer rejected:', should_continue_groomer_review({}))
+" 2>&1 | grep -v RuntimeWarning
+Exit Code: 0
+STDOUT:
+reviewer APPROVED: planner
+reviewer REJECTED: code_writer
+reviewer BLOCKED: __end__ == END __end__
+planner has_task: code_writer
+planner exhausted: __end__ == END __end__
+groomer approved: planner
+groomer rejected: groomer
+[2026-12-12 15:29:30] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest tests/test_dag_schema_routing.py -q 2>&1 | tail -25
+Exit Code: 0
+STDOUT:
+..................                                                       [100%]
+18 passed in 2.51s
+[2026-12-12 15:29:37] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest tests/test_graph.py tests/test_dag_schema_conditions.py tests/test_dag_schema_compiler.py -q 2>&1 | tail -15
+Exit Code: 0
+STDOUT:
+...............................................................          [100%]
+63 passed in 4.02s
+[2026-12-12 15:30:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+_init_temp_git_repo(repo_dir)
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 310 passed in 22.76s
+[2026-12-12 15:30:22] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest tests/test_graph.py tests/test_dag_schema_routing.py tests/test_dag_schema_conditions.py tests/test_dag_schema_compiler.py tests/test_dag_schema_loader.py tests/test_dag_schema_validator.py -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+160 passed in 4.34s
+[2026-12-12 15:30:29] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && git stash && .venv/bin/python -m pytest tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution tests/test_tools.py::test_docker_tools tests/test_workspace.py::test_workspace_run_in_container tests/test_workspace.py::test_workspace_git_works_in_container -q 2>&1 | tail -6; git stash pop
+Exit Code: 0
+STDOUT:
+Saved working directory and index state WIP on task/task_5: 3493954 chore(plan): start task 'task_5'
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed in 2.93s
+On branch task/task_5
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   .shared_orchestrator/dag_schema/__init__.py
+	modified:   .shared_orchestrator/graph.py
+	modified:   docs/dag_schema.md
+	modified:   tests/test_graph.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.shared_orchestrator/dag_schema/routing.py
+	tests/test_dag_schema_routing.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
+Dropped refs/stash@{0} (ff06e8923b69aeebd446b389db2cec3afe8e8fdc)
+[2026-12-12 15:30:31] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && cat pyproject.toml && echo "---" && ls .venv/bin | grep -iE "ruff|flake|black|mypy" || echo "no linters installed"
+Exit Code: 0
+STDOUT:
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-openai>=1.7.2", "sqlite-vec>=0.1.9", "numpy>=2.5.5", "onnxruntime>=1.32.0", "tokenizers>=0.23.3", "huggingface-hub>=2.5.0"]
+requires-python = "==3.14.*"
+readme = "README.md"
+license = {text = "MIT"}
+
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+
+---
+no linters installed
+[2026-12-12 15:30:33] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5/.shared_orchestrator && ../.venv/bin/python -c "
+import sys; sys.path.insert(0, '.')
+import dag_schema
+from dag_schema import (ROUTING_VERBS, RoutingError, RoutingRule, RoutingTable, build_routing_table, resolve_route, route)
+print('exports OK:', ROUTING_VERBS)
+# quick smoke
+from dag_schema import default_predicate_registry
+r = default_predicate_registry()
+print(route('review_outcome', {'review_status':'APPROVED'}, r))
+print(resolve_route(RoutingRule('reviewer','review_outcome',{'approved':'planner'}), {'review_status':'APPROVED'}, r))
+" 2>&1 | grep -v RuntimeWarning
+Exit Code: 0
+STDOUT:
+exports OK: ('route', 'resolve_route')
+approved
+planner
+[2026-12-12 15:30:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && grep -rn "should_continue" --include=*.py .shared_orchestrator/ | grep -v "def should_continue\|_resolve_legacy_route"
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/dag_schema/conditions.py:372:    """Mirror ``should_continue_reviewer()``: APPROVED/REJECTED/BLOCKED."""
+[2026-12-12 15:31:04] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_5 && .venv/bin/python -m pytest -q --deselect tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution --deselect tests/test_tools.py::test_docker_tools --deselect tests/test_workspace.py::test_workspace_run_in_container --deselect tests/test_workspace.py::test_workspace_git_works_in_container 2>&1 | tail -6
+Exit Code: 0
+STDOUT:
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+......................                                                   [100%]
+310 passed, 4 deselected in 21.70s

@@ -4548,3 +4548,10 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 15:18:52] [ORCHESTRATOR] [Skill Suggestions] Task 'task_4': none matched from local curated skills.
 [2026-12-12 15:28:21] [ORCHESTRATOR] Reviewer evaluating 'task_4' (Attempt 1).
 [2026-12-12 15:28:23] [ORCHESTRATOR] Task 'task_4' APPROVED and merged into 'main'.
+[2026-12-12 15:28:23] [ORCHESTRATOR] Retrieved 5 relevant memory item(s) for task 'task_5'.
+[2026-12-12 15:28:23] [ORCHESTRATOR] Assigned task 'task_5' (Move routing rules into declarative conditions) on branch 'task/task_5'.
+[2026-12-12 15:28:23] [ORCHESTRATOR] [Skill Suggestions] Task 'task_5': none matched from local curated skills.
+[2026-12-12 15:31:12] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_5': {"content": "dag_schema/routing.py provides the explicit routing verb surface (route, resolve_route, RoutingRule, RoutingTable, build_routing_table, ROUTING_VERBS) layered on dag_schema.conditions; the compiler and legacy should_continue_* shims in graph.py both resolve routing through it so there is one source of truth.", "category": "architecture", "summary": "Routing API module", "tags": ["dag_schema", "routing", "conditions"], "scope": "project", "metadata": {}}
+[2026-12-12 15:31:12] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_5': {"content": "tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution, tests/test_tools.py::test_docker_tools, and two tests in tests/test_workspace.py require a docker binary and fail in containers without it; these are pre-existing environmental failures unrelated to code changes.", "category": "gotcha", "summary": "Docker tests fail without docker binary", "tags": ["pytest", "docker", "environment"], "scope": "project", "metadata": {}}
+[2026-12-12 15:31:18] [ORCHESTRATOR] [Memory Agent] Processed 2 discovery item(s): CREATE:e20588eb-da5f-4bee-9254-af4846bee299(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v3)
+[2026-12-12 15:31:18] [ORCHESTRATOR] Reviewer evaluating 'task_5' (Attempt 1).
