@@ -368,6 +368,16 @@ def _groomer_approved(state: Mapping[str, Any]) -> str:
     return "approved" if state.get("groomer_approved", False) else "rejected"
 
 
+def _review_outcome(state: Mapping[str, Any]) -> str:
+    """Mirror ``should_continue_reviewer()``: APPROVED/REJECTED/BLOCKED."""
+    status = state.get("review_status", "")
+    if status == "APPROVED":
+        return "approved"
+    if status == "REJECTED":
+        return "rejected"
+    return "blocked"
+
+
 def default_predicate_registry() -> PredicateRegistry:
     """Return a registry pre-populated with the orchestrator's routing predicates."""
     registry = PredicateRegistry()
@@ -376,6 +386,7 @@ def default_predicate_registry() -> PredicateRegistry:
             "review_approved": _review_approved,
             "review_rejected": _review_rejected,
             "review_blocked": _review_blocked,
+            "review_outcome": _review_outcome,
             "has_current_task": _has_current_task,
             "plan_exhausted": _plan_exhausted,
             "groomer_approved": _groomer_approved,

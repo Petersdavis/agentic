@@ -84,6 +84,7 @@ def test_default_registry_mirrors_orchestrator_routing():
         "review_approved",
         "review_rejected",
         "review_blocked",
+        "review_outcome",
         "has_current_task",
         "plan_exhausted",
         "groomer_approved",
@@ -94,6 +95,12 @@ def test_default_registry_mirrors_orchestrator_routing():
     assert registry.evaluate("review_approved", {"review_status": "REJECTED"}) == "not_approved"
     assert registry.evaluate("review_rejected", {"review_status": "REJECTED"}) == "rejected"
     assert registry.evaluate("review_blocked", {"review_status": "BLOCKED"}) == "blocked"
+
+    # review_outcome mirrors should_continue_reviewer() exactly
+    assert registry.evaluate("review_outcome", {"review_status": "APPROVED"}) == "approved"
+    assert registry.evaluate("review_outcome", {"review_status": "REJECTED"}) == "rejected"
+    assert registry.evaluate("review_outcome", {"review_status": "BLOCKED"}) == "blocked"
+    assert registry.evaluate("review_outcome", {}) == "blocked"
 
     # should_continue_planner()
     assert registry.evaluate("plan_exhausted", {"current_task_id": "t1", "review_status": "PENDING"}) == "has_task"
