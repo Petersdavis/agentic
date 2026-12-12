@@ -32911,3 +32911,3144 @@ index f07d108..58434d4 100644
 +from plan_manager import get_task_by_id, update_task_progress
  from plan_store import PlanStore
  from workspace import WorkspaceManager
+[2026-12-12 16:39:12] [WORKER] Starting work on 'task_10' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_10.
+Orchestrator-Suggested Skills: css-frontend
+[2026-12-12 16:39:14] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+# AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+[2026-12-12 16:39:14] [WORKER] [Tool Call 1] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 16:39:16] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+---
+orchestrator.yaml
+---
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_compiler.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema
+[2026-12-12 16:39:17] [WORKER] [Tool Call 3] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/prompts.py
+./.shared_orchestrator/dag_schema/__init__.py
+./.shared_orchestrator/dag_schema/compiler.py
+./.shared_orchestrator/dag_schema/verbs.py
+./.shared_orchestrator/dag_schema/custom_nodes.py
+./.shared_orchestrator/dag_schema/validator.py
+./.shared_orche
+[2026-12-12 16:39:18] [WORKER] [Tool Call 4] read_file -> """UI layout metadata, kept strictly separate from execution metadata.
+
+The YAML document may carry an optional top-level ``layout`` block.  It is
+*never* read by the execution path: :func:`dag_schema.loader.build_dag` drops
+it, and this module is the only place that understands it.
+
+Layout block sh
+[2026-12-12 16:39:18] [WORKER] [Tool Call 4] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 16:39:19] [WORKER] [Tool Call 5] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 16:39:19] [WORKER] [Tool Call 5] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 16:39:20] [WORKER] [Tool Call 6] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 16:39:20] [WORKER] [Tool Call 6] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 16:39:21] [WORKER] [Tool Call 7] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 16:39:21] [WORKER] [Tool Call 7] read_file -> """Small, explicit routing API for declarative conditional transitions.
+
+This module is the *public verb surface* for routing.  It sits on top of
+:mod:`dag_schema.conditions` (which owns predicate registration and safe
+expression evaluation) and exposes a deliberately tiny vocabulary so callers
+and
+[2026-12-12 16:39:22] [WORKER] [Tool Call 8] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 16:39:22] [WORKER] [Tool Call 8] read_file -> """Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registration styl
+[2026-12-12 16:39:24] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+"""Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+c
+[2026-12-12 16:39:26] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+:mod:`dag_schema.custom_nodes`).  Each handler is adapted to the uniform
+        ``handler(NodeInvocation) -> NodeResult`` contract.
+        """
+        return {
+            "groomer": _state_handler(self.groomer_node),
+            "planner": _state_handler(self.planner_node),
+        }
+[2026-12-12 16:39:28] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+def create_orchestrator_graph(
+    repo_root: Optional[str | Path] = None,
+    plan_id: Optional[str] = None,
+    workspace_manager: Optional[WorkspaceManager] = None,
+    validation_runner: Optional[Any] = None,
+    interactive: bool = False,
+    checkpointer: Optional[Any] = None,
+    dag:
+[2026-12-12 16:39:29] [WORKER] [Tool Call 12] read_file -> """CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/main.py pro
+[2026-12-12 16:39:30] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+migration
+pdm.AGENTS.md
+rust.md
+docs/android.AGENTS.md
+docs/dag_schema.md
+docs/firebase.AGENTS.md
+docs/frontend.md
+docs/pdm.AGENTS.md
+docs/rust.md
+
+docs/migration:
+llm_conversion_prompt.md
+verbs.md
+---
+"""Tests for the YAML loade
+[2026-12-12 16:39:32] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+23:layout: {...}              # optional, UI-only metadata (never executed)
+323:## 7. UI layout metadata is separate from execution metadata
+325:The optional top-level `layout` block is **cosmetic only**. It is stripped by
+330:layout:
+343:Helpers in `dag_schema.layout`:
+345:* `extract_layout
+[2026-12-12 16:39:34] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+allow_cycles: true
+```
+
+Cycles then become warnings, and the compiler is responsible for enforcing
+retry limits at runtime.
+
+---
+
+## 7. UI layout metadata is separate from execution metadata
+
+The optional top-level `layout` block is **cosmetic only**. It is stripped by
+`dag_schema.loader.bui
+[2026-12-12 16:39:35] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` call
+[2026-12-12 16:39:37] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+class CompiledGraph:
+    """The result of compiling a DAG.
+
+    ``graph`` is the compiled LangGraph application (``StateGraph.compile()``
+    output).  The remaining fields record exactly what the compiler emitted so
+    callers and tests can inspect the wiring without running the graph.
+[2026-12-12 16:39:39] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), ar
+[2026-12-12 16:39:40] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+class NodeContract:
+    """The resolved execution contract for a single node."""
+
+    node_id: str
+    kind: str  # "generic" | "custom"
+    verb: Optional[str] = None
+    custom: Optional[str] = None
+    args: Mapping[str, Any] = field(default_factory=dict)
+    inputs: Tuple[str, ...] = ()
+[2026-12-12 16:39:42] [WORKER] [Tool Call 20] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, layout module, validator, pipeline YAML, graph.py/main.py
+  stub-ui. [~] (in_progress) Stub dag_schema/ui.py API (types, signatures, docstrings, NotImplementedError)
+  impl-ui. [ ] (pending) Implement UI document projection (e
+[2026-12-12 16:39:51] [WORKER] [Tool Call 21] write_file -> Successfully wrote 10272 characters to '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:39:54] [WORKER] [Tool Call 22] replace_file_content -> Error: target_content not found in '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:39:56] [WORKER] [Tool Call 23] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:39:58] [WORKER] [Tool Call 24] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:39:58] [WORKER] [Tool Call 24] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:40:00] [WORKER] [Tool Call 25] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:40:04] [WORKER] [Tool Call 26] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:40:06] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+{
+ "x": 560.0,
+ "y": 120.0,
+ "width": null,
+ "height": null,
+ "group": "execution",
+ "collapsed": false,
+ "color": null
+}
+
+STDERR:
+Traceback (most recent call last):
+  File "<string>", line 10, in <module>
+    print([e['label'] for e in d['layout']['edges']])
+           ~^^^^^^^^^
+KeyError:
+[2026-12-12 16:40:08] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+[('groomer', 'custom', 80.0), ('human_review', 'generic', 320.0), ('planner', 'custom', 560.0), ('code_writer', 'generic', 800.0), ('memory_agent', 'generic', 1040.0), ('reviewer', 'generic', 1280.0)]
+[('groomer', 'human_review', 'edge', None), ('code_writer', 'memory_agent', 'edge', None),
+[2026-12-12 16:40:13] [WORKER] [Tool Call 29] write_file -> Successfully wrote 5360 characters to '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:14] [WORKER] [Tool Call 30] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:14] [WORKER] [Tool Call 30] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:18] [WORKER] [Tool Call 31] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:21] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+True
+UI document is valid.
+False
+[error] $.layout.nodes.planner.group: unknown group 'nope'
+[error] $.layout.edges[0].style: unknown edge style 'wavy'; allowed: ['solid', 'dashed', 'dotted']
+
+EXIT CODE: 0
+[2026-12-12 16:40:23] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+UI document is valid.
+
+EXIT CODE: 0
+[2026-12-12 16:40:27] [WORKER] [Tool Call 34] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:27] [WORKER] [Tool Call 34] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:40:29] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+False
+[error] $.layout.nodes.groomer.x: expected a finite number, got 'left'
+[error] $.layout.edges[0].waypoints[1]: expected an [x, y] pair of finite numbers, got [3]
+[error] $.layout.viewport.zoom: expected a positive number
+
+EXIT CODE: 0
+[2026-12-12 16:40:34] [WORKER] [Tool Call 36] write_file -> Successfully wrote 5301 characters to '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_verbs.py'.
+[2026-12-12 16:40:37] [WORKER] [Tool Call 37] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_verbs.py'.
+[2026-12-12 16:40:37] [WORKER] [Tool Call 37] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_verbs.py'.
+[2026-12-12 16:40:39] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+('advance', 'branch', 'halt', 'pause', 'retry')
+('nodes[human_review]', 'nodes[human_review].timeout')
+('nodes[planner].retry', 'nodes[code_writer].retry', 'nodes[code_writer].retry.on_exhausted')
+('conditionals[1]', 'conditionals[2]')
+()
+
+EXIT CODE: 0
+[2026-12-12 16:40:42] [WORKER] [Tool Call 39] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 16:40:42] [WORKER] [Tool Call 39] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 16:40:44] [WORKER] [Tool Call 40] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 16:40:44] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+113
+missing []
+
+EXIT CODE: 0
+[2026-12-12 16:40:46] [WORKER] [Tool Call 41] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, layout module, validator, pipeline YAML, graph.py/main.py
+  stub-ui. [x] (completed) Stub dag_schema/ui.py API (types, signatures, docstrings, NotImplementedError)
+  impl-ui. [x] (completed) Implement UI document projection (e
+[2026-12-12 16:40:48] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+name: CustomNodeSpec(
+            name=name,
+            callable_path=f"nodes.{name}:{name}_node_exec",
+            description=f"custom {name} node",
+        )
+        for name in ("groomer", "planner")
+    }
+
+
+@pytest.fixture
+def minimal_doc():
+    """A tiny valid two-node pipeline docume
+[2026-12-12 16:40:55] [WORKER] [Tool Call 43] write_file -> Successfully wrote 10036 characters to '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui.py'.
+[2026-12-12 16:40:58] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+custom_nodes = None, allow_cycles = True
+
+    def build_dag(
+        doc: Mapping[str, Any],
+        *,
+        registry: Optional[PredicateRegistry] = None,
+        custom_nodes: Optional[Mapping[str, Any]] = None,
+        allow_cycles: bool = False,
+    ) -> Dag:
+        """Validate ``doc`
+[2026-12-12 16:41:02] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+_________________________ test_edge_styling_is_exposed _________________________
+
+ui_doc = UiDocument(execution={'schema_version': 1, 'graph': {'id': 'orchestrator', 'name': 'Agentic Orchestrator', 'descriptio...port(x=0.0, y=0.0, zoom=1.0), metadata={'editor': 'dag-editor', 'revision': 2}),
+[2026-12-12 16:41:05] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui.py'.
+[2026-12-12 16:41:05] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui.py'.
+[2026-12-12 16:41:06] [WORKER] [Tool Call 47] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui.py'.
+[2026-12-12 16:41:09] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+.................................                                        [100%]
+33 passed in 0.64s
+
+EXIT CODE: 0
+[2026-12-12 16:41:15] [WORKER] [Tool Call 48] write_file -> Successfully wrote 10528 characters to '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui_validation.py'.
+[2026-12-12 16:41:19] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+result = _validate(payload)
+        assert result.ok
+>       assert any("ghost" in i.message for i in result.warnings)
+E       assert False
+E        +  where False = any(<generator object test_stale_node_layout_is_a_warning.<locals>.<genexpr> at 0x780953a89490>)
+
+tests/test_dag_schema_ui_val
+[2026-12-12 16:41:25] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+......F.......F.............FF.F...                                      [100%]
+=================================== FAILURES ===================================
+___________________ test_layout_inside_execution_is_rejected ___________________
+
+payload = {'ui_schema_version': 1, 'schema_versio
+[2026-12-12 16:41:28] [WORKER] [Tool Call 51] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:30] [WORKER] [Tool Call 52] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:32] [WORKER] [Tool Call 53] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:32] [WORKER] [Tool Call 53] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:33] [WORKER] [Tool Call 54] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:36] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+tests/test_dag_schema_ui_validation.py:105: AssertionError
+________________ test_cycles_are_rejected_without_allow_cycles _________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution',
+[2026-12-12 16:41:38] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:38] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_validation.py'.
+[2026-12-12 16:41:40] [WORKER] [Tool Call 56] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui_validation.py'.
+[2026-12-12 16:41:40] [WORKER] [Tool Call 56] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui_validation.py'.
+[2026-12-12 16:41:42] [WORKER] [Tool Call 57] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui_validation.py'.
+[2026-12-12 16:41:44] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+.....................................                                    [100%]
+37 passed in 0.75s
+
+EXIT CODE: 0
+[2026-12-12 16:41:49] [WORKER] [Tool Call 58] write_file -> Successfully wrote 6120 characters to '/home/pdavis/dev/agentic/worktrees/task_10/tests/test_dag_schema_ui_verbs.py'.
+[2026-12-12 16:41:52] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+.................................                                        [100%]
+33 passed in 0.36s
+
+EXIT CODE: 0
+[2026-12-12 16:42:23] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error execut
+[2026-12-12 16:42:51] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED
+[2026-12-12 16:42:53] [WORKER] [Tool Call 62] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, layout module, validator, pipeline YAML, graph.py/main.py
+  stub-ui. [x] (completed) Stub dag_schema/ui.py API (types, signatures, docstrings, NotImplementedError)
+  impl-ui. [x] (completed) Implement UI document projection (e
+[2026-12-12 16:43:02] [WORKER] [Tool Call 63] write_file -> Successfully wrote 10508 characters to '/home/pdavis/dev/agentic/worktrees/task_10/docs/frontend_contract.md'.
+[2026-12-12 16:43:05] [WORKER] [Tool Call 64] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/docs/dag_schema.md'.
+[2026-12-12 16:43:07] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+13:## 1. Document shape
+29:### `schema_version`
+35:### `graph` — execution metadata
+55:## 2. Nodes
+73:### 2.1 Generic verbs
+93:### 2.2 Custom nodes
+123:## 3. Edges and conditional transitions
+125:### 3.1 Unconditional edges
+137:### 3.2 Conditional transitions — the pinned decision
+258:## 4.
+[2026-12-12 16:43:08] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+## 10. Validation error reference
+
+`validate_dag_document()` returns a `ValidationResult` whose issues carry a
+JSON-pointer-ish `path` (e.g. `$.nodes[2].args`, `$.conditionals[0].routes.true`).
+Common errors:
+
+| message | cause |
+|---|---|
+| `required key is missing` | missing `schema_versio
+[2026-12-12 16:43:10] [WORKER] [Tool Call 67] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/docs/dag_schema.md'.
+[2026-12-12 16:43:12] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+## 8. Python API
+
+```python
+from dag_schema import (
+    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
+    default_predicate_registry, verb_catalogue, evaluate_condition,
+)
+
+dag = load_dag("pipelines/orchestrator.yaml", registry=default_predicate_registry())
+dag.entrypoin
+[2026-12-12 16:43:14] [WORKER] [Tool Call 69] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/docs/dag_schema.md'.
+[2026-12-12 16:43:19] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+groomer
+{'x': 560.0, 'y': 120.0, 'width': None, 'height': None, 'group': 'execution', 'collapsed': False, 'color': None}
+('advance', 'branch', 'halt', 'pause', 'retry')
+['conditionals', 'edges', 'entrypoint', 'graph', 'layout', 'nodes', 'schema_version', 'terminal_states']
+..................
+[2026-12-12 16:43:48] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED
+[2026-12-12 16:43:51] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_memory_lookup_retrieves_and_formats ___________________
+
+    def test_memory_lookup_retrieves_and_formats(
+[2026-12-12 16:43:53] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/handlers.py:68:    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+./.shared_orchestrator/memory.py:724:    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+./tests/test_memory_subsystem.py:314:        assert "O
+[2026-12-12 16:43:55] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+Delegates to :func:`memory.format_memories_for_prompt` so the orchestrator
+    has exactly one memory rendering format (the same block the planner injects
+    into ``state["memory_context"]``).
+    """
+    if not memories:
+        return ""
+    try:
+        from memory import format_memories
+[2026-12-12 16:43:57] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+self,
+        task_spec: Dict[str, Any],
+        *,
+        project: str = "default",
+        top_k: int = 5,
+        min_similarity: float = 0.75,
+    ) -> List[Dict[str, Any]]:
+        """Orchestrator-level retrieval of relevant project/global memories for a task."""
+        query_str = se
+[2026-12-12 16:43:58] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+# ---------------------------------------------------------------------------
+# memory_lookup
+# ---------------------------------------------------------------------------
+class FakeMemory:
+    def __init__(self, memories):
+        self.memories = memories
+        self.calls = []
+
+    def re
+[2026-12-12 16:44:00] [WORKER] [Tool Call 77] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/memory.py'.
+[2026-12-12 16:44:17] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+# prompt it hands to the workspace service.
+>           assert "PRAGMA journal_mode=WAL" in observed_memory_context["implement-sqlite-queries"]
+E           AssertionError: assert 'PRAGMA journal_mode=WAL' in ''
+
+tests/test_memory_subsystem.py:320: AssertionError
+=========================== s
+[2026-12-12 16:44:19] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+],
+        )
+        init_telemetry(plan_dir / "logs")
+
+        observed_prompts: dict[str, str] = {}
+        observed_memory_context: dict[str, str] = {}
+
+        def runner_emitting_and_consuming_memory(ws: EphemeralWorkspace, spec: dict, attempts: int, feedback: str) -> str:
+            t
+[2026-12-12 16:44:38] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+tests/test_memory_subsystem.py:320: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+1 failed, 3 passed in 14.04s
+
+EXIT CODE: 0
+[2026-12-12 16:45:08] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+M .shared_orchestrator/dag_schema/__init__.py
+ M docs/dag_schema.md
+?? .shared_orchestrator/dag_schema/ui.py
+?? .shared_orchestrator/dag_schema/ui_validation.py
+?? .shared_orchestrator/dag_schema/ui_verbs.py
+?? docs/frontend_contract.md
+?? tests/test_dag_schema_ui.py
+?? tests/test_dag_schema
+[2026-12-12 16:45:11] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/ui.py possibly unused: ['annotations']
+.shared_orchestrator/dag_schema/ui_validation.py possibly unused: ['annotations']
+.shared_orchestrator/dag_schema/ui_verbs.py possibly unused: ['annotations', 'Optional']
+
+EXIT CODE: 0
+[2026-12-12 16:45:13] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+45:from typing import Any, Dict, List, Mapping, Optional, Tuple
+.shared_orchestrator/dag_schema/ui.py:79:from typing import Any, Dict, List, Mapping, Optional, Tuple
+.shared_orchestrator/dag_schema/ui.py:81:from .layout import Layout, layout_for_dag
+.shared_orchestrator/dag_schema/ui.py:82:f
+[2026-12-12 16:45:15] [WORKER] [Tool Call 83] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_10/.shared_orchestrator/dag_schema/ui_verbs.py'.
+[2026-12-12 16:45:18] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+........................................................................ [ 69%]
+...............................                                          [100%]
+103 passed in 1.63s
+ok 113
+
+EXIT CODE: 0
+[2026-12-12 16:45:19] [WORKER] [Tool Call 84] read_file ->             "layout metadata must not appear inside the execution block",
+        )
+
+    # ``allow_cycles`` is an explicit caller override; otherwise the pipeline's
+    # own ``graph.metadata.allow_cycles`` opt-in is honoured by the validator.
+    execution_result = validate_dag_document(
+        ex
+[2026-12-12 16:45:22] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+[error] $.layout.nodes.groomer.x: expected a finite number, got 'left'
+[warning] $.execution.edges: execution graph contains a cycle: planner -> code_writer -> memory_agent -> reviewer -> planner
+[warning] $.execution.edges: execution graph contains a cycle: code_writer -> memory_agent -> re
+[2026-12-12 16:45:23] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/__init__.py | 64 +++++++++++++++++++++++++++++
+ docs/dag_schema.md                          | 55 +++++++++++++++++++++++++
+ 2 files changed, 119 insertions(+)
+ M .shared_orchestrator/dag_schema/__init__.py
+ M docs/dag_schema.md
+?? .shared_orchestrator/dag_sche
+[2026-12-12 16:45:25] [WORKER] [Tool Call 87] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, layout module, validator, pipeline YAML, graph.py/main.py
+  stub-ui. [x] (completed) Stub dag_schema/ui.py API (types, signatures, docstrings, NotImplementedError)
+  impl-ui. [x] (completed) Implement UI document projection (e
+[2026-12-12 16:45:27] [WORKER] [Tool Call 88] git_commit -> Successfully committed: [task/task_10 a2100dd] feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+ 9 files changed, 2475 insertions(+)
+ create mode 100644 .shared_orchestrator/dag_schema/ui.py
+ create mode 100644 .shared_orchestrator/dag_schema/ui_validation.py
+ create mode
+[2026-12-12 16:45:32] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+........................................................................ [ 79%]
+......................................                                   [100%]
+182 passed in 1.77s
+
+EXIT CODE: 0
+[2026-12-12 16:45:34] [WORKER] [Tool Call 90] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, layout module, validator, pipeline YAML, graph.py/main.py
+  stub-ui. [x] (completed) Stub dag_schema/ui.py API (types, signatures, docstrings, NotImplementedError)
+  impl-ui. [x] (completed) Implement UI document projection (e
+[2026-12-12 16:45:38] [WORKER] Attempt 1 completed for 'task_10'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+Now let me set up my todo list and start implementing.
+
+Now let me implement the UI projection functions.
+
+Now the parse function and internal helpers:
+
+Now the validation module. Let me stub it first.
+
+Now the layout validation h
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index 9e61bc7..1c259bc 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -27,6 +27,9 @@ Modules
+ ``validator``   structural validation of raw YAML documents
+ ``loader``      YAML -> normalized ``Dag``
+ ``layout``      UI layout metadata (never mixed into execution metadata)
++``ui``          frontend-editable JSON contract (execution + layout blocks)
++``ui_validation`` backend validation rules for the frontend save format
++``ui_verbs``    minimal control-flow verb surface derived from the pipeline
+ ``context``     extra-context injection (``soul.md``, ``skills.md``, ...)
+ ``contract``    node model + execution contract (handlers, registry)
+ ``handlers``    built-in verb handler implementations
+@@ -127,6 +130,38 @@ from .types import (
+     RetryPolicy,
+     TimeoutPolicy,
+ )
++from .ui import (
++    EDGE_LABEL_POSITIONS,
++    EDGE_STYLES,
++    UI_DOCUMENT_KEYS,
++    UI_EXECUTION_KEYS,
++    UI_SCHEMA_VERSION,
++    UiContractError,
++    UiDocument,
++    UiEdge,
++    UiNode,
++    build_ui_document,
++    parse_ui_document,
++    ui_document_from_dag,
++    ui_document_to_yaml_doc,
++)
++from .ui_validation import (
++    UiValidationError,
++    UiValidationResult,
++    load_ui_document,
++    validate_ui_document,
++)
++from .ui_verbs import (
++    CONTROL_VERBS,
++    CONTROL_VERB_DESCRIPTIONS,
++    PAUSE_VERBS,
++    ControlVerbReport,
++    ControlVerbUsage,
++    control_verb_catalogue,
++    derive_control_verbs,
++    is_control_verb,
++    validate_control_verbs,
++)
+ from .validator import (
+     DagValidationError,
+     ValidationIssue,
+@@ -245,4 +280,33 @@ __all__ = [
+     "layout_for_dag",
+     "merge_layout",
+     "strip_layout",
++    # ui contract
++    "EDGE_LABEL_POSITIONS",
++    "EDGE_STYLES",
++    "UI_DOCUMENT_KEYS",
++    "UI_EXECUTION_KEYS",
++    "UI_SCHEMA_VERSION",
++    "UiContractError",
++    "UiDocument",
++    "UiEdge",
++    "UiNode",
++    "build_ui_document",
++    "parse_ui_document",
++    "ui_document_from_dag",
++    "ui_document_to_yaml_doc",
++    # ui validation (frontend save format)
++    "UiValidationError",
++    "UiValidationResult",
++    "load_ui_document",
++    "validate_ui_document",
++    # ui control verbs
++    "CONTROL_VERBS",
++    "CONTROL_VERB_DESCRIPTIONS",
++    "PAUSE_VERBS",
++    "ControlVerbReport",
++    "ControlVerbUsage",
++    "control_verb_catalogue",
++    "derive_control_verbs",
++    "is_control_verb",
++    "validate_control_verbs",
+ ]
+diff --git a/.shared_orchestrator/dag_schema/ui.py b/.shared_orchestrator/dag_schema/ui.py
+new file mode 100644
+index 0000000..84f2351
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/ui.py
+@@ -0,0 +1,549 @@
++"""UI-facing JSON contract for the YAML DAG pipeline (frontend-editable).
++
++The YAML document in :mod:`dag_schema.types` is the *canonical* pipeline
++format.  A drag-and-drop editor needs a JSON shape that is convenient to load,
++mutate and save, and it must be impossible for a canvas edit to silently change
++execution semantics.  This module defines that shape.
++
++Two blocks, never mixed
++-----------------------
++Every UI document has exactly two top-level blocks:
++
++``execution``
++    The execution metadata, derived from the YAML document with the ``layout``
++    key stripped.  It is byte-for-byte the YAML execution payload (graph
++    metadata, entrypoint, nodes, edges, conditionals, terminal states), so
++    saving it back reproduces the same runtime behaviour.
++
++``layout``
++    Cosmetic metadata only: node coordinates/sizes, visual groups, node and
++    edge labels, edge styling, viewport and editor bookkeeping.  The runtime
++    never reads it (see :mod:`dag_schema.layout`).
++
++UI document shape (``ui_schema_version: 1``)
++--------------------------------------------
++.. code-block:: json
++
++    {
++      "ui_schema_version": 1,
++      "schema_version": 1,
++      "execution": {
++        "schema_version": 1,
++        "graph": {"id": "orchestrator", "name": "Agentic Orchestrator", ...},
++        "entrypoint": "groomer",
++        "nodes": [{"id": "groomer", "custom": "groomer", "label": "Backlog Groomer", ...}],
++        "edges": [{"from": "groomer", "to": "human_review", "label": null}],
++        "conditionals": [{"from": "human_review", "condition": "groomer_approved",
++                          "routes": {"approved": "planner", "rejected": "groomer"},
++                          "default": null}],
++        "terminal_states": ["__end__"]
++      },
++      "layout": {
++        "viewport": {"x": 0, "y": 0, "zoom": 1.0},
++        "groups": {"grooming": {"id": "grooming", "label": "Backlog grooming",
++                                "color": "#f5c542", "collapsed": false, "parent": null}},
++        "nodes": {"groomer": {"x": 80, "y": 120, "width": null, "height": null,
++                              "group": "grooming", "collapsed": false, "color": null}},
++        "edges": [{"from": "groomer", "to": "human_review", "style": "solid",
++                   "color": null, "width": null, "label_position": null,
++                   "waypoints": []}],
++        "metadata": {"editor": "dag-editor", "revision": 2}
++      }
++    }
++
++Save format
++-----------
++The frontend saves the *same* document back.  :func:`parse_ui_document`
++normalizes it and :func:`validate_ui_document` applies the backend rules
++(see :mod:`dag_schema.ui_validation`).  :func:`ui_document_to_yaml_doc` turns a
++validated UI document back into the canonical YAML mapping, so the round trip
++``YAML -> UI JSON -> YAML`` preserves execution semantics exactly.
++
++Design rules
++------------
++1. **Execution is opaque to the editor.**  The UI may reorder nodes, move them
++   on the canvas, relabel them and restyle edges; it may not invent verbs,
++   drop required args or rewire routes without the backend re-validating the
++   execution block with :func:`dag_schema.validator.validate_dag_document`.
++2. **Layout is additive.**  Missing layout entries are filled in
++   deterministically (:func:`dag_schema.layout.layout_for_dag`), so a pipeline
++   authored in YAML still opens in the editor.
++3. **Stale layout is reported, not fatal.**  Layout entries that reference
++   nodes/edges that no longer exist are dropped with a warning so a deleted
++   node does not block a save.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Mapping, Optional, Tuple
++
++from .layout import Layout, layout_for_dag
++from .types import Dag
++
++#: Version of the UI document envelope (independent of the pipeline schema).
++UI_SCHEMA_VERSION = 1
++
++#: Top-level keys allowed in a UI document.
++UI_DOCUMENT_KEYS: Tuple[str, ...] = (
++    "ui_schema_version",
++    "schema_version",
++    "execution",
++    "layout",
++)
++
++#: Keys allowed inside the ``execution`` block (mirrors the YAML top level
++#: minus ``layout``).
++UI_EXECUTION_KEYS: Tuple[str, ...] = (
++    "schema_version",
++    "graph",
++    "entrypoint",
++    "nodes",
++    "edges",
++    "conditionals",
++    "terminal_states",
++)
++
++#: Edge style values the editor may emit.
++EDGE_STYLES: Tuple[str, ...] = ("solid", "dashed", "dotted")
++
++#: Where an edge label may be anchored.
++EDGE_LABEL_POSITIONS: Tuple[str, ...] = ("start", "middle", "end")
++
++
++@dataclass(frozen=True)
++class UiNode:
++    """A node as the editor sees it: execution data + layout data."""
++
++    id: str
++    kind: str
++    verb: Optional[str] = None
++    custom: Optional[str] = None
++    label: Optional[str] = None
++    description: Optional[str] = None
++    args: Dict[str, Any] = field(default_factory=dict)
++    context_roles: Tuple[str, ...] = ()
++    retry: Optional[Dict[str, Any]] = None
++    timeout: Optional[Dict[str, Any]] = None
++    terminal: bool = False
++    metadata: Dict[str, Any] = field(default_factory=dict)
++    layout: Dict[str, Any] = field(default_factory=dict)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "id": self.id,
++            "kind": self.kind,
++            "verb": self.verb,
++            "custom": self.custom,
++            "label": self.label,
++            "description": self.description,
++            "args": dict(self.args),
++            "context_roles": list(self.context_roles),
++            "retry": dict(self.retry) if self.retry else None,
++            "timeout": dict(self.timeout) if self.timeout else None,
++            "terminal": self.terminal,
++            "metadata": dict(self.metadata),
++            "layout": dict(self.layout),
++        }
++
++
++@dataclass(frozen=True)
++class UiEdge:
++    """An edge as the editor sees it: execution data + layout data."""
++
++    source: str
++    target: str
++    kind: str = "edge"
++    label: Optional[str] = None
++    condition: Optional[str] = None
++    routes: Dict[str, str] = field(default_factory=dict)
++    default: Optional[str] = None
++    layout: Dict[str, Any] = field(default_factory=dict)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "from": self.source,
++            "to": self.target,
++            "kind": self.kind,
++            "label": self.label,
++            "condition": self.condition,
++            "routes": dict(self.routes),
++            "default": self.default,
++            "layout": dict(self.layout),
++        }
++
++
++@dataclass(frozen=True)
++class UiDocument:
++    """The complete frontend-editable document."""
++
++    execution: Dict[str, Any]
++    layout: Layout
++    ui_schema_version: int = UI_SCHEMA_VERSION
++    schema_version: int = 1
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "ui_schema_version": self.ui_schema_version,
++            "schema_version": self.schema_version,
++            "execution": dict(self.execution),
++            "layout": self.layout.to_dict(),
++        }
++
++    def nodes(self) -> Tuple[UiNode, ...]:
++        return tuple(_ui_node(raw, self.layout) for raw in self.execution.get("nodes") or ())
++
++    def edges(self) -> Tuple[UiEdge, ...]:
++        return tuple(_ui_edges(self.execution, self.layout))
++
++    def node(self, node_id: str) -> UiNode:
++        for node in self.nodes():
++            if node.id == node_id:
++                return node
++        raise KeyError(f"Unknown node id: {node_id!r}")
++
++
++# ---------------------------------------------------------------------------
++# Projection: YAML document -> UI document
++# ---------------------------------------------------------------------------
++def build_ui_document(
++    doc: Mapping[str, Any],
++    *,
++    dag: Optional[Dag] = None,
++    layout: Optional[Layout] = None,
++) -> UiDocument:
++    """Project a raw YAML DAG document into a :class:`UiDocument`.
++
++    ``doc`` is the mapping produced by ``yaml.safe_load``.  The ``layout`` key
++    is split off into the UI layout block; everything else becomes the
++    ``execution`` block verbatim.  When ``layout`` is not supplied it is read
++    from ``doc`` and completed with :func:`dag_schema.layout.layout_for_dag`
++    so every node has coordinates.
++    """
++    if not isinstance(doc, Mapping):
++        raise UiContractError(
++            f"expected a mapping at the document root, got {type(doc).__name__}"
++        )
++    from .layout import extract_layout
++
++    execution = {k: v for k, v in doc.items() if k != "layout"}
++    base_layout = layout if layout is not None else extract_layout(doc)
++    resolved_layout = _complete_layout(execution, base_layout, dag)
++    return UiDocument(
++        execution=execution,
++        layout=resolved_layout,
++        ui_schema_version=UI_SCHEMA_VERSION,
++        schema_version=int(execution.get("schema_version", 1) or 1),
++    )
++
++
++def ui_document_to_yaml_doc(ui: UiDocument) -> Dict[str, Any]:
++    """Return the canonical YAML mapping for a UI document.
++
++    The result is ``execution`` plus the ``layout`` block, i.e. exactly the
++    shape :func:`dag_schema.loader.build_dag` consumes.
++    """
++    if not isinstance(ui, UiDocument):
++        raise UiContractError(f"expected a UiDocument, got {type(ui).__name__}")
++    merged = {k: v for k, v in ui.execution.items() if k != "layout"}
++    merged["layout"] = _layout_to_yaml(ui.layout)
++    return merged
++
++
++def _layout_to_yaml(layout: Layout) -> Dict[str, Any]:
++    """Serialize ``layout`` in the canonical YAML shape.
++
++    The YAML layout block is a *sparse* override: a group entry is keyed by its
++    id and therefore does not repeat ``id``, and unset node/edge fields are
++    omitted rather than written as ``null``.  The UI JSON shape is the fully
++    expanded form (see :meth:`Layout.to_dict`); this function converts back so
++    a saved document re-validates against :mod:`dag_schema.validator`.
++    """
++    nodes: Dict[str, Any] = {}
++    for node_id, node in layout.nodes.items():
++        entry: Dict[str, Any] = {"x": node.x, "y": node.y}
++        for key in ("width", "height", "group", "color"):
++            value = getattr(node, key)
++            if value is not None:
++                entry[key] = value
++        if node.collapsed:
++            entry["collapsed"] = True
++        nodes[node_id] = entry
++
++    edges: List[Dict[str, Any]] = []
++    for edge in layout.edges:
++        entry: Dict[str, Any] = {"from": edge.source, "to": edge.target}
++        if edge.style and edge.style != "solid":
++            entry["style"] = edge.style
++        for key in ("color", "width", "label_position"):
++            value = getattr(edge, key)
++            if value is not None:
++                entry[key] = value
++        if edge.waypoints:
++            entry["waypoints"] = [list(p) for p in edge.waypoints]
++        edges.append(entry)
++
++    groups: Dict[str, Any] = {}
++    for group_id, group in layout.groups.items():
++        entry: Dict[str, Any] = {}
++        for key in ("label", "color", "parent"):
++            value = getattr(group, key)
++            if value is not None:
++                entry[key] = value
++        if group.collapsed:
++            entry["collapsed"] = True
++        groups[group_id] = entry
++
++    return {
++        "viewport": layout.viewport.to_dict(),
++        "groups": groups,
++        "nodes": nodes,
++        "edges": edges,
++        "metadata": dict(layout.metadata),
++    }
++
++
++def ui_document_from_dag(dag: Dag, layout: Optional[Layout] = None) -> UiDocument:
++    """Build a :class:`UiDocument` from a normalized :class:`Dag`."""
++    if not isinstance(dag, Dag):
++        raise UiContractError(f"expected a Dag, got {type(dag).__name__}")
++    execution = dag.to_dict()
++    resolved_layout = _complete_layout(execution, layout or Layout(), dag)
++    return UiDocument(
++        execution=execution,
++        layout=resolved_layout,
++        ui_schema_version=UI_SCHEMA_VERSION,
++        schema_version=dag.schema_version,
++    )
++
++
++# ---------------------------------------------------------------------------
++# Save format: UI document -> normalized document
++# ---------------------------------------------------------------------------
++def parse_ui_document(payload: Any) -> UiDocument:
++    """Normalize a frontend save payload into a :class:`UiDocument`.
++
++    Accepts either the full UI envelope (``execution`` + ``layout``) or a bare
++    YAML-shaped mapping (``layout`` optional).  Raises :class:`UiContractError`
++    when the payload is not a mapping or the envelope is malformed.
++    """
++    if not isinstance(payload, Mapping):
++        raise UiContractError(
++            f"expected a mapping at the document root, got {type(payload).__name__}"
++        )
++    from .layout import extract_layout
++
++    if "execution" in payload:
++        unknown = [k for k in payload if k not in UI_DOCUMENT_KEYS]
++        if unknown:
++            raise UiContractError(
++                f"unknown top-level UI keys {unknown}; allowed: {list(UI_DOCUMENT_KEYS)}"
++            )
++        execution = payload.get("execution")
++        if not isinstance(execution, Mapping):
++            raise UiContractError(
++                f"'execution' must be a mapping, got {type(execution).__name__}"
++            )
++        unknown_exec = [k for k in execution if k not in UI_EXECUTION_KEYS]
++        if unknown_exec:
++            raise UiContractError(
++                f"unknown execution keys {unknown_exec}; allowed: {list(UI_EXECUTION_KEYS)}"
++            )
++        raw_layout = payload.get("layout")
++        ui_version = payload.get("ui_schema_version", UI_SCHEMA_VERSION)
++        if isinstance(ui_version, bool) or not isinstance(ui_version, int):
++            raise UiContractError(
++                f"'ui_schema_version' must be an integer, got {ui_version!r}"
++            )
++        if ui_version != UI_SCHEMA_VERSION:
++            raise UiContractError(
++                f"unsupported ui_schema_version {ui_version}; "
++                f"supported: {UI_SCHEMA_VERSION}"
++            )
++        layout_doc: Mapping[str, Any] = {"layout": raw_layout} if raw_layout is not None else {}
++        execution = dict(execution)
++    else:
++        # Bare YAML-shaped document: split the layout key off.
++        execution = {k: v for k, v in payload.items() if k != "layout"}
++        layout_doc = payload
++        ui_version = UI_SCHEMA_VERSION
++
++    layout = extract_layout(layout_doc)
++    resolved_layout = _complete_layout(execution, layout, None)
++    return UiDocument(
++        execution=execution,
++        layout=resolved_layout,
++        ui_schema_version=ui_version,
++        schema_version=int(execution.get("schema_version", 1) or 1),
++    )
++
++
++class UiContractError(ValueError):
++    """Raised when a UI payload cannot be interpreted as a UI document."""
++
++
++# ---------------------------------------------------------------------------
++# Internal helpers
++# ---------------------------------------------------------------------------
++def _declared_node_ids(execution: Mapping[str, Any]) -> Tuple[str, ...]:
++    """Return the node ids declared in an execution block, in document order."""
++    ids: List[str] = []
++    for raw in execution.get("nodes") or ():
++        if isinstance(raw, Mapping) and raw.get("id") is not None:
++            ids.append(str(raw["id"]).strip())
++    return tuple(ids)
++
++
++def _complete_layout(
++    execution: Mapping[str, Any],
++    layout: Layout,
++    dag: Optional[Dag],
++) -> Layout:
++    """Fill in missing node coordinates and drop stale layout entries.
++
++    * Nodes without a layout entry get a deterministic left-to-right placement
++      (via :func:`dag_schema.layout.layout_for_dag` when a ``Dag`` is
++      available, otherwise a simple index-based placement).
++    * Layout entries for nodes that no longer exist are dropped so a deleted
++      node does not block a save.
++    * Edge layout entries whose endpoints no longer exist are dropped.
++    """
++    node_ids = _declared_node_ids(execution)
++    known = set(node_ids)
++
++    if dag is not None:
++        completed = layout_for_dag(dag, layout)
++        nodes = {k: v for k, v in completed.nodes.items() if k in known}
++        base = completed
++    else:
++        nodes = {k: v for k, v in layout.nodes.items() if k in known}
++        for index, node_id in enumerate(node_ids):
++            if node_id not in nodes:
++                from .layout import NodeLayout
++
++                nodes[node_id] = NodeLayout(x=80.0 + index * 240.0, y=120.0)
++        base = layout
++
++    edges = tuple(
++        e for e in base.edges if e.source in known and (e.target in known or e.target == "__end__")
++    )
++    groups = dict(base.groups)
++    return Layout(
++        nodes=nodes,
++        edges=edges,
++        groups=groups,
++        viewport=base.viewport,
++        metadata=dict(base.metadata),
++    )
++
++
++def _ui_node(raw: Mapping[str, Any], layout: Layout) -> UiNode:
++    node_id = str(raw.get("id", "")).strip()
++    verb = raw.get("verb")
++    custom = raw.get("custom")
++    context_roles: List[str] = []
++    for entry in raw.get("context") or ():
++        if isinstance(entry, Mapping):
++            role = entry.get("role")
++            if isinstance(role, str) and role.strip():
++                context_roles.append(role.strip())
++    node_layout = layout.nodes.get(node_id)
++    return UiNode(
++        id=node_id,
++        kind="custom" if custom is not None else "generic",
++        verb=verb,
++        custom=custom,
++        label=raw.get("label"),
++        description=raw.get("description"),
++        args=dict(raw.get("args") or {}),
++        context_roles=tuple(context_roles),
++        retry=dict(raw["retry"]) if isinstance(raw.get("retry"), Mapping) else None,
++        timeout=dict(raw["timeout"]) if isinstance(raw.get("timeout"), Mapping) else None,
++        terminal=bool(raw.get("terminal", False)),
++        metadata=dict(raw.get("metadata") or {}),
++        layout=node_layout.to_dict() if node_layout is not None else {},
++    )
++
++
++def _ui_edges(execution: Mapping[str, Any], layout: Layout) -> List[UiEdge]:
++    """Flatten unconditional edges and conditional routes into UI edges.
++
++    A conditional transition produces one :class:`UiEdge` per route (plus one
++    for ``default`` when set) so the editor can draw and style each branch
++    independently.  ``kind`` distinguishes ``"edge"`` from ``"conditional"``.
++    """
++    edges: List[UiEdge] = []
++    for raw in execution.get("edges") or ():
++        if not isinstance(raw, Mapping):
++            continue
++        source = str(raw.get("from", "")).strip()
++        target = str(raw.get("to", "")).strip()
++        edges.append(
++            UiEdge(
++                source=source,
++                target=target,
++                kind="edge",
++                label=raw.get("label"),
++                layout=_edge_layout_for(layout, source, target),
++            )
++        )
++    for raw in execution.get("conditionals") or ():
++        if not isinstance(raw, Mapping):
++            continue
++        source = str(raw.get("from", "")).strip()
++        condition = raw.get("condition")
++        routes = raw.get("routes") or {}
++        if isinstance(routes, Mapping):
++            for key, target in routes.items():
++                target_str = str(target).strip()
++                edges.append(
++                    UiEdge(
++                        source=source,
++                        target=target_str,
++                        kind="conditional",
++                        label=str(key),
++                        condition=str(condition) if condition is not None else None,
++                        routes={str(key): target_str},
++                        layout=_edge_layout_for(layout, source, target_str),
++                    )
++                )
++        default = raw.get("default")
++        if default is not None:
++            target_str = str(default).strip()
++            edges.append(
++                UiEdge(
++                    source=source,
++                    target=target_str,
++                    kind="conditional",
++                    label="default",
++                    condition=str(condition) if condition is not None else None,
++                    routes={},
++                    default=target_str,
++                    layout=_edge_layout_for(layout, source, target_str),
++                )
++            )
++    return edges
++
++
++def _edge_layout_for(layout: Layout, source: str, target: str) -> Dict[str, Any]:
++    for edge in layout.edges:
++        if edge.source == source and edge.target == target:
++            return edge.to_dict()
++    return {}
++
++
++__all__ = [
++    "EDGE_LABEL_POSITIONS",
++    "EDGE_STYLES",
++    "UI_DOCUMENT_KEYS",
++    "UI_EXECUTION_KEYS",
++    "UI_SCHEMA_VERSION",
++    "UiContractError",
++    "UiDocument",
++    "UiEdge",
++    "UiNode",
++    "build_ui_document",
++    "parse_ui_document",
++    "ui_document_from_dag",
++    "ui_document_to_yaml_doc",
++]
+diff --git a/.shared_orchestrator/dag_schema/ui_validation.py b/.shared_orchestrator/dag_schema/ui_validation.py
+new file mode 100644
+index 0000000..87f20c1
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/ui_validation.py
+@@ -0,0 +1,471 @@
++"""Backend validation rules for the frontend save format.
++
++The editor may send anything; the backend decides what is acceptable.  This
++module implements the *save* rules on top of the structural rules already
++enforced by :mod:`dag_schema.validator`:
++
++Execution rules (hard errors)
++-----------------------------
++* the payload must be a well-formed UI document
++  (:func:`dag_schema.ui.parse_ui_document`);
++* the ``execution`` block must pass
++  :func:`dag_schema.validator.validate_dag_document` (unknown verbs, broken
++  references, duplicate ids, bad conditions, ...);
++* the execution block must not carry a ``layout`` key (layout is not
++  execution metadata);
++* the execution block must not be empty.
++
++Layout rules (hard errors)
++--------------------------
++* node coordinates must be finite numbers;
++* ``width``/``height`` must be positive when present;
++* ``group`` must reference a declared group;
++* group ``parent`` must reference a declared group and must not create a
++  cycle;
++* edge ``style`` must be one of :data:`dag_schema.ui.EDGE_STYLES`;
++* edge ``label_position`` must be one of
++  :data:`dag_schema.ui.EDGE_LABEL_POSITIONS`;
++* edge ``width`` must be positive when present;
++* edge ``waypoints`` must be ``[x, y]`` pairs;
++* edge layout endpoints must reference existing nodes (or ``__end__``).
++
++Layout rules (warnings)
++-----------------------
++* layout entries for nodes/edges that no longer exist (dropped on save);
++* nodes without a layout entry (auto-placed on save);
++* duplicate edge layout entries for the same ``(from, to)`` pair.
++
++The result is a :class:`UiValidationResult` carrying path-prefixed issues plus
++the normalized :class:`~dag_schema.ui.UiDocument` so a caller can persist it
++immediately when ``ok`` is true.
++"""
++
++from __future__ import annotations
++
++import math
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Mapping, Optional, Tuple
++
++from .conditions import PredicateRegistry
++from .types import END
++from .ui import (
++    EDGE_LABEL_POSITIONS,
++    EDGE_STYLES,
++    UiContractError,
++    UiDocument,
++    parse_ui_document,
++)
++from .validator import ValidationIssue, ValidationResult, validate_dag_document
++
++
++@dataclass
++class UiValidationResult:
++    """Aggregate result of validating a frontend save payload."""
++
++    issues: List[ValidationIssue] = field(default_factory=list)
++    document: Optional[UiDocument] = None
++
++    @property
++    def errors(self) -> List[ValidationIssue]:
++        return [i for i in self.issues if i.severity == "error"]
++
++    @property
++    def warnings(self) -> List[ValidationIssue]:
++        return [i for i in self.issues if i.severity == "warning"]
++
++    @property
++    def ok(self) -> bool:
++        return not self.errors
++
++    def add(self, path: str, message: str, severity: str = "error") -> None:
++        self.issues.append(ValidationIssue(path=path, message=message, severity=severity))
++
++    def extend(self, other: ValidationResult) -> None:
++        self.issues.extend(other.issues)
++
++    def format(self) -> str:
++        if not self.issues:
++            return "UI document is valid."
++        return "\n".join(str(i) for i in self.issues)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "ok": self.ok,
++            "issues": [i.to_dict() for i in self.issues],
++        }
++
++
++class UiValidationError(ValueError):
++    """Raised when a frontend save payload fails backend validation."""
++
++    def __init__(self, result: UiValidationResult) -> None:
++        self.result = result
++        super().__init__("Invalid UI document:\n" + result.format())
++
++
++def validate_ui_document(
++    payload: Any,
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> UiValidationResult:
++    """Validate a frontend save payload and return a :class:`UiValidationResult`.
++
++    ``registry`` / ``custom_nodes`` / ``allow_cycles`` are forwarded to
++    :func:`dag_schema.validator.validate_dag_document` for the execution block.
++    """
++    result = UiValidationResult()
++    if not isinstance(payload, Mapping):
++        result.add("$", f"expected a mapping at the document root, got {type(payload).__name__}")
++        return result
++
++    # ``parse_ui_document`` normalizes layout values (e.g. a non-numeric ``x``
++    # becomes ``0.0``) and drops stale entries, so the *raw* layout block is
++    # validated separately to report the editor's actual mistake instead of
++    # silently accepting it.
++    raw_layout = payload.get("layout")
++    if raw_layout is None and "execution" not in payload:
++        raw_layout = payload
++    execution_block = payload.get("execution")
++    if not isinstance(execution_block, Mapping):
++        execution_block = payload if "execution" not in payload else {}
++    _validate_raw_layout(raw_layout, result, execution_block)
++
++    try:
++        ui = parse_ui_document(payload)
++    except UiContractError as exc:
++        result.add("$", str(exc))
++        return result
++
++    result.document = ui
++    execution = ui.execution
++
++    if not execution:
++        result.add("$.execution", "execution block is empty")
++        return result
++    if "layout" in execution:
++        result.add(
++            "$.execution.layout",
++            "layout metadata must not appear inside the execution block",
++        )
++
++    # ``allow_cycles`` is an explicit caller override; otherwise the pipeline's
++    # own ``graph.metadata.allow_cycles`` opt-in is honoured by the validator.
++    execution_result = validate_dag_document(
++        execution,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=allow_cycles,
++    )
++    for issue in execution_result.issues:
++        path = issue.path
++        if path == "$":
++            path = "$.execution"
++        elif path.startswith("$."):
++            path = "$.execution" + path[1:]
++        result.issues.append(
++            ValidationIssue(path=path, message=issue.message, severity=issue.severity)
++        )
++
++    _validate_layout(ui, result)
++    return result
++
++
++def load_ui_document(
++    payload: Any,
++    *,
++    registry: Optional[PredicateRegistry] = None,
++    custom_nodes: Optional[Mapping[str, Any]] = None,
++    allow_cycles: bool = False,
++) -> UiDocument:
++    """Validate ``payload`` and return the normalized :class:`UiDocument`.
++
++    Raises :class:`UiValidationError` when the payload has any error.
++    """
++    result = validate_ui_document(
++        payload,
++        registry=registry,
++        custom_nodes=custom_nodes,
++        allow_cycles=allow_cycles,
++    )
++    if not result.ok or result.document is None:
++        raise UiValidationError(result)
++    return result.document
++
++
++# ---------------------------------------------------------------------------
++# Internal helpers
++# ---------------------------------------------------------------------------
++def _is_number(value: Any) -> bool:
++    """Return True for a finite int/float (bools are not numbers here)."""
++    if isinstance(value, bool) or not isinstance(value, (int, float)):
++        return False
++    return math.isfinite(float(value))
++
++
++def _validate_raw_layout(
++    raw_layout: Any,
++    result: UiValidationResult,
++    execution: Optional[Mapping[str, Any]] = None,
++) -> None:
++    """Validate the *raw* layout block before normalization hides mistakes."""
++    if raw_layout is None:
++        return
++    if not isinstance(raw_layout, Mapping):
++        result.add("$.layout", f"expected a mapping, got {type(raw_layout).__name__}")
++        return
++
++    raw_nodes = raw_layout.get("nodes")
++    if raw_nodes is not None:
++        if not isinstance(raw_nodes, Mapping):
++            result.add("$.layout.nodes", "expected a mapping of node id -> layout")
++        else:
++            for node_id, entry in raw_nodes.items():
++                path = f"$.layout.nodes.{node_id}"
++                if not isinstance(entry, Mapping):
++                    result.add(path, f"expected a mapping, got {type(entry).__name__}")
++                    continue
++                for key in ("x", "y"):
++                    if key in entry and not _is_number(entry[key]):
++                        result.add(f"{path}.{key}", f"expected a finite number, got {entry[key]!r}")
++                for key in ("width", "height"):
++                    if entry.get(key) is None:
++                        continue
++                    if not _is_number(entry[key]):
++                        result.add(f"{path}.{key}", f"expected a finite number, got {entry[key]!r}")
++                    elif float(entry[key]) <= 0:
++                        result.add(f"{path}.{key}", "expected a positive number")
++                if "collapsed" in entry and not isinstance(entry["collapsed"], bool):
++                    result.add(f"{path}.collapsed", "expected a boolean")
++
++    raw_edges = raw_layout.get("edges")
++    if raw_edges is not None:
++        if isinstance(raw_edges, Mapping):
++            raw_edges = list(raw_edges.values())
++        if not isinstance(raw_edges, (list, tuple)):
++            result.add("$.layout.edges", "expected a list of edge layout entries")
++        else:
++            for index, entry in enumerate(raw_edges):
++                path = f"$.layout.edges[{index}]"
++                if not isinstance(entry, Mapping):
++                    result.add(path, f"expected a mapping, got {type(entry).__name__}")
++                    continue
++                if entry.get("from") is None or entry.get("to") is None:
++                    result.add(path, "edge layout requires 'from' and 'to'")
++                if "style" in entry and entry["style"] not in EDGE_STYLES:
++                    result.add(
++                        f"{path}.style",
++                        f"unknown edge style {entry['style']!r}; allowed: {list(EDGE_STYLES)}",
++                    )
++                if (
++                    entry.get("label_position") is not None
++                    and entry["label_position"] not in EDGE_LABEL_POSITIONS
++                ):
++                    result.add(
++                        f"{path}.label_position",
++                        f"unknown label position {entry['label_position']!r}; "
++                        f"allowed: {list(EDGE_LABEL_POSITIONS)}",
++                    )
++                if entry.get("width") is not None:
++                    if not _is_number(entry["width"]):
++                        result.add(
++                            f"{path}.width", f"expected a finite number, got {entry['width']!r}"
++                        )
++                    elif float(entry["width"]) <= 0:
++                        result.add(f"{path}.width", "expected a positive number")
++                waypoints = entry.get("waypoints")
++                if waypoints is not None:
++                    if not isinstance(waypoints, (list, tuple)):
++                        result.add(f"{path}.waypoints", "expected a list of [x, y] pairs")
++                    else:
++                        for point_index, point in enumerate(waypoints):
++                            if (
++                                not isinstance(point, (list, tuple))
++                                or len(point) != 2
++                                or not all(_is_number(v) for v in point)
++                            ):
++                                result.add(
++                                    f"{path}.waypoints[{point_index}]",
++                                    f"expected an [x, y] pair of finite numbers, got {point!r}",
++                                )
++
++    raw_groups = raw_layout.get("groups")
++    if raw_groups is not None and not isinstance(raw_groups, Mapping):
++        result.add("$.layout.groups", "expected a mapping of group id -> layout")
++
++    # Stale references are reported here (on the raw block) because
++    # ``parse_ui_document`` drops them when normalizing.
++    node_ids = {
++        str(raw.get("id")).strip()
++        for raw in ((execution or {}).get("nodes") or ())
++        if isinstance(raw, Mapping) and raw.get("id") is not None
++    }
++    if node_ids:
++        if isinstance(raw_nodes, Mapping):
++            for node_id in raw_nodes:
++                if node_id not in node_ids:
++                    result.add(
++                        f"$.layout.nodes.{node_id}",
++                        f"layout references unknown node {node_id!r}",
++                        severity="warning",
++                    )
++            for node_id in sorted(node_ids - set(raw_nodes)):
++                result.add(
++                    f"$.layout.nodes.{node_id}",
++                    f"node {node_id!r} has no layout entry; it will be auto-placed",
++                    severity="warning",
++                )
++        if isinstance(raw_edges, (list, tuple)):
++            for index, entry in enumerate(raw_edges):
++                if not isinstance(entry, Mapping):
++                    continue
++                for key in ("from", "to"):
++                    value = entry.get(key)
++                    if value is not None and str(value) not in node_ids | {END}:
++                        result.add(
++                            f"$.layout.edges[{index}].{key}",
++                            f"unknown node {value!r}",
++                            severity="warning",
++                        )
++
++    raw_viewport = raw_layout.get("viewport")
++    if raw_viewport is not None:
++        if not isinstance(raw_viewport, Mapping):
++            result.add("$.layout.viewport", "expected a mapping")
++        else:
++            for key in ("x", "y", "zoom"):
++                if key in raw_viewport and not _is_number(raw_viewport[key]):
++                    result.add(
++                        f"$.layout.viewport.{key}",
++                        f"expected a finite number, got {raw_viewport[key]!r}",
++                    )
++            zoom = raw_viewport.get("zoom")
++            if _is_number(zoom) and float(zoom) <= 0:
++                result.add("$.layout.viewport.zoom", "expected a positive number")
++
++
++def _validate_layout(ui: UiDocument, result: UiValidationResult) -> None:
++    _validate_groups(ui, result)
++    _validate_node_layout(ui, result)
++    _validate_edge_layout(ui, result)
++
++
++def _validate_groups(ui: UiDocument, result: UiValidationResult) -> None:
++    groups = ui.layout.groups
++    for group_id, group in groups.items():
++        path = f"$.layout.groups.{group_id}"
++        if not isinstance(group_id, str) or not group_id.strip():
++            result.add(path, "group id must be a non-empty string")
++        if group.parent is not None:
++            if group.parent not in groups:
++                result.add(path, f"unknown parent group {group.parent!r}")
++            elif group.parent == group_id:
++                result.add(path, "group cannot be its own parent")
++
++    # Detect parent cycles (a -> b -> a).
++    for group_id in groups:
++        seen: List[str] = []
++        current: Optional[str] = group_id
++        while current is not None and current in groups:
++            if current in seen:
++                result.add(
++                    f"$.layout.groups.{group_id}",
++                    "group parent chain contains a cycle: " + " -> ".join(seen + [current]),
++                )
++                break
++            seen.append(current)
++            current = groups[current].parent
++
++
++def _validate_node_layout(ui: UiDocument, result: UiValidationResult) -> None:
++    node_ids = {
++        str(raw.get("id")).strip()
++        for raw in ui.execution.get("nodes") or ()
++        if isinstance(raw, Mapping) and raw.get("id") is not None
++    }
++    groups = ui.layout.groups
++
++    for node_id, node_layout in ui.layout.nodes.items():
++        path = f"$.layout.nodes.{node_id}"
++        if node_id not in node_ids:
++            result.add(path, f"layout references unknown node {node_id!r}", severity="warning")
++        for key in ("x", "y"):
++            value = getattr(node_layout, key)
++            if not _is_number(value):
++                result.add(f"{path}.{key}", f"expected a finite number, got {value!r}")
++        for key in ("width", "height"):
++            value = getattr(node_layout, key)
++            if value is None:
++                continue
++            if not _is_number(value):
++                result.add(f"{path}.{key}", f"expected a finite number, got {value!r}")
++            elif float(value) <= 0:
++                result.add(f"{path}.{key}", "expected a positive number")
++        if node_layout.group is not None and node_layout.group not in groups:
++            result.add(f"{path}.group", f"unknown group {node_layout.group!r}")
++
++    for node_id in sorted(node_ids - set(ui.layout.nodes)):
++        result.add(
++            f"$.layout.nodes.{node_id}",
++            f"node {node_id!r} has no layout entry; it will be auto-placed",
++            severity="warning",
++        )
++
++
++def _validate_edge_layout(ui: UiDocument, result: UiValidationResult) -> None:
++    node_ids = {
++        str(raw.get("id")).strip()
++        for raw in ui.execution.get("nodes") or ()
++        if isinstance(raw, Mapping) and raw.get("id") is not None
++    }
++    known = node_ids | {END}
++    seen_pairs: Dict[Tuple[str, str], int] = {}
++
++    for index, edge in enumerate(ui.layout.edges):
++        path = f"$.layout.edges[{index}]"
++        if edge.source not in known:
++            result.add(f"{path}.from", f"unknown source node {edge.source!r}", severity="warning")
++        if edge.target not in known:
++            result.add(f"{path}.to", f"unknown target node {edge.target!r}", severity="warning")
++        pair = (edge.source, edge.target)
++        if pair in seen_pairs:
++            result.add(
++                path,
++                f"duplicate edge layout for {edge.source!r} -> {edge.target!r} "
++                f"(first at index {seen_pairs[pair]})",
++                severity="warning",
++            )
++        else:
++            seen_pairs[pair] = index
++
++        if edge.style not in EDGE_STYLES:
++            result.add(
++                f"{path}.style",
++                f"unknown edge style {edge.style!r}; allowed: {list(EDGE_STYLES)}",
++            )
++        if edge.label_position is not None and edge.label_position not in EDGE_LABEL_POSITIONS:
++            result.add(
++                f"{path}.label_position",
++                f"unknown label position {edge.label_position!r}; "
++                f"allowed: {list(EDGE_LABEL_POSITIONS)}",
++            )
++        if edge.width is not None:
++            if not _is_number(edge.width):
++                result.add(f"{path}.width", f"expected a finite number, got {edge.width!r}")
++            elif float(edge.width) <= 0:
++                result.add(f"{path}.width", "expected a positive number")
++        for point_index, point in enumerate(edge.waypoints):
++            if len(point) != 2 or not all(_is_number(v) for v in point):
++                result.add(
++                    f"{path}.waypoints[{point_index}]",
++                    f"expected an [x, y] pair of finite numbers, got {list(point)!r}",
++                )
++
++
++__all__ = [
++    "UiValidationError",
++    "UiValidationResult",
++    "load_ui_document",
++    "validate_ui_document",
++]
+diff --git a/.shared_orchestrator/dag_schema/ui_verbs.py b/.shared_orchestrator/dag_schema/ui_verbs.py
+new file mode 100644
+index 0000000..b5dcff3
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/ui_verbs.py
+@@ -0,0 +1,241 @@
++"""Minimal verb surface derived from the current orchestrator behaviour.
++
++Pinned decision
++---------------
++The runtime in ``.shared_orchestrator/main.py`` + ``graph.py`` only ever does
++five things to a pipeline run:
++
++1. **advance** — move to the next node (unconditional edge);
++2. **branch** — pick the next node from a condition (conditional edge);
++3. **pause** — stop and wait for a human decision (``interrupt``);
++4. **halt** — end the run (``END``);
++5. **retry** — re-enter a node, bounded by the circuit breaker.
++
++Everything else the orchestrator does (LLM calls, SQL, workspace edits,
++memory lookups, review) is *node behaviour*, already covered by the generic
++verbs in :mod:`dag_schema.verbs`.  This module therefore defines the minimal
++**control-flow** verb set a UI needs in order to edit a pipeline without
++losing execution semantics, and derives it from the actual pipeline document.
++
++Verb catalogue
++--------------
++``advance``
++    Unconditional transition (``edges:`` entry).  No condition, no routes.
++``branch``
++    Conditional transition (``conditionals:`` entry).  Requires a condition
++    and at least one route.
++``pause``
++    Human-in-the-loop interrupt.  A node whose verb is ``human_review`` (or
++    that declares a ``timeout.on_timeout`` route) pauses the run.
++``halt``
++    Terminal transition.  A route/edge whose target is ``__end__``.
++``retry``
++    Bounded re-entry.  A node with ``retry.max_attempts > 1`` or a
++    ``retry.on_exhausted`` route.
++
++The verbs are *derived*, not declared: :func:`derive_control_verbs` inspects a
++pipeline document and reports which verbs it uses, so the UI can offer exactly
++the controls the pipeline needs and the backend can reject a save that
++introduces a control verb the runtime does not understand.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Mapping, Tuple
++
++from .types import END, normalize_target
++
++#: The minimal control-flow verb set.
++CONTROL_VERBS: Tuple[str, ...] = ("advance", "branch", "pause", "halt", "retry")
++
++#: Verb name -> short human description.
++CONTROL_VERB_DESCRIPTIONS: Dict[str, str] = {
++    "advance": "Unconditional transition to the next node.",
++    "branch": "Conditional transition: evaluate a condition and pick a route.",
++    "pause": "Human-in-the-loop interrupt that waits for a decision.",
++    "halt": "Terminal transition that ends the run.",
++    "retry": "Bounded re-entry into a node (circuit breaker).",
++}
++
++#: Node verbs that pause the run for a human decision.
++PAUSE_VERBS: Tuple[str, ...] = ("human_review",)
++
++
++@dataclass(frozen=True)
++class ControlVerbUsage:
++    """Where a single control verb is used in a pipeline document."""
++
++    verb: str
++    locations: Tuple[str, ...] = ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"verb": self.verb, "locations": list(self.locations)}
++
++
++@dataclass(frozen=True)
++class ControlVerbReport:
++    """The control verbs a pipeline document uses, with their locations."""
++
++    usages: Dict[str, ControlVerbUsage] = field(default_factory=dict)
++
++    def verbs(self) -> Tuple[str, ...]:
++        return tuple(sorted(self.usages))
++
++    def has(self, verb: str) -> bool:
++        return verb in self.usages
++
++    def locations(self, verb: str) -> Tuple[str, ...]:
++        usage = self.usages.get(verb)
++        return usage.locations if usage else ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "verbs": list(self.verbs()),
++            "usages": {name: usage.to_dict() for name, usage in self.usages.items()},
++        }
++
++
++def control_verb_catalogue() -> Dict[str, Dict[str, Any]]:
++    """Return the control verb catalogue as plain dicts (for docs / UI)."""
++    return {
++        name: {"name": name, "description": CONTROL_VERB_DESCRIPTIONS[name]}
++        for name in CONTROL_VERBS
++    }
++
++
++def is_control_verb(name: Any) -> bool:
++    """Return True when ``name`` is a known control verb."""
++    return isinstance(name, str) and name in CONTROL_VERBS
++
++
++def derive_control_verbs(doc: Mapping[str, Any]) -> ControlVerbReport:
++    """Derive the control verbs used by a pipeline document.
++
++    ``doc`` is a raw YAML-shaped mapping (or the ``execution`` block of a UI
++    document).  The report lists every control verb the pipeline uses together
++    with the paths that use it, e.g.
++    ``branch -> ("conditionals[0]", "conditionals[1]", ...)``.
++    """
++    if not isinstance(doc, Mapping):
++        raise ValueError(f"expected a mapping, got {type(doc).__name__}")
++    locations: Dict[str, List[str]] = {verb: [] for verb in CONTROL_VERBS}
++
++    for index, raw in enumerate(doc.get("edges") or ()):
++        if not isinstance(raw, Mapping):
++            continue
++        path = f"edges[{index}]"
++        locations["advance"].append(path)
++        if normalize_target(raw.get("to")) == END:
++            locations["halt"].append(path)
++
++    for index, raw in enumerate(doc.get("conditionals") or ()):
++        if not isinstance(raw, Mapping):
++            continue
++        path = f"conditionals[{index}]"
++        locations["branch"].append(path)
++        routes = raw.get("routes")
++        targets: List[Any] = []
++        if isinstance(routes, Mapping):
++            targets.extend(routes.values())
++        if raw.get("default") is not None:
++            targets.append(raw.get("default"))
++        if any(normalize_target(t) == END for t in targets):
++            locations["halt"].append(path)
++
++    for index, raw in enumerate(doc.get("nodes") or ()):
++        if not isinstance(raw, Mapping):
++            continue
++        node_id = raw.get("id")
++        path = f"nodes[{node_id if node_id is not None else index}]"
++        if raw.get("verb") in PAUSE_VERBS:
++            locations["pause"].append(path)
++        timeout = raw.get("timeout")
++        if isinstance(timeout, Mapping) and timeout.get("on_timeout") is not None:
++            locations["pause"].append(f"{path}.timeout")
++        retry = raw.get("retry")
++        if isinstance(retry, Mapping):
++            attempts = retry.get("max_attempts", 1)
++            if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts > 1:
++                locations["retry"].append(f"{path}.retry")
++            if retry.get("on_exhausted") is not None:
++                locations["retry"].append(f"{path}.retry.on_exhausted")
++
++    usages = {
++        verb: ControlVerbUsage(verb=verb, locations=tuple(paths))
++        for verb, paths in locations.items()
++        if paths
++    }
++    return ControlVerbReport(usages=usages)
++
++
++def validate_control_verbs(doc: Mapping[str, Any]) -> Tuple[str, ...]:
++    """Return human-readable problems with the control verbs in ``doc``.
++
++    An empty tuple means the control-flow surface is well formed:
++
++    * every ``edges:`` entry is a plain ``advance`` (no condition/routes);
++    * every ``conditionals:`` entry is a ``branch`` with a condition and at
++      least one route;
++    * every ``retry`` block has ``max_attempts >= 1``;
++    * every ``pause`` node declares a ``human_review`` verb or a
++      ``timeout.on_timeout`` route.
++    """
++    if not isinstance(doc, Mapping):
++        return (f"expected a mapping, got {type(doc).__name__}",)
++    problems: List[str] = []
++
++    for index, raw in enumerate(doc.get("edges") or ()):
++        if not isinstance(raw, Mapping):
++            problems.append(f"edges[{index}]: expected a mapping")
++            continue
++        if raw.get("condition") is not None or raw.get("routes") is not None:
++            problems.append(
++                f"edges[{index}]: an 'advance' edge must not declare a condition or routes; "
++                "use a 'branch' (conditionals:) entry instead"
++            )
++
++    for index, raw in enumerate(doc.get("conditionals") or ()):
++        if not isinstance(raw, Mapping):
++            problems.append(f"conditionals[{index}]: expected a mapping")
++            continue
++        condition = raw.get("condition")
++        if not isinstance(condition, str) or not condition.strip():
++            problems.append(f"conditionals[{index}]: a 'branch' requires a condition")
++        routes = raw.get("routes")
++        if not isinstance(routes, Mapping) or not routes:
++            problems.append(f"conditionals[{index}]: a 'branch' requires at least one route")
++
++    for index, raw in enumerate(doc.get("nodes") or ()):
++        if not isinstance(raw, Mapping):
++            problems.append(f"nodes[{index}]: expected a mapping")
++            continue
++        node_id = raw.get("id", index)
++        retry = raw.get("retry")
++        if isinstance(retry, Mapping):
++            attempts = retry.get("max_attempts", 1)
++            if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
++                problems.append(
++                    f"nodes[{node_id}].retry.max_attempts: a 'retry' requires an integer >= 1"
++                )
++        timeout = raw.get("timeout")
++        if isinstance(timeout, Mapping) and timeout.get("on_timeout") is not None:
++            if raw.get("verb") not in PAUSE_VERBS:
++                problems.append(
++                    f"nodes[{node_id}].timeout.on_timeout: only a 'pause' node "
++                    f"({list(PAUSE_VERBS)}) may declare an on_timeout route"
++                )
++    return tuple(problems)
++
++
++__all__ = [
++    "CONTROL_VERBS",
++    "CONTROL_VERB_DESCRIPTIONS",
++    "PAUSE_VERBS",
++    "ControlVerbReport",
++    "ControlVerbUsage",
++    "control_verb_catalogue",
++    "derive_control_verbs",
++    "is_control_verb",
++    "validate_control_verbs",
++]
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index be1e996..f79537a 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -351,6 +351,41 @@ Helpers in `dag_schema.layout`:
+ The frontend save format is the same mapping; the backend re-validates the
+ whole document (including `layout`) before persisting.
+ 
++### 7a. Frontend-editable JSON contract
++
++A drag-and-drop editor does not edit the YAML directly. `dag_schema.ui`
++projects the document into a two-block JSON envelope — `execution` (the YAML
++document minus `layout`) and `layout` (cosmetic metadata only) — and
++`dag_schema.ui_validation` applies the backend save rules. The round trip
++`YAML -> UI JSON -> YAML` preserves execution semantics exactly.
++
++```python
++from dag_schema import (
++    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
++    default_predicate_registry, orchestrator_custom_nodes,
++)
++
++ui = build_ui_document(raw_doc)          # {"ui_schema_version", "schema_version",
++                                         #  "execution": {...}, "layout": {...}}
++ui.node("planner").layout                # {"x": 560.0, "y": 120.0, "group": "execution", ...}
++ui.edges()                               # conditionals flattened to one edge per route
++
++saved = load_ui_document(                # validates the frontend save payload
++    ui.to_dict(),
++    registry=default_predicate_registry(),
++    custom_nodes=orchestrator_custom_nodes(),
++)
++yaml_doc = ui_document_to_yaml_doc(saved)  # canonical YAML mapping to persist
++```
++
++`dag_schema.ui_verbs` names the minimal control-flow verb surface the runtime
++actually implements — `advance`, `branch`, `pause`, `halt`, `retry` — and
++derives which of them a pipeline uses (`derive_control_verbs`) so the editor
++can offer exactly the controls the pipeline needs.
++
++See [`frontend_contract.md`](frontend_contract.md) for the full JSON shape,
++the save format and the complete list of backend validation rules.
++
+ ---
+ 
+ ## 8. Python API
+@@ -373,6 +408,17 @@ layout.nodes["planner"].x
+ result = validate_dag_document(raw_doc, registry=default_predicate_registry())
+ if not result.ok:
+     print(result.format())   # actionable, path-prefixed errors
++
++# Frontend-editable contract (see §7a and docs/frontend_contract.md)
++from dag_schema import (
++    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
++    derive_control_verbs, validate_control_verbs,
++)
++
++ui = build_ui_document(raw_doc)
++ui.to_dict()["execution"]["entrypoint"]   # "groomer"
++ui.node("planner").layout                 # {"x": 560.0, "y": 120.0, ...}
++derive_control_verbs(raw_doc).verbs()     # ('advance', 'branch', 'halt', 'pause', 'retry')
+ ```
+ 
+ ---
+@@ -637,6 +683,15 @@ A node whose only outgoing transition targets `END`, or that is listed in
+ `dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
+ the entrypoint (following both edges and conditional routes).
+ 
++### Frontend save validation
++
++`validate_ui_document()` (see §7a) reuses the rules above for the `execution`
++block — every path is prefixed with `$.execution` — and adds layout rules
++(non-numeric coordinates, non-positive sizes, unknown groups, cyclic group
++parents, unknown edge styles/label positions, malformed waypoints). Stale
++layout entries and missing node placements are warnings, not errors. The full
++table lives in [`frontend_contract.md`](frontend_contract.md#6-backend-validation-rules).
++
+ ---
+ 
+ ## 11. One-time LLM-assisted migration aid
+diff --git a/docs/frontend_contract.md b/docs/frontend_contract.md
+new file mode 100644
+index 0000000..231254f
+--- /dev/null
++++ b/docs/frontend_contract.md
+@@ -0,0 +1,264 @@
++# Frontend-editable DAG contract (UI schema v1)
++
++This document defines the JSON contract a drag-and-drop pipeline editor uses to
++**load, edit and save** a pipeline without losing execution semantics. It is
++implemented by three modules in `.shared_orchestrator/dag_schema/`:
++
++| module | responsibility |
++|---|---|
++| `ui.py` | project a YAML document into the UI JSON shape and back |
++| `ui_validation.py` | backend validation rules for the frontend save format |
++| `ui_verbs.py` | the minimal control-flow verb surface derived from the pipeline |
++
++The canonical pipeline format is still the YAML document described in
++[`dag_schema.md`](dag_schema.md). The UI JSON is a *projection* of it.
++
++---
++
++## 1. Two blocks, never mixed
++
++```json
++{
++  "ui_schema_version": 1,
++  "schema_version": 1,
++  "execution": { "...": "the YAML document minus `layout`" },
++  "layout":    { "...": "cosmetic metadata only" }
++}
++```
++
++* **`execution`** — graph metadata, entrypoint, nodes, edges, conditionals and
++  terminal states. It is byte-for-byte the YAML execution payload, so saving it
++  back reproduces the same runtime behaviour.
++* **`layout`** — node coordinates/sizes, visual groups, node and edge labels,
++  edge styling, viewport and editor bookkeeping. The runtime never reads it
++  (`dag_schema.loader.build_dag()` strips it).
++
++The separation is enforced in both directions:
++
++* `layout` may not appear inside `execution` (parser error + validation error);
++* `execution` keys (`verb`, `args`, `custom`, `condition`, ...) never appear in
++  `layout` entries;
++* moving a node on the canvas changes only `layout`, never `execution`.
++
++---
++
++## 2. `execution` block
++
++Identical to the YAML top level minus `layout`:
++
++| key | type | notes |
++|---|---|---|
++| `schema_version` | int | pipeline schema version (`1`) |
++| `graph` | object | execution metadata (`id`, `name`, `state_schema`, `checkpointer`, `interactive`, `metadata`, ...) |
++| `entrypoint` | string | node id the run starts at |
++| `nodes` | array | node definitions (`id`, `verb` **or** `custom`, `label`, `description`, `args`, `context`, `retry`, `timeout`, `terminal`, `metadata`) |
++| `edges` | array | unconditional transitions (`from`, `to`, `label`) |
++| `conditionals` | array | conditional transitions (`from`, `condition`, `routes`, `default`) |
++| `terminal_states` | array | node ids that end the run |
++
++See [`dag_schema.md`](dag_schema.md) for the full field reference.
++
++---
++
++## 3. `layout` block
++
++```json
++{
++  "viewport": {"x": 0, "y": 0, "zoom": 1.0},
++  "groups": {
++    "grooming": {"id": "grooming", "label": "Backlog grooming",
++                 "color": "#f5c542", "collapsed": false, "parent": null}
++  },
++  "nodes": {
++    "groomer": {"x": 80, "y": 120, "width": null, "height": null,
++                "group": "grooming", "collapsed": false, "color": null}
++  },
++  "edges": [
++    {"from": "reviewer", "to": "code_writer", "style": "dashed",
++     "color": "#d9534f", "width": null, "label_position": null,
++     "waypoints": [[900, 200], [900, 320]]}
++  ],
++  "metadata": {"editor": "dag-editor", "revision": 2}
++}
++```
++
++### Coordinates
++
++`nodes.<id>.x` / `.y` are finite numbers (canvas units). `width` / `height` are
++optional and must be positive when present. Nodes without a layout entry are
++**auto-placed** left-to-right (`80 + 240 * index`, `y = 120`) so a pipeline
++authored in YAML still opens in the editor.
++
++### Grouping
++
++`groups.<id>` declares a visual group (`label`, `color`, `collapsed`,
++`parent`). `nodes.<id>.group` must reference a declared group. `parent` must
++reference a declared group and must not create a cycle.
++
++### Labels
++
++* **Node labels** live in `execution.nodes[].label` (they are execution
++  metadata, shown in the editor and in logs).
++* **Edge labels** live in `layout.edges[].label_position` (`start` / `middle` /
++  `end`). The *text* of a conditional edge label is the route key, which is
++  execution metadata (`conditionals[].routes`).
++
++### Edge styling
++
++`style` ∈ `solid` | `dashed` | `dotted`; `color` is any CSS colour string;
++`width` is a positive number; `waypoints` is a list of `[x, y]` pairs.
++
++---
++
++## 4. Derived node/edge views
++
++`UiDocument.nodes()` and `UiDocument.edges()` return flattened views for the
++editor:
++
++```python
++ui.node("reviewer").kind          # "generic"
++ui.node("reviewer").verb          # "review"
++ui.node("groomer").kind           # "custom"
++ui.node("groomer").custom         # "groomer"
++ui.node("code_writer").context_roles  # ("system_prompt", "instructions", "memory", "feedback")
++ui.node("planner").layout         # {"x": 560.0, "y": 120.0, "group": "execution", ...}
++```
++
++Conditional transitions are flattened into one `UiEdge` per route (plus one for
++`default`), so each branch can be drawn and styled independently:
++
++```python
++[(e.source, e.target, e.kind, e.label) for e in ui.edges()]
++# ('groomer', 'human_review', 'edge', None)
++# ('human_review', 'planner', 'conditional', 'approved')
++# ('reviewer', '__end__', 'conditional', 'blocked')
++# ('reviewer', '__end__', 'conditional', 'default')
++```
++
++---
++
++## 5. Save format
++
++The frontend saves the **same document** it loaded. The backend:
++
++1. `parse_ui_document(payload)` — normalizes the envelope, splits `execution`
++   from `layout`, drops stale layout entries, auto-places missing nodes;
++2. `validate_ui_document(payload, registry=..., custom_nodes=..., allow_cycles=...)`
++   — applies the rules in §6 and returns a `UiValidationResult`;
++3. `ui_document_to_yaml_doc(result.document)` — produces the canonical YAML
++   mapping (sparse layout block) to persist.
++
++```python
++from dag_schema import (
++    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
++    default_predicate_registry, orchestrator_custom_nodes,
++)
++
++ui = build_ui_document(yaml.safe_load(open("pipelines/orchestrator.yaml")))
++payload = ui.to_dict()                      # -> send to the browser
++
++# ... the editor mutates payload["layout"] and posts it back ...
++
++saved = load_ui_document(
++    payload,
++    registry=default_predicate_registry(),
++    custom_nodes=orchestrator_custom_nodes(),
++)
++yaml_doc = ui_document_to_yaml_doc(saved)   # -> write back to YAML
++```
++
++The round trip `YAML -> UI JSON -> YAML` preserves execution semantics exactly
++(`build_dag(before).to_dict() == build_dag(after).to_dict()`).
++
++---
++
++## 6. Backend validation rules
++
++### Errors (the save is rejected)
++
++| rule | example message |
++|---|---|
++| payload must be a mapping | `$: expected a mapping at the document root` |
++| unknown top-level UI keys | `$: unknown top-level UI keys ['surprise']` |
++| unknown `execution` keys | `$: unknown execution keys ['layout']` |
++| unsupported `ui_schema_version` | `$: unsupported ui_schema_version 99` |
++| empty `execution` block | `$.execution: execution block is empty` |
++| `layout` inside `execution` | `$.execution.layout: layout metadata must not appear inside the execution block` |
++| execution block fails the DAG validator | `$.execution.nodes[1].verb: unknown verb 'teleport'` |
++| non-numeric / non-finite coordinate | `$.layout.nodes.groomer.x: expected a finite number, got 'left'` |
++| non-positive size / edge width / zoom | `$.layout.nodes.groomer.width: expected a positive number` |
++| unknown group reference | `$.layout.nodes.planner.group: unknown group 'nope'` |
++| unknown / cyclic group parent | `$.layout.groups.grooming: group parent chain contains a cycle` |
++| unknown edge style | `$.layout.edges[0].style: unknown edge style 'wavy'` |
++| unknown label position | `$.layout.edges[0].label_position: unknown label position 'top'` |
++| malformed waypoint | `$.layout.edges[0].waypoints[1]: expected an [x, y] pair` |
++| edge layout without endpoints | `$.layout.edges[3]: edge layout requires 'from' and 'to'` |
++
++Execution errors are delegated to `dag_schema.validator.validate_dag_document`,
++so unknown verbs, unknown custom nodes, missing required args, broken edge
++targets, unknown conditions and cycles are all rejected with the same messages
++as a YAML load — just prefixed with `$.execution`.
++
++### Warnings (the save succeeds)
++
++| rule | effect |
++|---|---|
++| layout entry for a node that no longer exists | dropped on save |
++| node without a layout entry | auto-placed on save |
++| edge layout referencing an unknown node | dropped on save |
++| duplicate edge layout for the same `(from, to)` | first entry wins |
++
++---
++
++## 7. Minimal control-flow verb surface
++
++The runtime in `.shared_orchestrator/main.py` + `graph.py` only ever does five
++things to a run. `dag_schema.ui_verbs` names them and *derives* which ones a
++pipeline uses:
++
++| verb | meaning | derived from |
++|---|---|---|
++| `advance` | unconditional transition | `edges:` entries |
++| `branch` | conditional transition | `conditionals:` entries |
++| `pause` | human-in-the-loop interrupt | a node with verb `human_review`, or `timeout.on_timeout` |
++| `halt` | terminal transition | an edge/route whose target is `__end__` |
++| `retry` | bounded re-entry (circuit breaker) | `retry.max_attempts > 1` or `retry.on_exhausted` |
++
++```python
++from dag_schema import derive_control_verbs, validate_control_verbs
++
++report = derive_control_verbs(yaml.safe_load(open("pipelines/orchestrator.yaml")))
++report.verbs()                 # ('advance', 'branch', 'halt', 'pause', 'retry')
++report.locations("pause")      # ('nodes[human_review]', 'nodes[human_review].timeout')
++report.locations("retry")      # ('nodes[planner].retry', 'nodes[code_writer].retry', ...)
++validate_control_verbs(doc)    # () when the control-flow surface is well formed
++```
++
++`validate_control_verbs` rejects:
++
++* an `edges:` entry that declares a `condition` or `routes` (use `branch`);
++* a `conditionals:` entry without a condition or without routes;
++* a `retry` block with `max_attempts < 1`;
++* a `timeout.on_timeout` route on a node that is not a `pause` node.
++
++Everything else the orchestrator does (LLM calls, SQL, workspace edits, memory
++lookups, review) is *node behaviour* and is covered by the generic verbs in
++[`dag_schema.md`](dag_schema.md#8a-node-model-and-execution-contract).
++
++---
++
++## 8. Python API summary
++
++```python
++from dag_schema import (
++    # projection
++    build_ui_document, ui_document_from_dag, ui_document_to_yaml_doc,
++    parse_ui_document, UiDocument, UiNode, UiEdge, UiContractError,
++    UI_SCHEMA_VERSION, EDGE_STYLES, EDGE_LABEL_POSITIONS,
++    # save + validation
++    validate_ui_document, load_ui_document, UiValidationResult, UiValidationError,
++    # control verbs
++    CONTROL_VERBS, control_verb_catalogue, derive_control_verbs,
++    validate_control_verbs, is_control_verb, ControlVerbReport,
++)
++```
+diff --git a/tests/test_dag_schema_ui.py b/tests/test_dag_schema_ui.py
+new file mode 100644
+index 0000000..aa26298
+--- /dev/null
++++ b/tests/test_dag_schema_ui.py
+@@ -0,0 +1,290 @@
++"""Tests for the frontend-editable UI contract (``dag_schema.ui``).
++
++Covers:
++* the UI JSON shape derived from the YAML schema;
++* strict separation of execution metadata from layout metadata;
++* coordinates, grouping, labels and edge styling;
++* the save format round trip (YAML -> UI JSON -> YAML) preserving semantics.
++"""
++
++from __future__ import annotations
++
++import copy
++import json
++from pathlib import Path
++
++import pytest
++
++from dag_schema import (
++    END,
++    UI_DOCUMENT_KEYS,
++    UI_EXECUTION_KEYS,
++    UI_SCHEMA_VERSION,
++    Dag,
++    Layout,
++    NodeLayout,
++    UiContractError,
++    UiDocument,
++    build_dag,
++    build_ui_document,
++    default_predicate_registry,
++    extract_layout,
++    load_dag,
++    parse_ui_document,
++    read_yaml,
++    ui_document_from_dag,
++    ui_document_to_yaml_doc,
++)
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++
++@pytest.fixture
++def raw_doc():
++    return read_yaml(SAMPLE_PIPELINE)
++
++
++@pytest.fixture
++def ui_doc(raw_doc):
++    return build_ui_document(raw_doc)
++
++
++# ---------------------------------------------------------------------------
++# Shape
++# ---------------------------------------------------------------------------
++def test_ui_document_has_exactly_two_blocks(ui_doc):
++    payload = ui_doc.to_dict()
++    assert set(payload) == set(UI_DOCUMENT_KEYS)
++    assert payload["ui_schema_version"] == UI_SCHEMA_VERSION
++    assert payload["schema_version"] == 1
++    assert set(payload["execution"]) <= set(UI_EXECUTION_KEYS)
++    assert "layout" not in payload["execution"]
++
++
++def test_ui_document_is_json_serializable(ui_doc):
++    text = json.dumps(ui_doc.to_dict())
++    assert json.loads(text)["execution"]["entrypoint"] == "groomer"
++
++
++def test_execution_block_matches_yaml_minus_layout(raw_doc, ui_doc):
++    expected = {k: v for k, v in raw_doc.items() if k != "layout"}
++    assert ui_doc.execution == expected
++
++
++def test_layout_block_matches_yaml_layout(raw_doc, ui_doc):
++    expected = extract_layout(raw_doc)
++    assert ui_doc.layout.to_dict() == expected.to_dict()
++
++
++def test_build_ui_document_rejects_non_mapping():
++    with pytest.raises(UiContractError):
++        build_ui_document(["not", "a", "mapping"])
++
++
++# ---------------------------------------------------------------------------
++# Execution vs layout separation
++# ---------------------------------------------------------------------------
++def test_layout_never_leaks_into_execution(ui_doc):
++    assert "layout" not in ui_doc.execution
++    for node in ui_doc.execution["nodes"]:
++        assert "x" not in node and "y" not in node and "group" not in node
++
++
++def test_execution_metadata_never_leaks_into_layout(ui_doc):
++    layout = ui_doc.layout.to_dict()
++    assert set(layout) == {"nodes", "edges", "groups", "viewport", "metadata"}
++    for entry in layout["nodes"].values():
++        assert "verb" not in entry and "args" not in entry and "custom" not in entry
++
++
++def test_moving_a_node_does_not_change_execution(ui_doc):
++    before = copy.deepcopy(ui_doc.execution)
++    payload = ui_doc.to_dict()
++    payload["layout"]["nodes"]["planner"]["x"] = 9999
++    payload["layout"]["nodes"]["planner"]["y"] = -42
++    reparsed = parse_ui_document(payload)
++    assert reparsed.execution == before
++    assert reparsed.layout.nodes["planner"].x == 9999
++    assert reparsed.layout.nodes["planner"].y == -42
++
++
++def test_dag_never_contains_layout(raw_doc):
++    dag = build_dag(raw_doc, registry=default_predicate_registry(), allow_cycles=True)
++    assert "layout" not in dag.to_dict()
++
++
++# ---------------------------------------------------------------------------
++# Coordinates, grouping, labels, edge styling
++# ---------------------------------------------------------------------------
++def test_every_node_has_coordinates(ui_doc):
++    for node in ui_doc.nodes():
++        assert node.layout, f"node {node.id} has no layout"
++        assert isinstance(node.layout["x"], float)
++        assert isinstance(node.layout["y"], float)
++
++
++def test_missing_layout_is_auto_placed(minimal_doc):
++    ui = build_ui_document(minimal_doc)
++    assert set(ui.layout.nodes) == {"start_node", "finish_node"}
++    assert ui.layout.nodes["start_node"].x < ui.layout.nodes["finish_node"].x
++
++
++def test_groups_are_exposed(ui_doc):
++    groups = ui_doc.layout.groups
++    assert set(groups) == {"grooming", "execution"}
++    assert groups["grooming"].label == "Backlog grooming"
++    assert ui_doc.node("groomer").layout["group"] == "grooming"
++    assert ui_doc.node("planner").layout["group"] == "execution"
++
++
++def test_node_labels_come_from_execution(ui_doc):
++    assert ui_doc.node("groomer").label == "Backlog Groomer"
++    assert ui_doc.node("reviewer").label == "Reviewer"
++
++
++def test_node_kind_and_verb(ui_doc):
++    assert ui_doc.node("groomer").kind == "custom"
++    assert ui_doc.node("groomer").custom == "groomer"
++    assert ui_doc.node("reviewer").kind == "generic"
++    assert ui_doc.node("reviewer").verb == "review"
++
++
++def test_node_context_roles_are_summarized(ui_doc):
++    roles = ui_doc.node("code_writer").context_roles
++    assert "system_prompt" in roles
++    assert "instructions" in roles
++
++
++def test_edge_styling_is_exposed(ui_doc):
++    styled = {
++        (e.source, e.target): e.to_dict()
++        for e in ui_doc.layout.edges
++    }
++    assert styled[("reviewer", "code_writer")]["style"] == "dashed"
++    assert styled[("reviewer", "code_writer")]["color"] == "#d9534f"
++    assert styled[("groomer", "human_review")]["style"] == "solid"
++
++
++def test_ui_edges_flatten_conditionals(ui_doc):
++    edges = ui_doc.edges()
++    conditional = [e for e in edges if e.kind == "conditional"]
++    plain = [e for e in edges if e.kind == "edge"]
++    assert len(plain) == 3
++    reviewer_routes = {(e.label, e.target) for e in conditional if e.source == "reviewer"}
++    assert ("approved", "planner") in reviewer_routes
++    assert ("rejected", "code_writer") in reviewer_routes
++    assert ("blocked", END) in reviewer_routes
++    assert ("default", END) in reviewer_routes
++
++
++def test_ui_edge_carries_condition(ui_doc):
++    edge = next(e for e in ui_doc.edges() if e.source == "human_review" and e.label == "approved")
++    assert edge.condition == "groomer_approved"
++    assert edge.routes == {"approved": "planner"}
++
++
++def test_ui_edge_layout_attached(ui_doc):
++    edge = next(e for e in ui_doc.edges() if e.source == "reviewer" and e.target == "code_writer")
++    assert edge.layout["style"] == "dashed"
++
++
++def test_ui_node_lookup_unknown(ui_doc):
++    with pytest.raises(KeyError):
++        ui_doc.node("does_not_exist")
++
++
++# ---------------------------------------------------------------------------
++# Save format round trip
++# ---------------------------------------------------------------------------
++def test_ui_document_to_yaml_doc_round_trips(raw_doc, ui_doc):
++    back = ui_document_to_yaml_doc(ui_doc)
++    assert set(back) == set(raw_doc)
++    assert back["entrypoint"] == raw_doc["entrypoint"]
++    assert back["nodes"] == raw_doc["nodes"]
++    assert back["edges"] == raw_doc["edges"]
++    assert back["conditionals"] == raw_doc["conditionals"]
++    # The YAML layout block is sparse (no ``id`` on groups, no ``null`` fields)
++    # but must normalize back to exactly the same layout.
++    assert extract_layout(back).to_dict() == ui_doc.layout.to_dict()
++
++
++def test_round_trip_preserves_execution_semantics(raw_doc, ui_doc):
++    original = build_dag(raw_doc, registry=default_predicate_registry(), allow_cycles=True)
++    saved = ui_document_to_yaml_doc(ui_doc)
++    reloaded = build_dag(saved, registry=default_predicate_registry(), allow_cycles=True)
++    assert reloaded.to_dict() == original.to_dict()
++
++
++def test_round_trip_through_json(raw_doc, ui_doc):
++    payload = json.loads(json.dumps(ui_doc.to_dict()))
++    reparsed = parse_ui_document(payload)
++    assert reparsed.execution == ui_doc.execution
++    assert reparsed.layout.to_dict() == ui_doc.layout.to_dict()
++
++
++def test_parse_accepts_bare_yaml_document(raw_doc):
++    ui = parse_ui_document(raw_doc)
++    assert ui.execution == {k: v for k, v in raw_doc.items() if k != "layout"}
++    assert ui.layout.nodes["planner"].x == 560.0
++
++
++def test_parse_rejects_unknown_top_level_keys(ui_doc):
++    payload = ui_doc.to_dict()
++    payload["surprise"] = True
++    with pytest.raises(UiContractError):
++        parse_ui_document(payload)
++
++
++def test_parse_rejects_unknown_execution_keys(ui_doc):
++    payload = ui_doc.to_dict()
++    payload["execution"]["layout"] = {}
++    with pytest.raises(UiContractError):
++        parse_ui_document(payload)
++
++
++def test_parse_rejects_unsupported_ui_schema_version(ui_doc):
++    payload = ui_doc.to_dict()
++    payload["ui_schema_version"] = 99
++    with pytest.raises(UiContractError):
++        parse_ui_document(payload)
++
++
++def test_parse_rejects_non_mapping():
++    with pytest.raises(UiContractError):
++        parse_ui_document("nope")
++
++
++def test_parse_drops_stale_layout_entries(ui_doc):
++    payload = ui_doc.to_dict()
++    payload["layout"]["nodes"]["ghost"] = {"x": 1, "y": 2}
++    payload["layout"]["edges"].append({"from": "ghost", "to": "planner", "style": "solid"})
++    reparsed = parse_ui_document(payload)
++    assert "ghost" not in reparsed.layout.nodes
++    assert all(e.source != "ghost" for e in reparsed.layout.edges)
++
++
++def test_ui_document_from_dag(raw_doc):
++    dag = load_dag(SAMPLE_PIPELINE, registry=default_predicate_registry(), allow_cycles=True)
++    ui = ui_document_from_dag(dag)
++    assert isinstance(ui, UiDocument)
++    assert ui.execution["entrypoint"] == dag.entrypoint
++    assert set(ui.layout.nodes) == set(dag.node_ids())
++
++
++def test_ui_document_from_dag_accepts_layout(raw_doc):
++    dag = load_dag(SAMPLE_PIPELINE, registry=default_predicate_registry(), allow_cycles=True)
++    layout = Layout(nodes={"planner": NodeLayout(x=1.0, y=2.0)})
++    ui = ui_document_from_dag(dag, layout)
++    assert ui.layout.nodes["planner"].x == 1.0
++    assert set(ui.layout.nodes) == set(dag.node_ids())
++
++
++def test_ui_document_from_dag_rejects_non_dag():
++    with pytest.raises(UiContractError):
++        ui_document_from_dag({"not": "a dag"})
++
++
++def test_ui_document_to_yaml_doc_rejects_non_document():
++    with pytest.raises(UiContractError):
++        ui_document_to_yaml_doc({"not": "a ui document"})
+diff --git a/tests/test_dag_schema_ui_validation.py b/tests/test_dag_schema_ui_validation.py
+new file mode 100644
+index 0000000..b02bbb1
+--- /dev/null
++++ b/tests/test_dag_schema_ui_validation.py
+@@ -0,0 +1,346 @@
++"""Tests for the backend validation rules of the frontend save format."""
++
++from __future__ import annotations
++
++import copy
++import json
++from pathlib import Path
++
++import pytest
++
++from dag_schema import (
++    UiValidationError,
++    UiValidationResult,
++    build_ui_document,
++    default_predicate_registry,
++    UiContractError,
++    load_ui_document,
++    orchestrator_custom_nodes,
++    parse_ui_document,
++    read_yaml,
++    ui_document_to_yaml_doc,
++    validate_ui_document,
++)
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++
++@pytest.fixture
++def raw_doc():
++    return read_yaml(SAMPLE_PIPELINE)
++
++
++@pytest.fixture
++def payload(raw_doc):
++    return build_ui_document(raw_doc).to_dict()
++
++
++def _validate(payload, **kwargs):
++    kwargs.setdefault("registry", default_predicate_registry())
++    kwargs.setdefault("custom_nodes", orchestrator_custom_nodes())
++    kwargs.setdefault("allow_cycles", True)
++    return validate_ui_document(payload, **kwargs)
++
++
++def _paths(result):
++    return {issue.path for issue in result.issues}
++
++
++# ---------------------------------------------------------------------------
++# Happy path
++# ---------------------------------------------------------------------------
++def test_sample_pipeline_is_valid(payload):
++    result = _validate(payload)
++    assert result.ok, result.format()
++    assert result.document is not None
++    assert result.document.execution["entrypoint"] == "groomer"
++
++
++def test_result_is_json_serializable(payload):
++    result = _validate(payload)
++    assert json.loads(json.dumps(result.to_dict()))["ok"] is True
++
++
++def test_load_ui_document_returns_document(payload):
++    ui = load_ui_document(
++        payload,
++        registry=default_predicate_registry(),
++        custom_nodes=orchestrator_custom_nodes(),
++        allow_cycles=True,
++    )
++    assert ui.layout.nodes["planner"].x == 560.0
++
++
++def test_load_ui_document_raises_on_errors(payload):
++    payload["execution"]["nodes"][0]["verb"] = "teleport"
++    with pytest.raises(UiValidationError) as excinfo:
++        load_ui_document(
++            payload,
++            registry=default_predicate_registry(),
++            custom_nodes=orchestrator_custom_nodes(),
++            allow_cycles=True,
++        )
++    assert "teleport" in str(excinfo.value)
++
++
++# ---------------------------------------------------------------------------
++# Envelope rules
++# ---------------------------------------------------------------------------
++def test_non_mapping_payload_is_rejected():
++    result = _validate(["nope"])
++    assert not result.ok
++    assert "$" in _paths(result)
++
++
++def test_unknown_top_level_key_is_rejected(payload):
++    payload["extra"] = 1
++    result = _validate(payload)
++    assert not result.ok
++    assert any("unknown top-level UI keys" in i.message for i in result.errors)
++
++
++def test_layout_inside_execution_is_rejected(payload):
++    payload["execution"]["layout"] = {"nodes": {}}
++    result = _validate(payload)
++    assert not result.ok
++    assert any("layout" in i.message for i in result.errors)
++
++
++def test_layout_inside_execution_is_rejected_by_parser(payload):
++    payload["execution"]["layout"] = {"nodes": {}}
++    with pytest.raises(UiContractError):
++        parse_ui_document(payload)
++
++
++def test_empty_execution_is_rejected(payload):
++    payload["execution"] = {}
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.execution" in _paths(result)
++
++
++# ---------------------------------------------------------------------------
++# Execution rules (delegated to the DAG validator)
++# ---------------------------------------------------------------------------
++def test_unknown_verb_is_rejected(payload):
++    payload["execution"]["nodes"][1]["verb"] = "teleport"
++    result = _validate(payload)
++    assert not result.ok
++    assert any("teleport" in i.message for i in result.errors)
++
++
++def test_unknown_edge_target_is_rejected(payload):
++    payload["execution"]["edges"][0]["to"] = "ghost"
++    result = _validate(payload)
++    assert not result.ok
++    assert any("ghost" in i.message for i in result.errors)
++
++
++def test_unknown_condition_is_rejected(payload):
++    payload["execution"]["conditionals"][0]["condition"] = "no_such_predicate"
++    result = _validate(payload)
++    assert not result.ok
++    assert any("no_such_predicate" in i.message for i in result.errors)
++
++
++def test_unknown_custom_node_is_rejected(payload):
++    payload["execution"]["nodes"][0]["custom"] = "ghost_node"
++    result = _validate(payload)
++    assert not result.ok
++    assert any("ghost_node" in i.message for i in result.errors)
++
++
++def test_missing_required_verb_arg_is_rejected(payload):
++    node = next(n for n in payload["execution"]["nodes"] if n["id"] == "memory_agent")
++    node["args"].pop("role")
++    result = _validate(payload)
++    assert not result.ok
++    assert any("role" in i.message for i in result.errors)
++
++
++def test_execution_issue_paths_are_prefixed(payload):
++    payload["execution"]["edges"][0]["to"] = "ghost"
++    result = _validate(payload)
++    assert all(issue.path.startswith("$.execution") for issue in result.errors)
++
++
++def test_cycles_are_rejected_without_allow_cycles(payload):
++    # The sample pipeline opts in via graph.metadata.allow_cycles, so cycles
++    # are only warnings there; removing the opt-in makes them hard errors.
++    payload["execution"]["graph"]["metadata"].pop("allow_cycles")
++    result = _validate(payload, allow_cycles=False)
++    assert not result.ok
++    assert any("cycle" in i.message for i in result.errors)
++
++
++def test_cycles_are_warnings_when_pipeline_opts_in(payload):
++    result = _validate(payload, allow_cycles=False)
++    assert result.ok
++    assert any("cycle" in i.message for i in result.warnings)
++
++
++# ---------------------------------------------------------------------------
++# Layout rules
++# ---------------------------------------------------------------------------
++def test_non_numeric_coordinate_is_rejected(payload):
++    payload["layout"]["nodes"]["groomer"]["x"] = "left"
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.nodes.groomer.x" in _paths(result)
++
++
++def test_non_finite_coordinate_is_rejected(payload):
++    payload["layout"]["nodes"]["groomer"]["y"] = float("inf")
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.nodes.groomer.y" in _paths(result)
++
++
++def test_non_positive_size_is_rejected(payload):
++    payload["layout"]["nodes"]["groomer"]["width"] = 0
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.nodes.groomer.width" in _paths(result)
++
++
++def test_unknown_group_reference_is_rejected(payload):
++    payload["layout"]["nodes"]["planner"]["group"] = "nope"
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.nodes.planner.group" in _paths(result)
++
++
++def test_unknown_group_parent_is_rejected(payload):
++    payload["layout"]["groups"]["grooming"]["parent"] = "nope"
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.groups.grooming" in _paths(result)
++
++
++def test_group_parent_cycle_is_rejected(payload):
++    payload["layout"]["groups"]["grooming"]["parent"] = "execution"
++    payload["layout"]["groups"]["execution"]["parent"] = "grooming"
++    result = _validate(payload)
++    assert not result.ok
++    assert any("cycle" in i.message for i in result.errors)
++
++
++def test_unknown_edge_style_is_rejected(payload):
++    payload["layout"]["edges"][0]["style"] = "wavy"
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.edges[0].style" in _paths(result)
++
++
++def test_unknown_label_position_is_rejected(payload):
++    payload["layout"]["edges"][0]["label_position"] = "top"
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.edges[0].label_position" in _paths(result)
++
++
++def test_non_positive_edge_width_is_rejected(payload):
++    payload["layout"]["edges"][0]["width"] = -1
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.edges[0].width" in _paths(result)
++
++
++def test_malformed_waypoint_is_rejected(payload):
++    payload["layout"]["edges"][0]["waypoints"] = [[1, 2], [3]]
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.edges[0].waypoints[1]" in _paths(result)
++
++
++def test_edge_layout_without_endpoints_is_rejected(payload):
++    payload["layout"]["edges"].append({"style": "solid"})
++    result = _validate(payload)
++    assert not result.ok
++    assert any("requires 'from' and 'to'" in i.message for i in result.errors)
++
++
++def test_non_positive_zoom_is_rejected(payload):
++    payload["layout"]["viewport"]["zoom"] = 0
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout.viewport.zoom" in _paths(result)
++
++
++def test_layout_must_be_a_mapping(payload):
++    payload["layout"] = ["nope"]
++    result = _validate(payload)
++    assert not result.ok
++    assert "$.layout" in _paths(result)
++
++
++# ---------------------------------------------------------------------------
++# Warnings (non-fatal)
++# ---------------------------------------------------------------------------
++def test_stale_node_layout_is_a_warning(payload):
++    payload["layout"]["nodes"]["ghost"] = {"x": 1, "y": 2}
++    result = _validate(payload)
++    assert result.ok
++    assert any("ghost" in i.message for i in result.warnings)
++
++
++def test_missing_node_layout_is_a_warning(payload):
++    del payload["layout"]["nodes"]["planner"]
++    result = _validate(payload)
++    assert result.ok
++    assert any("planner" in i.message for i in result.warnings)
++
++
++def test_duplicate_edge_layout_is_a_warning(payload):
++    payload["layout"]["edges"].append(copy.deepcopy(payload["layout"]["edges"][0]))
++    result = _validate(payload)
++    assert result.ok
++    assert any("duplicate edge layout" in i.message for i in result.warnings)
++
++
++def test_stale_edge_layout_is_a_warning(payload):
++    payload["layout"]["edges"].append({"from": "ghost", "to": "planner", "style": "solid"})
++    result = _validate(payload)
++    assert result.ok
++    assert any("ghost" in i.message for i in result.warnings)
++
++
++# ---------------------------------------------------------------------------
++# Save -> reload
++# ---------------------------------------------------------------------------
++def test_validated_document_saves_back_to_yaml(payload):
++    result = _validate(payload)
++    assert result.ok
++    yaml_doc = ui_document_to_yaml_doc(result.document)
++    assert yaml_doc["entrypoint"] == "groomer"
++    assert "layout" in yaml_doc
++    # The saved document must itself be a valid DAG document.
++    from dag_schema import build_dag
++
++    dag = build_dag(
++        yaml_doc,
++        registry=default_predicate_registry(),
++        custom_nodes=orchestrator_custom_nodes(),
++        allow_cycles=True,
++    )
++    assert dag.node_ids() == (
++        "groomer",
++        "human_review",
++        "planner",
++        "code_writer",
++        "memory_agent",
++        "reviewer",
++    )
++
++
++def test_result_format_is_human_readable(payload):
++    payload["layout"]["edges"][0]["style"] = "wavy"
++    result = _validate(payload)
++    text = result.format()
++    assert "[error]" in text
++    assert "wavy" in text
++
++
++def test_empty_result_format():
++    assert UiValidationResult().format() == "UI document is valid."
+diff --git a/tests/test_dag_schema_ui_verbs.py b/tests/test_dag_schema_ui_verbs.py
+new file mode 100644
+index 0000000..6c871b2
+--- /dev/null
++++ b/tests/test_dag_schema_ui_verbs.py
+@@ -0,0 +1,195 @@
++"""Tests for the minimal control-flow verb surface (``dag_schema.ui_verbs``).
++
++The verb set is *derived* from the current orchestrator behaviour in
++``.shared_orchestrator/main.py`` + ``graph.py``: advance, branch, pause, halt
++and retry.  These tests pin that derivation against the real pipeline.
++"""
++
++from __future__ import annotations
++
++import copy
++from pathlib import Path
++
++import pytest
++
++from dag_schema import (
++    CONTROL_VERBS,
++    CONTROL_VERB_DESCRIPTIONS,
++    PAUSE_VERBS,
++    ControlVerbReport,
++    build_ui_document,
++    control_verb_catalogue,
++    derive_control_verbs,
++    is_control_verb,
++    read_yaml,
++    validate_control_verbs,
++)
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++
++@pytest.fixture
++def raw_doc():
++    return read_yaml(SAMPLE_PIPELINE)
++
++
++# ---------------------------------------------------------------------------
++# Catalogue
++# ---------------------------------------------------------------------------
++def test_control_verb_set_is_minimal():
++    assert CONTROL_VERBS == ("advance", "branch", "pause", "halt", "retry")
++
++
++def test_every_verb_has_a_description():
++    assert set(CONTROL_VERB_DESCRIPTIONS) == set(CONTROL_VERBS)
++
++
++def test_catalogue_shape():
++    catalogue = control_verb_catalogue()
++    assert set(catalogue) == set(CONTROL_VERBS)
++    for name, entry in catalogue.items():
++        assert entry["name"] == name
++        assert entry["description"]
++
++
++@pytest.mark.parametrize("name", CONTROL_VERBS)
++def test_is_control_verb(name):
++    assert is_control_verb(name)
++
++
++@pytest.mark.parametrize("name", ["llm_prompt", "route", "", None, 3])
++def test_is_control_verb_rejects_others(name):
++    assert not is_control_verb(name)
++
++
++# ---------------------------------------------------------------------------
++# Derivation against the real pipeline
++# ---------------------------------------------------------------------------
++def test_sample_pipeline_uses_all_five_verbs(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    assert report.verbs() == tuple(sorted(CONTROL_VERBS))
++
++
++def test_advance_locations(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    assert report.locations("advance") == ("edges[0]", "edges[1]", "edges[2]")
++
++
++def test_branch_locations(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    assert report.locations("branch") == ("conditionals[0]", "conditionals[1]", "conditionals[2]")
++
++
++def test_pause_locations(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    locations = report.locations("pause")
++    assert "nodes[human_review]" in locations
++    assert "nodes[human_review].timeout" in locations
++
++
++def test_halt_locations(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    locations = report.locations("halt")
++    assert "conditionals[1]" in locations  # planner -> __end__
++    assert "conditionals[2]" in locations  # reviewer -> __end__
++
++
++def test_retry_locations(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    locations = report.locations("retry")
++    assert "nodes[planner].retry" in locations
++    assert "nodes[code_writer].retry" in locations
++    assert "nodes[code_writer].retry.on_exhausted" in locations
++
++
++def test_report_has_and_to_dict(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    assert report.has("branch")
++    assert not report.has("teleport")
++    payload = report.to_dict()
++    assert set(payload["verbs"]) == set(CONTROL_VERBS)
++    assert payload["usages"]["branch"]["locations"] == [
++        "conditionals[0]",
++        "conditionals[1]",
++        "conditionals[2]",
++    ]
++
++
++def test_report_locations_unknown_verb(raw_doc):
++    report = derive_control_verbs(raw_doc)
++    assert report.locations("teleport") == ()
++
++
++def test_derive_accepts_execution_block(raw_doc):
++    ui = build_ui_document(raw_doc)
++    assert derive_control_verbs(ui.execution).verbs() == tuple(sorted(CONTROL_VERBS))
++
++
++def test_derive_rejects_non_mapping():
++    with pytest.raises(ValueError):
++        derive_control_verbs(["nope"])
++
++
++def test_minimal_pipeline_only_advances(minimal_doc):
++    report = derive_control_verbs(minimal_doc)
++    assert report.verbs() == ("advance",)
++
++
++def test_empty_report():
++    report = ControlVerbReport()
++    assert report.verbs() == ()
++    assert report.to_dict() == {"verbs": [], "usages": {}}
++
++
++# ---------------------------------------------------------------------------
++# Validation
++# ---------------------------------------------------------------------------
++def test_sample_pipeline_control_verbs_are_valid(raw_doc):
++    assert validate_control_verbs(raw_doc) == ()
++
++
++def test_edge_with_condition_is_rejected(raw_doc):
++    doc = copy.deepcopy(raw_doc)
++    doc["edges"][0]["condition"] = "groomer_approved"
++    problems = validate_control_verbs(doc)
++    assert any("advance" in p for p in problems)
++
++
++def test_conditional_without_condition_is_rejected(raw_doc):
++    doc = copy.deepcopy(raw_doc)
++    doc["conditionals"][0].pop("condition")
++    problems = validate_control_verbs(doc)
++    assert any("requires a condition" in p for p in problems)
++
++
++def test_conditional_without_routes_is_rejected(raw_doc):
++    doc = copy.deepcopy(raw_doc)
++    doc["conditionals"][0]["routes"] = {}
++    problems = validate_control_verbs(doc)
++    assert any("at least one route" in p for p in problems)
++
++
++def test_retry_with_zero_attempts_is_rejected(raw_doc):
++    doc = copy.deepcopy(raw_doc)
++    node = next(n for n in doc["nodes"] if n["id"] == "planner")
++    node["retry"]["max_attempts"] = 0
++    problems = validate_control_verbs(doc)
++    assert any("max_attempts" in p for p in problems)
++
++
++def test_on_timeout_on_non_pause_node_is_rejected(raw_doc):
++    doc = copy.deepcopy(raw_doc)
++    node = next(n for n in doc["nodes"] if n["id"] == "reviewer")
++    node["timeout"]["on_timeout"] = "blocked"
++    problems = validate_control_verbs(doc)
++    assert any("on_timeout" in p for p in problems)
++
++
++def test_validate_rejects_non_mapping():
++    problems = validate_control_verbs("nope")
++    assert problems and "expected a mapping" in problems[0]
++
++
++def test_pause_verbs_are_human_review():
++    assert PAUSE_VERBS == ("human_review",)

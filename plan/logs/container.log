@@ -47656,3 +47656,2288 @@ plan_id: "${plan_id}"
     verb: workspace_edit
     label: Code Writer
     description: Run the coder agent with tools inside the task worktree and validate the result.
+[2026-12-12 16:39:14] [CONTAINER] Image: agentic-pdm:latest
+Command: cat /home/pdavis/dev/agentic/AGENTS.md 2>/dev/null | head -100; echo "---"; ls /home/pdavis/dev/agentic/worktrees/task_10
+Exit Code: 0
+STDOUT:
+# AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.shared_orchestrator/`](file:///home/pdavis/dev/agentic/.shared_orchestrator) | LangGraph-based workflow orchestrator | Orchestrator / Planner agents |
+| [`.shared_orchestrator/graph.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/graph.py) | Master StateGraph definition | Orchestrator agents |
+| [`.shared_orchestrator/plan_store.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/plan_store.py) | Unified SQLite plan & task repository (`plans`, `tasks`, `task_dependencies`, `task_notes`) | Planner & Orchestrator |
+| [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles) | Role prompts & constraints for worker/reviewer/planner agents | System definitions |
+| [`plan/orchestrator.db`](file:///home/pdavis/dev/agentic/plan/orchestrator.db) | Primary SQLite database storing project registry, plans, tasks, dependencies, notes & memories | Sole source of truth |
+| [`plan/logs/`](file:///home/pdavis/dev/agentic/plan/logs) | Multi-stream execution telemetry logs | Orchestrator / Worker / Containers |
+| [`projects/`](file:///home/pdavis/dev/agentic/projects) | Individual application repositories | Sub-project workspaces |
+| [`docker/`](file:///home/pdavis/dev/agentic/docker) | Dockerfiles and container configurations for task isolation | Shared infrastructure |
+
+---
+
+## 🔒 Golden Rules of Engagement
+
+### 1. Serial Execution & Explicit Task Targeting
+Work on any project plan proceeds **serially** (or across user-selected target tasks in interactive mode). Unless specific tasks are explicitly picked by the user, always check:
+- Are all dependencies in `depends_on` marked `done`?
+
+### 2. State & Database Modification Boundaries
+- **Single Source of Truth**: `plan/orchestrator.db` (`plans`, `tasks`, `task_dependencies`, `task_notes`, `projects`) is authoritative for the entire roadmap, task specifications, requirements, context globs, and execution status.
+- **Planner Ownership & Task Delivery**: The Planner / Orchestrator manages SQLite plans via `PlanStore`, queries the current task specification, and passes the localized task specification directly to the worker in its execution state and prompt.
+- **Atomic SQLite Updates**: Task `status`, `notes`, and note history are updated atomically inside SQLite transactions via `PlanStore`.
+
+### 3. Docker Containers & Ephemeral Git Workspaces
+- All task development occurs inside isolated **Docker containers**.
+- Each task operates in an ephemeral Git workspace (e.g., git worktree on an isolated feature branch).
+- Never leave untracked temporary files or dirty states in the main branch.
+- Once a task passes review and is committed, clean up the ephemeral workspace.
+
+### 4. Role Responsibilities
+- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on.
+- **Planner / Orchestrator**: Queries `PlanStore`, selects the next pending unblocked (or user-selected) task, provisions the workspace, and triggers the worker.
+- **Code Writer**: Receives the task specification directly from the orchestrator, modifies code within the `context` globs, executes validation tests, and requests review.
+- **Reviewer / QA**: Inspects `git diff`, ensures acceptance criteria are satisfied, verifies tests pass, and marks `done` (or rejects with actionable feedback). Circuit breaker halts execution after 3 failed attempts.
+
+---
+
+## 🛠️ Tooling & Command Patterns (SQLite & Pytest)
+
+Inspecting and querying the SQLite plan store:
+
+```bash
+# 1. List projects and pending counts via sqlite3
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT id, name, plan_id FROM projects ORDER BY name;"
+
+# 2. List tasks for a project plan
+sqlite3 -header -column plan/orchestrator.db \
+  "SELECT position, id, status, phase, title FROM tasks WHERE plan_id = 'options' ORDER BY position;"
+
+# 3. Launch interactive planning mode for a project
+pdm run python .shared_orchestrator/main.py options --plan
+```
+
+### Running Orchestrator Tests
+
+`pyproject.toml` configures `pytest` to collect `./tests` and exclude `projects/`:
+
+```bash
+pdm run pytest
+```
+
+---
+
+## ⚙️ Antigravity CLI Permissions Note
+
+Antigravity CLI enforces a permission boundary. Agents cannot modify their own permissions file (`~/.gemini/antigravity-cli/settings.json`).
+Users can authorize CLI commands (such as `sqlite3`, `git`, `docker`, `pdm`, read/write utilities) by configuring `~/.gemini/antigravity-cli/settings.json` or by running the `/permissions` slash command in the CLI.
+---
+AGENTS.md
+README.md
+dag_plan.md
+docker
+docs
+pdm.lock
+pipelines
+plan
+projects
+pyproject.toml
+tests
+[2026-12-12 16:39:16] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && ls dag_schema/ 2>/dev/null; echo "---"; ls pipelines/; echo "---"; ls tests/ | head -50; echo "---"; git log --oneline | head -20
+Exit Code: 0
+STDOUT:
+---
+orchestrator.yaml
+---
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_compiler.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema_loader.py
+test_dag_schema_malformed.py
+test_dag_schema_migration.py
+test_dag_schema_parity.py
+test_dag_schema_regression.py
+test_dag_schema_routing.py
+test_dag_schema_validator.py
+test_dag_schema_verbs.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.py
+test_telemetry.py
+test_tools.py
+test_workspace.py
+---
+194c352 chore(plan): start task 'task_10'
+9a38949 Merge task/task_9 into main
+d747c7e chore(plan): pre-merge state for 'task_9'
+247d9b5 feat(task_9): implement task requirements (attempt 3)
+47b3150 chore(plan): start task 'task_9'
+87da73f Merge task/task_8 into main
+99db9ce chore(plan): pre-merge state for 'task_8'
+df948da test(dag_schema): add parity, malformed-schema and behavior regression tests
+78f7256 chore(plan): start task 'task_8'
+338d82d Merge task/task_7 into main
+213ed2a chore(plan): pre-merge state for 'task_7'
+d79f2cb feat(dag_schema): add one-time LLM-assisted workflow-to-YAML migration aid
+d8edc78 chore(plan): start task 'task_7'
+5220f4e Merge task/task_6 into main
+ea9bdd6 chore(plan): pre-merge state for 'task_6'
+1b175af feat(task_6): implement task requirements (attempt 1)
+f871781 chore(plan): start task 'task_6'
+6e75d95 Merge task/task_5 into main
+2d2d0c5 chore(plan): pre-merge state for 'task_5'
+804a0e0 feat(dag_schema): add explicit routing API and delegate legacy routing to declarative predicates
+[2026-12-12 16:39:17] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && find . -path ./projects -prune -o -name "*.py" -print | grep -i dag_schema | head -50; echo "---"; ls -la; echo "---"; cat pyproject.toml
+Exit Code: 0
+STDOUT:
+./.shared_orchestrator/dag_schema/prompts.py
+./.shared_orchestrator/dag_schema/__init__.py
+./.shared_orchestrator/dag_schema/compiler.py
+./.shared_orchestrator/dag_schema/verbs.py
+./.shared_orchestrator/dag_schema/custom_nodes.py
+./.shared_orchestrator/dag_schema/validator.py
+./.shared_orchestrator/dag_schema/contract.py
+./.shared_orchestrator/dag_schema/routing.py
+./.shared_orchestrator/dag_schema/migration/review.py
+./.shared_orchestrator/dag_schema/migration/__init__.py
+./.shared_orchestrator/dag_schema/migration/prompt.py
+./.shared_orchestrator/dag_schema/migration/workflow_source.py
+./.shared_orchestrator/dag_schema/migration/cli.py
+./.shared_orchestrator/dag_schema/fallback.py
+./.shared_orchestrator/dag_schema/context.py
+./.shared_orchestrator/dag_schema/conditions.py
+./.shared_orchestrator/dag_schema/handlers.py
+./.shared_orchestrator/dag_schema/loader.py
+./.shared_orchestrator/dag_schema/types.py
+./.shared_orchestrator/dag_schema/layout.py
+./tests/test_dag_schema_malformed.py
+./tests/test_dag_schema_verbs.py
+./tests/test_dag_schema_loader.py
+./tests/test_dag_schema_compiler.py
+./tests/test_dag_schema_conditions.py
+./tests/test_dag_schema_regression.py
+./tests/test_dag_schema_routing.py
+./tests/test_dag_schema_handlers.py
+./tests/test_dag_schema_contract.py
+./tests/test_dag_schema_validator.py
+./tests/test_dag_schema_migration.py
+./tests/test_dag_schema_parity.py
+./tests/test_dag_schema_context.py
+./tests/test_dag_schema_custom_nodes.py
+---
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 21:39 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:39 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 21:39 .env.example
+-rw-rw-r--  1 agent agent    56 Dec 12 21:39 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 21:39 .gitignore
+-rw-rw-r--  1 agent agent  1173 Dec 12 21:39 .roomodes
+drwxrwxr-x  6 agent agent  4096 Dec 12 21:39 .shared_orchestrator
+drwxrwxr-x  5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent  4917 Dec 12 21:39 AGENTS.md
+-rw-rw-r--  1 agent agent  6683 Dec 12 21:39 README.md
+-rw-rw-r--  1 agent agent  8777 Dec 12 21:39 dag_plan.md
+drwxrwxr-x  6 agent agent  4096 Dec 12 21:39 docker
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:39 docs
+-rw-rw-r--  1 agent agent 94482 Dec 12 21:39 pdm.lock
+drwxrwxr-x  2 agent agent  4096 Dec 12 21:39 pipelines
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:39 plan
+drwxrwxr-x  2 agent agent  4096 Dec 12 21:39 projects
+-rw-rw-r--  1 agent agent   783 Dec 12 21:39 pyproject.toml
+drwxrwxr-x  2 agent agent  4096 Dec 12 21:39 tests
+---
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-openai>=1.7.2", "sqlite-vec>=0.1.9", "numpy>=2.5.5", "onnxruntime>=1.32.0", "tokenizers>=0.23.3", "huggingface-hub>=2.5.0"]
+requires-python = "==3.14.*"
+readme = "README.md"
+license = {text = "MIT"}
+
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+[2026-12-12 16:39:24] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 1,200p .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+"""Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls here.
+
+Node design
+-----------
+Only two nodes are custom implementations (see
+:mod:`dag_schema.custom_nodes`):
+
+``groomer``
+    Multi-turn backlog grooming / plan mutation.
+``planner``
+    Atomic task selection + dependency repair + worktree provisioning.
+
+Every other node is a generic verb whose behaviour is configured entirely by
+its YAML ``context:`` payloads and ``args:``:
+
+``human_review``  -> ``human_review`` verb
+``code_writer``   -> ``workspace_edit`` verb
+``memory_agent``  -> ``llm_prompt`` verb
+``reviewer``      -> ``review`` verb
+
+The engine below only supplies the *services* those verbs call (LLM, workspace,
+reviewer, memory, store, telemetry, ...).  It contains no per-node prompt
+building and no per-node routing helpers.
+
+Compatibility
+-------------
+:mod:`dag_schema.fallback` provides the single remaining piece of migration
+scaffolding: an opt-in (``AGENTIC_DAG_FALLBACK=1``) path that loads the
+pipeline bundled with the orchestrator package when a project's
+``pipelines/orchestrator.yaml`` is missing.  It is temporary and is removed
+once the YAML pipeline is stable for every project.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__).resolve().parent)
+if pkg_dir not in sys.path:
+    sys.path.insert(0, pkg_dir)
+
+from circuit_breaker import write_circuit_breaker_issue
+from dag_schema import Dag, DagCompiler
+from dag_schema.fallback import resolve_pipeline_path
+from groomer import groomer_node_exec
+from memory import MemoryEmbedder, MemorySubsystem
+from memory_agent import MinimalContextMemoryAgent
+from nodes.planner import planner_node_exec
+from nodes.reviewer import reviewer_node_exec
+from nodes.worker import code_writer_node_exec, execute_worker_tool
+from plan_manager import apply_proposed_plan
+from plan_store import PlanStore, derive_plan_id
+from state import AgentState
+from store import OrchestratorStore, bootstrap_store
+from telemetry import get_telemetry, init_telemetry
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+
+class OrchestratorEngine:
+    """Supplies the runtime services consumed by the generic verbs.
+
+    The engine owns the long-lived collaborators (plan store, memory subsystem,
+    workspace manager, telemetry) and adapts them to the small service
+    interfaces documented in :mod:`dag_schema.handlers`.  It deliberately does
+    *not* implement node behaviour: that lives in the verb handlers and in the
+    two custom nodes.
+    """
+
+    def __init__(
+        self,
+        repo_root: Optional[str | Path] = None,
+        plan_id: Optional[str] = None,
+        workspace_manager: Optional[WorkspaceManager] = None,
+        validation_runner: Optional[Any] = None,
+        interactive: bool = False,
+        db_path: Optional[str | Path] = None,
+        store: Optional[OrchestratorStore] = None,
+        memory_subsystem: Optional[MemorySubsystem] = None,
+        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+        embedder: Optional[MemoryEmbedder] = None,
+        skills_dir: Optional[str | Path] = None,
+        **kwargs: Any,
+    ) -> None:
+        self.repo_root = Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parent.parent
+        self.plan_id = derive_plan_id(plan_id or self.repo_root.name)
+        self.workspace_manager = workspace_manager or WorkspaceManager(repo_root=self.repo_root)
+        self.validation_runner = validation_runner
+        self.interactive = interactive
+        self.skills_dir = Path(skills_dir).resolve() if skills_dir is not None else None
+        self.plan_dir = (self.repo_root / "plan").resolve()
+        logs_dir = (self.plan_dir / "logs").resolve()
+        existing_tel = get_telemetry()
+        if existing_tel is not None and existing_tel.logs_dir == logs_dir:
+            self.telemetry = existing_tel
+        else:
+            self.telemetry = init_telemetry(logs_dir)
+        self.store = store or bootstrap_store(
+            db_path=db_path,
+            repo_root=self.repo_root,
+        )
+        self.plan_store = PlanStore(store=self.store)
+        self.memory = memory_subsystem or MemorySubsystem(
+            store=self.store,
+            embedder=embedder,
+        )
+        self.memory_agent = memory_agent or MinimalContextMemoryAgent(self.memory)
+
+    # -- helpers kept for direct callers / tests -------------------------
+    def _write_issue_report(self, *args: Any, **kwargs: Any) -> None:
+        write_circuit_breaker_issue(*args, **kwargs)
+
+    def _apply_proposed_plan(self, proposed_plan: Dict[str, Any]) -> None:
+        apply_proposed_plan(self.plan_id, proposed_plan, store=self.store)
+
+    def _execute_worker_tool(
+        self,
+        tool_name: str,
+        tool_args: Dict[str, Any],
+        tool_map: Dict[str, Any],
+        ws: EphemeralWorkspace,
+        effective_project_dir: Optional[Path] = None,
+    ) -> str:
+        return execute_worker_tool(
+            tool_name=tool_name,
+            tool_args=tool_args,
+            tool_map=tool_map,
+            ws=ws,
+            repo_root=self.repo_root,
+            workspace_manager=self.workspace_manager,
+            effective_project_dir=effective_project_dir,
+        )
+
+    # -- custom node implementations -------------------------------------
+    def groomer_node(self, state: AgentState) -> Dict[str, Any]:
+        return groomer_node_exec(state, self.plan_id, self.telemetry, store=self.store)
+
+    def planner_node(self, state: AgentState) -> Dict[str, Any]:
+        return planner_node_exec(
+            state,
+            self.plan_id,
+            self.workspace_manager,
+            self.telemetry,
+            memory_subsystem=self.memory,
+            store=self.store,
+            skills_dir=self.skills_dir,
+        )
+
+    # -- generic verb services -------------------------------------------
+    def code_writer_node(
+        self,
+        state: AgentState,
+        prompt: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run the coder agent in the task worktree (``workspace_edit`` service)."""
+        return code_writer_node_exec(
+            state,
+            self.repo_root,
+            self.plan_id,
+            self.workspace_manager,
+            self.validation_runner,
+            self.telemetry,
+            store=self.store,
+            prompt=prompt,
+            system_prompt=system_prompt,
+        )
+
+    def reviewer_node(
+        self,
+        state: AgentState,
+        prompt: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Review the diff and merge/reject (``review`` service)."""
+        return reviewer_node_exec(
+            state,
+            self.repo_root,
+            self.plan_id,
+            self.workspace_manager,
+            self.validation_runner,
+            self.telemetry,
+            store=self.store,
+            prompt=prompt,
+            system_prompt=system_prompt,
+        )
+
+    # -- DAG compiler integration ---------------------------------------
+    def node_handlers(self) -> Dict[str, Any]:
+        """Return the custom-node handlers keyed by their YAML ``custom`` name.
+
+        Only the two genuinely special-purpose nodes remain custom (see
+        :mod:`dag_schema.custom_nodes`).  Each handler is adapted to the uniform
+[2026-12-12 16:39:26] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 200,400p .shared_orchestrator/graph.py
+Exit Code: 0
+STDOUT:
+:mod:`dag_schema.custom_nodes`).  Each handler is adapted to the uniform
+        ``handler(NodeInvocation) -> NodeResult`` contract.
+        """
+        return {
+            "groomer": _state_handler(self.groomer_node),
+            "planner": _state_handler(self.planner_node),
+        }
+
+    def compiler_services(self) -> Dict[str, Any]:
+        """Return the runtime services injected into every compiled node.
+
+        Generic verbs call these services; the engine never builds prompts or
+        routes itself.
+        """
+        services: Dict[str, Any] = {
+            "interactive": self.interactive,
+            "workspace": _WorkspaceEditService(self),
+            "reviewer": _ReviewService(self),
+            "llm": _llm_service,
+            "memory": self.memory,
+            "memory_agent": self.memory_agent,
+            "store": self.store,
+            "telemetry": self.telemetry,
+            "plan_store": self.plan_store,
+            "workspace_manager": self.workspace_manager,
+            "validation_runner": self.validation_runner,
+            "skills_dir": self.skills_dir,
+        }
+        # Only wire the human-in-the-loop interrupt in interactive mode; the
+        # ``human_review`` verb auto-approves when no interrupt is injected,
+        # which preserves the legacy non-interactive behaviour.
+        if self.interactive:
+            services["interrupt"] = self._interrupt
+        return services
+
+    def _interrupt(self, payload: Any) -> Any:
+        """Human-in-the-loop interrupt used by the ``human_review`` verb."""
+        from langgraph.types import interrupt
+
+        return interrupt(payload)
+
+
+def _llm_service(messages: Any, role: Optional[str] = None, args: Optional[Dict[str, Any]] = None) -> str:
+    """``llm`` service backing the generic ``llm_prompt`` verb.
+
+    Resolves the model for ``role`` through :func:`models.get_model_for_role`
+    and invokes it with the rendered messages.  When no API key is configured
+    for the role (offline / tests) it returns an empty string so the verb
+    degrades gracefully instead of raising.
+    """
+    from config import config
+    from models import get_model_for_role
+
+    role_name = str(role or "memory")
+    if not config.validate_keys([role_name]).get(role_name, False):
+        return ""
+    options = dict(args or {})
+    temperature = float(options.get("temperature", 0.0) or 0.0)
+    model = get_model_for_role(role_name, temperature=temperature)
+    response = model.invoke(list(messages or []))
+    return str(getattr(response, "content", response))
+
+
+def _state_handler(fn: Any) -> Any:
+    """Adapt an engine ``state -> update`` method to ``handler(NodeInvocation)``.
+
+    The engine's custom node methods take the raw state mapping; the execution
+    contract calls handlers with a :class:`~dag_schema.contract.NodeInvocation`.
+    This wrapper bridges the two so custom nodes share the uniform contract.
+    """
+    from dag_schema import NodeResult
+
+    def _handler(invocation: Any) -> Any:
+        update = fn(dict(invocation.state))
+        return NodeResult(update=dict(update or {}))
+
+    _handler.__name__ = getattr(fn, "__name__", "state_handler")
+    return _handler
+
+
+class _WorkspaceEditService:
+    """``workspace_edit`` service backed by the engine's coder implementation.
+
+    The generic ``workspace_edit`` handler renders the prompt from the node's
+    context bundle and calls ``edit(invocation, prompt=...)``; this adapter
+    forwards that to :meth:`OrchestratorEngine.code_writer_node` so the compiled
+    graph keeps the exact worker behaviour (tool loop, validation, diff capture).
+    """
+
+    def __init__(self, engine: OrchestratorEngine) -> None:
+        self._engine = engine
+        self._last_update: Optional[Dict[str, Any]] = None
+
+    def edit(self, invocation: Any, prompt: Optional[str] = None) -> str:
+        update = self._engine.code_writer_node(dict(invocation.state), prompt=prompt)
+        self._last_update = update
+        return str(update.get("validation_output", ""))
+
+    def diff(self, invocation: Any) -> str:
+        update = self._last_update
+        if update is None:
+            update = self._engine.code_writer_node(dict(invocation.state))
+            self._last_update = update
+        return str(update.get("diff", ""))
+
+
+class _ReviewService:
+    """``review`` service backed by the engine's reviewer implementation."""
+
+    def __init__(self, engine: OrchestratorEngine) -> None:
+        self._engine = engine
+
+    def __call__(self, invocation: Any, prompt: Optional[str] = None) -> Dict[str, Any]:
+        return self._engine.reviewer_node(dict(invocation.state), prompt=prompt)
+
+
+def _bundled_pipeline_path() -> Path:
+    """Return the pipeline YAML bundled with the orchestrator package."""
+    return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
+
+
+def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
+    """Return the orchestrator pipeline YAML path to load.
+
+    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` (so a project can ship
+    its own pipeline).  When the project does not ship one, the pipeline
+    bundled with the orchestrator package is used; that substitution is the
+    temporary compatibility fallback documented in :mod:`dag_schema.fallback`
+    and is only taken when ``AGENTIC_DAG_FALLBACK`` is enabled.
+    """
+    project_pipeline = (
+        Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
+        if repo_root is not None
+        else None
+    )
+    return resolve_pipeline_path(project_pipeline, _bundled_pipeline_path())
+
+
+def build_orchestrator_compiler(
+    repo_root: Optional[str | Path] = None,
+    plan_id: Optional[str] = None,
+    workspace_manager: Optional[WorkspaceManager] = None,
+    validation_runner: Optional[Any] = None,
+    interactive: bool = False,
+    checkpointer: Optional[Any] = None,
+    dag: Optional[Dag] = None,
+    dag_path: Optional[str | Path] = None,
+    context_payloads: Optional[Dict[str, Any]] = None,
+    **kwargs: Any,
+) -> DagCompiler:
+    """Build a :class:`DagCompiler` wired to an :class:`OrchestratorEngine`.
+
+    The compiler reads the parsed pipeline DAG (``pipelines/orchestrator.yaml``
+    by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+    / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
+    implementations and generic verbs are backed by the engine's services.
+    """
+    engine = OrchestratorEngine(
+        repo_root=repo_root,
+        plan_id=plan_id,
+        workspace_manager=workspace_manager,
+        validation_runner=validation_runner,
+        interactive=interactive,
+        **kwargs,
+    )
+
+    if dag is None:
+        from dag_schema import default_predicate_registry
+        from dag_schema.custom_nodes import orchestrator_custom_nodes
+        from dag_schema.loader import load_dag
+
+        path = Path(dag_path) if dag_path is not None else _default_pipeline_path(engine.repo_root)
+        dag = load_dag(
+            path,
+            registry=default_predicate_registry(),
+            custom_nodes=orchestrator_custom_nodes(),
+            allow_cycles=True,
+        )
+
+    from dag_schema import build_default_contract
+
+    # Context payloads are resolved relative to the orchestrator package (where
+    # the role prompts live), not the target project's repo root.
+    context_root = Path(__file__).resolve().parent.parent
+
+    services = engine.compiler_services()
+    contract = build_default_contract(services=services, repo_root=context_root)
+    for name, handler in engine.node_handlers().items():
+        contract.register_custom_handler(name, handler)
+
+    return DagCompiler(
+        dag,
+        contract=contract,
+        services=services,
+        repo_root=context_root,
+        interactive=interactive,
+        checkpointer=checkpointer,
+        context_payloads=context_payloads,
+        state_schema=AgentState,
+    )
+[2026-12-12 16:39:28] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 400,520p .shared_orchestrator/graph.py; echo "=== main.py ==="; ls .shared_orchestrator/; wc -l .shared_orchestrator/main.py
+Exit Code: 0
+STDOUT:
+def create_orchestrator_graph(
+    repo_root: Optional[str | Path] = None,
+    plan_id: Optional[str] = None,
+    workspace_manager: Optional[WorkspaceManager] = None,
+    validation_runner: Optional[Any] = None,
+    interactive: bool = False,
+    checkpointer: Optional[Any] = None,
+    dag: Optional[Dag] = None,
+    dag_path: Optional[str | Path] = None,
+    context_payloads: Optional[Dict[str, Any]] = None,
+    **kwargs: Any,
+):
+    """Factory creating a compiled LangGraph StateGraph workflow.
+
+    The graph is compiled from the declarative pipeline DAG by
+    :class:`dag_schema.compiler.DagCompiler`; there are no direct node/edge
+    declarations here.  Checkpointer behaviour is preserved: an explicit
+    ``checkpointer`` wins, otherwise a ``MemorySaver`` is attached only in
+    interactive mode.
+    """
+    compiler = build_orchestrator_compiler(
+        repo_root=repo_root,
+        plan_id=plan_id,
+        workspace_manager=workspace_manager,
+        validation_runner=validation_runner,
+        interactive=interactive,
+        checkpointer=checkpointer,
+        dag=dag,
+        dag_path=dag_path,
+        context_payloads=context_payloads,
+        **kwargs,
+    )
+    return compiler.compile().graph
+
+
+# Default singleton instance for direct CLI / script imports
+app = create_orchestrator_graph()
+=== main.py ===
+circuit_breaker.py
+config.py
+dag_schema
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+nodes
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+roles
+skills.py
+state.py
+store.py
+telemetry.py
+tools
+workspace.py
+399 .shared_orchestrator/main.py
+[2026-12-12 16:39:30] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && ls docs; ls docs/*; echo "---"; sed -n 1,60p tests/test_dag_schema_loader.py; echo "---"; sed -n 1,40p tests/conftest.py
+Exit Code: 0
+STDOUT:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+migration
+pdm.AGENTS.md
+rust.md
+docs/android.AGENTS.md
+docs/dag_schema.md
+docs/firebase.AGENTS.md
+docs/frontend.md
+docs/pdm.AGENTS.md
+docs/rust.md
+
+docs/migration:
+llm_conversion_prompt.md
+verbs.md
+---
+"""Tests for the YAML loader, normalized model, layout separation and sample pipeline."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+import pytest
+
+from dag_schema import (
+    END,
+    SCHEMA_VERSION,
+    Dag,
+    DagLoadError,
+    DagValidationError,
+    build_dag,
+    extract_layout,
+    layout_for_dag,
+    load_dag,
+    load_dag_with_layout,
+    merge_layout,
+    parse_yaml,
+    read_yaml,
+    strip_layout,
+)
+from dag_schema.types import normalize_route_key, normalize_target
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
+
+
+# ---------------------------------------------------------------------------
+# Normalization helpers
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (None, END),
+        ("END", END),
+        ("end", END),
+        ("__end__", END),
+        ("planner", "planner"),
+    ],
+)
+def test_normalize_target(raw, expected):
+    assert normalize_target(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (True, "true"),
+        (False, "false"),
+        ("yes", "true"),
+        ("no", "false"),
+        ("APPROVED", "approved"),
+    ],
+)
+def test_normalize_route_key(raw, expected):
+    assert normalize_route_key(raw) == expected
+---
+import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(autouse=True)
+def disable_external_api_calls_in_tests(request, monkeypatch):
+    """Ensure unit tests do not make unexpected external network API calls."""
+    if "test_config" in str(request.node.fspath) or "test_models" in str(request.node.fspath):
+        return
+    monkeypatch.setattr("config.config.validate_keys", lambda roles: {r: False for r in roles})
+
+
+# ---------------------------------------------------------------------------
+# YAML DAG schema fixtures
+# ---------------------------------------------------------------------------
+from dag_schema import default_predicate_registry  # noqa: E402
+from dag_schema.verbs import CustomNodeSpec  # noqa: E402
+
+
+@pytest.fixture
+def registry():
+    """Default predicate registry (mirrors the orchestrator routing helpers)."""
+    return default_predicate_registry()
+
+
+@pytest.fixture
+def custom_nodes():
+    """Custom node specs used by the sample orchestrator pipeline.
+
+    Only ``groomer`` and ``planner`` are custom; ``memory_agent`` is the
+    generic ``llm_prompt`` verb since the migration cleanup phase.
+    """
+    return {
+        name: CustomNodeSpec(
+[2026-12-12 16:39:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && grep -n "layout\|UI\|frontend" docs/dag_schema.md | head -40; echo "---"; wc -l docs/dag_schema.md; echo "---"; sed -n 1,40p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+23:layout: {...}              # optional, UI-only metadata (never executed)
+323:## 7. UI layout metadata is separate from execution metadata
+325:The optional top-level `layout` block is **cosmetic only**. It is stripped by
+330:layout:
+343:Helpers in `dag_schema.layout`:
+345:* `extract_layout(doc)` → `Layout` (nodes, edges, groups, viewport, metadata)
+346:* `merge_layout(doc, layout)` → document with the layout re-attached
+347:* `strip_layout(doc)` → document without the layout block
+348:* `layout_for_dag(dag, layout=None)` → layout covering every node (auto-places
+351:The frontend save format is the same mapping; the backend re-validates the
+352:whole document (including `layout`) before persisting.
+360:    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
+370:dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
+371:layout.nodes["planner"].x
+584:2. Declare `VERB_REQUIRED_ARGS`, `VERB_OPTIONAL_ARGS`, `VERB_INPUTS` and
+621:| `layout references unknown node 'x'` | stale UI metadata |
+647:hand (or by the UI) from here on.
+---
+706 docs/dag_schema.md
+---
+# YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that reproduces the current orchestrator flow lives
+at [`pipelines/orchestrator.yaml`](../pipelines/orchestrator.yaml).
+
+---
+
+## 1. Document shape
+
+```yaml
+schema_version: 1          # required, integer, currently only 1
+graph: {...}               # required, execution metadata
+entrypoint: groomer        # required, node id
+nodes: [...]               # required, list of node definitions
+edges: [...]               # optional, unconditional transitions
+conditionals: [...]        # optional, conditional transitions
+terminal_states: [...]     # optional, node ids that end the run
+layout: {...}              # optional, UI-only metadata (never executed)
+```
+
+Unknown keys at any level are rejected by the validator, so typos fail loudly
+instead of being silently ignored.
+
+### `schema_version`
+
+Explicit and required. `dag_schema.types.SUPPORTED_SCHEMA_VERSIONS` lists the
+versions the runtime understands (`(1,)` today). Loading a document with an
+unsupported version is a validation error.
+
+### `graph` — execution metadata
+
+| key            | type    | default        | meaning |
+|----------------|---------|----------------|---------|
+| `id`           | string  | `pipeline`     | stable pipeline identifier |
+| `name`         | string  | –              | human-readable name |
+[2026-12-12 16:39:34] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 315,380p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+allow_cycles: true
+```
+
+Cycles then become warnings, and the compiler is responsible for enforcing
+retry limits at runtime.
+
+---
+
+## 7. UI layout metadata is separate from execution metadata
+
+The optional top-level `layout` block is **cosmetic only**. It is stripped by
+`dag_schema.loader.build_dag()` and never appears in the normalized `Dag`, so
+execution semantics cannot depend on canvas coordinates.
+
+```yaml
+layout:
+  viewport: {x: 0, y: 0, zoom: 1.0}
+  groups:
+    execution: {label: "Task execution", color: "#4c9aff"}
+  nodes:
+    planner: {x: 560, y: 120, group: execution}
+  edges:
+    - {from: reviewer, to: code_writer, style: dashed, color: "#d9534f"}
+  metadata:
+    editor: dag-editor
+    revision: 1
+```
+
+Helpers in `dag_schema.layout`:
+
+* `extract_layout(doc)` → `Layout` (nodes, edges, groups, viewport, metadata)
+* `merge_layout(doc, layout)` → document with the layout re-attached
+* `strip_layout(doc)` → document without the layout block
+* `layout_for_dag(dag, layout=None)` → layout covering every node (auto-places
+  missing nodes left-to-right)
+
+The frontend save format is the same mapping; the backend re-validates the
+whole document (including `layout`) before persisting.
+
+---
+
+## 8. Python API
+
+```python
+from dag_schema import (
+    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
+    default_predicate_registry, verb_catalogue, evaluate_condition,
+)
+
+dag = load_dag("pipelines/orchestrator.yaml", registry=default_predicate_registry())
+dag.entrypoint            # "groomer"
+dag.node_ids()            # ("groomer", "human_review", ...)
+dag.node("reviewer").verb # "review"
+dag.conditionals_from("reviewer")[0].routes
+
+dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
+layout.nodes["planner"].x
+
+result = validate_dag_document(raw_doc, registry=default_predicate_registry())
+if not result.ok:
+    print(result.format())   # actionable, path-prefixed errors
+```
+
+---
+
+## 8a. Node model and execution contract
+[2026-12-12 16:39:35] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 1,80p .shared_orchestrator/dag_schema/compiler.py; echo "..."; grep -n "def \|^class " .shared_orchestrator/dag_schema/compiler.py
+Exit Code: 0
+STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` calls with a single pass over
+the parsed DAG:
+
+* every :class:`~dag_schema.types.Node` becomes an ``add_node`` call whose
+  callable is produced by the :class:`~dag_schema.contract.ExecutionContract`
+  (so generic verbs and custom nodes share one execution path);
+* every :class:`~dag_schema.types.Edge` becomes an ``add_edge`` call;
+* every :class:`~dag_schema.types.ConditionalTransition` becomes an
+  ``add_conditional_edges`` call whose router evaluates the condition (named
+  predicate or expression) and maps the resulting route key to a target node;
+* the DAG ``entrypoint`` becomes ``set_entry_point``.
+
+Design rules
+------------
+1. **The compiler never invents behaviour.**  It only emits the four LangGraph
+   verbs above; routing semantics live in :mod:`dag_schema.conditions` and node
+   semantics live in :mod:`dag_schema.contract`.
+2. **Checkpointer behaviour is preserved.**  ``checkpointer`` may be passed
+   explicitly, or resolved from ``graph.checkpointer`` (``memory`` / ``none``)
+   combined with the interactive flag — exactly mirroring the legacy
+   ``create_orchestrator_graph()`` behaviour (``MemorySaver`` only when
+   interactive).
+3. **Interactive vs non-interactive is preserved.**  The interactive flag is
+   threaded into the execution services (``interactive``) and into the
+   ``human_review`` verb (``interrupt`` service), so a compiled graph behaves
+   like the hand-wired one.
+4. **Generic node context payloads are attachable.**  ``context_payloads`` maps
+   a node id to extra :class:`~dag_schema.types.ContextInjection` entries that
+   are appended to the node's declared ``context`` before execution.  This lets
+   a caller inject ``soul.md`` / ``skills.md`` / free-form blocks without
+   editing the YAML.
+5. **Compilation is inspectable.**  :class:`CompiledGraph` records the emitted
+   nodes, edges, conditional edges and entrypoint so tests can assert parity
+   with the legacy wiring without invoking the graph.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+
+from .conditions import (
+    ConditionError,
+    PredicateRegistry,
+    default_predicate_registry,
+    evaluate_condition,
+)
+from .contract import (
+    ExecutionContract,
+    NodeExecutionError,
+    build_default_contract,
+)
+from .context import resolve_context
+from .types import (
+    END,
+    ConditionalTransition,
+    ContextInjection,
+    Dag,
+    Node,
+    normalize_route_key,
+)
+
+PathLike = Union[str, Path]
+
+#: Checkpointer modes understood by the compiler.
+CHECKPOINTER_MODES: Tuple[str, ...] = ("memory", "none")
+
+#: Service key used to pass the interactive flag to handlers.
+INTERACTIVE_SERVICE = "interactive"
+
+
+class CompilerError(ValueError):
+    """Raised when a DAG cannot be compiled into a LangGraph ``StateGraph``."""
+
+
+...
+77:class CompilerError(ValueError):
+82:class CompiledGraph:
+100:    def node_ids(self) -> Tuple[str, ...]:
+103:    def edge_pairs(self) -> Tuple[Tuple[str, str], ...]:
+106:    def conditional_sources(self) -> Tuple[str, ...]:
+109:    def to_dict(self) -> Dict[str, Any]:
+124:class DagCompiler:
+158:    def __init__(
+199:    def interactive(self) -> bool:
+203:    def resolve_checkpointer(self) -> Any:
+231:    def resolve_state_schema(self) -> Any:
+244:    def node_context(self, node: Node) -> Tuple[ContextInjection, ...]:
+255:    def build_node_function(self, node: Node) -> Callable[[Mapping[str, Any]], Dict[str, Any]]:
+272:        def _node_fn(state: Mapping[str, Any]) -> Dict[str, Any]:
+307:    def build_router(
+324:        def _router(state: Mapping[str, Any]) -> str:
+341:    def route_map(self, transition: ConditionalTransition) -> Dict[str, Any]:
+357:    def compile(self) -> CompiledGraph:
+417:def compile_dag(
+444:def compile_orchestrator_graph(
+480:def _is_graph_bubble_up(exc: BaseException) -> bool:
+494:def _normalize_payloads(
+516:def _default_pipeline_path(repo_root: Optional[PathLike]) -> Path:
+524:def _load_orchestrator_dag(
+[2026-12-12 16:39:37] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 82,130p .shared_orchestrator/dag_schema/compiler.py; echo "---"; sed -n 300,360p .shared_orchestrator/dag_schema/compiler.py
+Exit Code: 0
+STDOUT:
+class CompiledGraph:
+    """The result of compiling a DAG.
+
+    ``graph`` is the compiled LangGraph application (``StateGraph.compile()``
+    output).  The remaining fields record exactly what the compiler emitted so
+    callers and tests can inspect the wiring without running the graph.
+    """
+
+    graph: Any
+    dag: Dag
+    nodes: Tuple[str, ...] = ()
+    edges: Tuple[Tuple[str, str], ...] = ()
+    conditional_edges: Tuple[Tuple[str, str], ...] = ()
+    entrypoint: Optional[str] = None
+    checkpointer: Any = None
+    interactive: bool = False
+    context_payloads: Mapping[str, Tuple[ContextInjection, ...]] = field(default_factory=dict)
+
+    def node_ids(self) -> Tuple[str, ...]:
+        return self.nodes
+
+    def edge_pairs(self) -> Tuple[Tuple[str, str], ...]:
+        return self.edges
+
+    def conditional_sources(self) -> Tuple[str, ...]:
+        return tuple(source for source, _ in self.conditional_edges)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "nodes": list(self.nodes),
+            "edges": [list(e) for e in self.edges],
+            "conditional_edges": [list(c) for c in self.conditional_edges],
+            "entrypoint": self.entrypoint,
+            "interactive": self.interactive,
+            "checkpointer": type(self.checkpointer).__name__ if self.checkpointer else None,
+            "context_payloads": {
+                node_id: [entry.to_dict() for entry in entries]
+                for node_id, entries in self.context_payloads.items()
+            },
+        }
+
+
+class DagCompiler:
+    """Compiles a :class:`Dag` into a LangGraph ``StateGraph``.
+
+    Parameters
+    ----------
+    dag:
+        The normalized pipeline definition to compile.
+---
+                update["logs"] = existing + list(result.logs)
+            return update
+
+        _node_fn.__name__ = f"node_{node.id}"
+        _node_fn.__doc__ = f"Compiled node {node.id!r} ({node.kind})."
+        return _node_fn
+
+    def build_router(
+        self, transition: ConditionalTransition
+    ) -> Callable[[Mapping[str, Any]], str]:
+        """Return a LangGraph router callable for ``transition``.
+
+        The router evaluates the transition's condition against the state and
+        returns the *route key* that LangGraph resolves through the path map
+        produced by :meth:`route_map`.  An unknown route key falls back to the
+        transition's ``default`` (exposed as the ``__default__`` path-map key)
+        and finally to ``END``.
+        """
+        condition = transition.condition
+        routes = dict(transition.routes)
+        default = transition.default
+        registry = self.registry
+        source = transition.source
+
+        def _router(state: Mapping[str, Any]) -> str:
+            try:
+                route_key = evaluate_condition(condition, state, registry)
+            except ConditionError as exc:
+                raise CompilerError(
+                    f"conditional transition from {source!r} failed: {exc}"
+                ) from exc
+            normalized = normalize_route_key(route_key)
+            if normalized in routes:
+                return normalized
+            if default is not None:
+                return "__default__"
+            return END
+
+        _router.__name__ = f"router_{source}"
+        return _router
+
+    def route_map(self, transition: ConditionalTransition) -> Dict[str, Any]:
+        """Return the ``route key -> target`` mapping for ``transition``.
+
+        The mapping is what LangGraph uses to translate a router's return value
+        into the next node.  ``END`` is included as a valid target.
+        """
+        mapping: Dict[str, Any] = {}
+        for key, target in transition.routes.items():
+            mapping[normalize_route_key(key)] = target
+        if transition.default is not None:
+            mapping.setdefault("__default__", transition.default)
+        # The router may return END when no route matches and there is no
+        # default; make sure LangGraph can resolve that key.
+        mapping.setdefault(END, END)
+        return mapping
+
+    def compile(self) -> CompiledGraph:
+        """Compile the DAG and return a :class:`CompiledGraph`."""
+        from langgraph.graph import END as LG_END
+        from langgraph.graph import StateGraph
+[2026-12-12 16:39:39] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 1,60p .shared_orchestrator/dag_schema/contract.py; echo "..."; grep -n "def \|^class " .shared_orchestrator/dag_schema/contract.py
+Exit Code: 0
+STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), arguments, declared inputs/outputs and
+  resolved extra-context bundle.
+* :class:`NodeInvocation` — everything a handler receives at call time
+  (node id, verb, args, state, resolved context, services).
+* :class:`NodeResult` — the normalized return value of a handler: a state
+  update mapping plus optional route key / logs.
+* :class:`VerbHandlerRegistry` — maps a built-in verb name to a handler.
+* :class:`ExecutionContract` — the runtime registry that resolves a
+  :class:`~dag_schema.types.Node` to a handler, validates its contract and
+  executes it.
+
+Design rules
+------------
+1. **Handlers are uniform.**  Every handler — generic verb or custom node —
+   has the signature ``handler(invocation: NodeInvocation) -> NodeResult``.
+   That is the whole execution contract.
+2. **Verbs are a small closed set.**  The runtime understands the verbs in
+   :mod:`dag_schema.verbs`; anything else must be registered as a custom node.
+3. **Context is injected, not hard-coded.**  ``soul.md``, ``skills.md``, role
+   prompts, free-form text blocks and state slices all arrive through
+   :class:`~dag_schema.context.NodeContext`.
+4. **Contracts are testable.**  :meth:`NodeContract.validate` reports missing
+   required args and unknown args without executing anything.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
+
+from .context import NodeContext, resolve_context
+from .types import Dag, Node
+from .verbs import (
+    CustomNodeSpec,
+    get_verb_spec,
+    is_supported_verb,
+    list_verbs,
+    validate_verb_args,
+)
+
+PathLike = Union[str, Path]
+
+#: Signature every node handler must implement.
+NodeHandler = Callable[["NodeInvocation"], "NodeResult"]
+
+
+class ContractError(ValueError):
+    """Raised when a node cannot be resolved to a valid execution contract."""
+
+
+class NodeExecutionError(RuntimeError):
+    """Raised when a node handler fails during execution."""
+
+...
+54:class ContractError(ValueError):
+58:class NodeExecutionError(RuntimeError):
+63:class NodeResult:
+75:    def to_dict(self) -> Dict[str, Any]:
+80:class NodeInvocation:
+91:    def arg(self, name: str, default: Any = None) -> Any:
+95:    def state_value(self, key: str, default: Any = None) -> Any:
+99:    def service(self, name: str, default: Any = None) -> Any:
+103:    def to_dict(self) -> Dict[str, Any]:
+115:class NodeContract:
+130:    def validate(self) -> Tuple[str, ...]:
+167:    def to_dict(self) -> Dict[str, Any]:
+182:class VerbHandlerRegistry:
+185:    def __init__(self, handlers: Optional[Mapping[str, NodeHandler]] = None) -> None:
+188:    def register(self, verb: str, handler: NodeHandler) -> None:
+199:    def has(self, verb: str) -> bool:
+202:    def get(self, verb: str) -> NodeHandler:
+212:    def verbs(self) -> Tuple[str, ...]:
+215:    def missing_verbs(self) -> Tuple[str, ...]:
+220:class ExecutionContract:
+223:    def __init__(
+238:    def register_custom_node(
+260:    def register_custom_handler(self, name: str, handler: NodeHandler) -> None:
+271:    def register_service(self, name: str, value: Any) -> None:
+276:    def _custom_handler(self, name: str) -> NodeHandler:
+295:    def contract_for(self, node: Node) -> NodeContract:
+347:    def contracts_for(self, dag: Dag) -> Tuple[NodeContract, ...]:
+351:    def validate_dag(self, dag: Dag) -> Tuple[str, ...]:
+362:    def execute(
+399:    def as_node_function(
+407:        def _node_fn(state: Mapping[str, Any]) -> Dict[str, Any]:
+419:def _coerce_result(node_id: str, result: Any) -> NodeResult:
+437:def build_default_contract(
+[2026-12-12 16:39:40] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 115,182p .shared_orchestrator/dag_schema/contract.py
+Exit Code: 0
+STDOUT:
+class NodeContract:
+    """The resolved execution contract for a single node."""
+
+    node_id: str
+    kind: str  # "generic" | "custom"
+    verb: Optional[str] = None
+    custom: Optional[str] = None
+    args: Mapping[str, Any] = field(default_factory=dict)
+    inputs: Tuple[str, ...] = ()
+    outputs: Tuple[str, ...] = ()
+    required_args: Tuple[str, ...] = ()
+    optional_args: Mapping[str, Any] = field(default_factory=dict)
+    context_roles: Tuple[str, ...] = ()
+    handler: Optional[NodeHandler] = None
+
+    def validate(self) -> Tuple[str, ...]:
+        """Return human-readable contract problems (empty tuple == valid).
+
+        Checks performed:
+
+        * a handler is attached;
+        * generic nodes name a supported verb and their ``args`` match the
+          verb contract (required present, no unknown keys);
+        * custom nodes name a registered custom implementation;
+        * every declared ``context_roles`` label is a non-empty string.
+        """
+        problems: List[str] = []
+        if self.handler is None:
+            problems.append(f"node {self.node_id!r} has no handler attached")
+        if self.kind == "generic":
+            if not self.verb:
+                problems.append(f"node {self.node_id!r} is generic but declares no verb")
+            elif not is_supported_verb(self.verb):
+                problems.append(
+                    f"node {self.node_id!r} uses unknown verb {self.verb!r}; "
+                    f"supported verbs: {list(list_verbs())}"
+                )
+            else:
+                problems.extend(
+                    f"node {self.node_id!r}: {problem}"
+                    for problem in validate_verb_args(self.verb, self.args)
+                )
+        elif self.kind == "custom":
+            if not self.custom:
+                problems.append(f"node {self.node_id!r} is custom but declares no name")
+        else:
+            problems.append(f"node {self.node_id!r} has unknown kind {self.kind!r}")
+        for role in self.context_roles:
+            if not isinstance(role, str) or not role.strip():
+                problems.append(f"node {self.node_id!r} has an empty context role")
+        return tuple(problems)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "node_id": self.node_id,
+            "kind": self.kind,
+            "verb": self.verb,
+            "custom": self.custom,
+            "args": dict(self.args),
+            "inputs": list(self.inputs),
+            "outputs": list(self.outputs),
+            "required_args": list(self.required_args),
+            "optional_args": dict(self.optional_args),
+            "context_roles": list(self.context_roles),
+        }
+
+
+class VerbHandlerRegistry:
+[2026-12-12 16:40:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui import build_ui_document, parse_ui_document, ui_document_to_yaml_doc
+from dag_schema.loader import read_yaml
+import json
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+d = ui.to_dict()
+print(json.dumps(d['layout']['nodes']['planner'], indent=1))
+print([e['label'] for e in d['layout']['edges']])
+print([ (n.id, n.kind, n.layout.get('x')) for n in ui.nodes()])
+print([ (e.source,e.target,e.kind,e.label) for e in ui.edges()])
+back = ui_document_to_yaml_doc(ui)
+print(sorted(back.keys()))
+print(back['layout']['nodes']['groomer'])
+"
+
+Exit Code: 1
+STDOUT:
+{
+ "x": 560.0,
+ "y": 120.0,
+ "width": null,
+ "height": null,
+ "group": "execution",
+ "collapsed": false,
+ "color": null
+}
+STDERR:
+Traceback (most recent call last):
+  File "<string>", line 10, in <module>
+    print([e['label'] for e in d['layout']['edges']])
+           ~^^^^^^^^^
+KeyError: 'label'
+[2026-12-12 16:40:08] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui import build_ui_document, parse_ui_document, ui_document_to_yaml_doc
+from dag_schema.loader import read_yaml
+import json
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+d = ui.to_dict()
+print([ (n.id, n.kind, n.layout.get('x')) for n in ui.nodes()])
+print([ (e.source,e.target,e.kind,e.label) for e in ui.edges()])
+back = ui_document_to_yaml_doc(ui)
+print(sorted(back.keys()))
+print(back['layout']['nodes']['groomer'])
+ui2 = parse_ui_document(d)
+print(ui2.execution == ui.execution, ui2.layout.to_dict()==ui.layout.to_dict())
+"
+
+Exit Code: 0
+STDOUT:
+[('groomer', 'custom', 80.0), ('human_review', 'generic', 320.0), ('planner', 'custom', 560.0), ('code_writer', 'generic', 800.0), ('memory_agent', 'generic', 1040.0), ('reviewer', 'generic', 1280.0)]
+[('groomer', 'human_review', 'edge', None), ('code_writer', 'memory_agent', 'edge', None), ('memory_agent', 'reviewer', 'edge', None), ('human_review', 'planner', 'conditional', 'approved'), ('human_review', 'groomer', 'conditional', 'rejected'), ('planner', '__end__', 'conditional', 'exhausted'), ('planner', 'code_writer', 'conditional', 'has_task'), ('reviewer', 'planner', 'conditional', 'approved'), ('reviewer', 'code_writer', 'conditional', 'rejected'), ('reviewer', '__end__', 'conditional', 'blocked'), ('reviewer', '__end__', 'conditional', 'default')]
+['conditionals', 'edges', 'entrypoint', 'graph', 'layout', 'nodes', 'schema_version', 'terminal_states']
+{'x': 80.0, 'y': 120.0, 'width': None, 'height': None, 'group': 'grooming', 'collapsed': False, 'color': None}
+True True
+[2026-12-12 16:40:21] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui import build_ui_document
+from dag_schema.ui_validation import validate_ui_document, load_ui_document
+from dag_schema.loader import read_yaml
+from dag_schema import default_predicate_registry
+from dag_schema.custom_nodes import orchestrator_custom_nodes
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+r = validate_ui_document(ui.to_dict(), registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes(), allow_cycles=True)
+print(r.ok); print(r.format())
+bad = ui.to_dict()
+bad['layout']['nodes']['groomer']['x'] = 'left'
+bad['layout']['edges'][0]['style'] = 'wavy'
+bad['layout']['nodes']['planner']['group'] = 'nope'
+r2 = validate_ui_document(bad, registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes(), allow_cycles=True)
+print(r2.ok); print(r2.format())
+"
+
+Exit Code: 0
+STDOUT:
+True
+UI document is valid.
+False
+[error] $.layout.nodes.planner.group: unknown group 'nope'
+[error] $.layout.edges[0].style: unknown edge style 'wavy'; allowed: ['solid', 'dashed', 'dotted']
+[2026-12-12 16:40:23] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui import build_ui_document
+from dag_schema.ui_validation import validate_ui_document
+from dag_schema.loader import read_yaml
+from dag_schema import default_predicate_registry
+from dag_schema.custom_nodes import orchestrator_custom_nodes
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+bad = ui.to_dict()
+bad['layout']['nodes']['groomer']['x'] = 'left'
+r2 = validate_ui_document(bad, registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes(), allow_cycles=True)
+print(r2.format())
+"
+
+Exit Code: 0
+STDOUT:
+UI document is valid.
+[2026-12-12 16:40:29] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui import build_ui_document
+from dag_schema.ui_validation import validate_ui_document
+from dag_schema.loader import read_yaml
+from dag_schema import default_predicate_registry
+from dag_schema.custom_nodes import orchestrator_custom_nodes
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+bad = ui.to_dict()
+bad['layout']['nodes']['groomer']['x'] = 'left'
+bad['layout']['edges'][0]['waypoints'] = [[1,2],[3]]
+bad['layout']['viewport']['zoom'] = 0
+r2 = validate_ui_document(bad, registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes(), allow_cycles=True)
+print(r2.ok); print(r2.format())
+"
+
+Exit Code: 0
+STDOUT:
+False
+[error] $.layout.nodes.groomer.x: expected a finite number, got 'left'
+[error] $.layout.edges[0].waypoints[1]: expected an [x, y] pair of finite numbers, got [3]
+[error] $.layout.viewport.zoom: expected a positive number
+[2026-12-12 16:40:39] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema.ui_verbs import derive_control_verbs, validate_control_verbs
+from dag_schema.loader import read_yaml
+doc = read_yaml('pipelines/orchestrator.yaml')
+r = derive_control_verbs(doc)
+print(r.verbs())
+print(r.locations('pause'))
+print(r.locations('retry'))
+print(r.locations('halt'))
+print(validate_control_verbs(doc))
+"
+
+Exit Code: 0
+STDOUT:
+('advance', 'branch', 'halt', 'pause', 'retry')
+('nodes[human_review]', 'nodes[human_review].timeout')
+('nodes[planner].retry', 'nodes[code_writer].retry', 'nodes[code_writer].retry.on_exhausted')
+('conditionals[1]', 'conditionals[2]')
+()
+[2026-12-12 16:40:44] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+import dag_schema
+print(len(dag_schema.__all__))
+missing=[n for n in dag_schema.__all__ if not hasattr(dag_schema,n)]
+print('missing', missing)
+"
+Exit Code: 0
+STDOUT:
+113
+missing []
+[2026-12-12 16:40:48] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 40,80p tests/conftest.py
+Exit Code: 0
+STDOUT:
+name: CustomNodeSpec(
+            name=name,
+            callable_path=f"nodes.{name}:{name}_node_exec",
+            description=f"custom {name} node",
+        )
+        for name in ("groomer", "planner")
+    }
+
+
+@pytest.fixture
+def minimal_doc():
+    """A tiny valid two-node pipeline document."""
+    return {
+        "schema_version": 1,
+        "graph": {"id": "minimal", "name": "Minimal"},
+        "entrypoint": "start_node",
+        "nodes": [
+            {"id": "start_node", "verb": "route"},
+            {"id": "finish_node", "verb": "route"},
+        ],
+        "edges": [{"from": "start_node", "to": "finish_node"}],
+        "terminal_states": ["__end__"],
+    }
+[2026-12-12 16:40:58] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+custom_nodes = None, allow_cycles = True
+
+    def build_dag(
+        doc: Mapping[str, Any],
+        *,
+        registry: Optional[PredicateRegistry] = None,
+        custom_nodes: Optional[Mapping[str, Any]] = None,
+        allow_cycles: bool = False,
+    ) -> Dag:
+        """Validate ``doc`` and normalize it into a :class:`Dag`.
+    
+        Raises :class:`DagValidationError` when the document is invalid.
+        """
+        result = validate_dag_document(
+            doc,
+            registry=registry,
+            custom_nodes=custom_nodes,
+            allow_cycles=allow_cycles,
+        )
+        if not result.ok:
+>           raise DagValidationError(result)
+E           dag_schema.validator.DagValidationError: Invalid DAG document:
+E           [error] $.layout.groups.grooming.id: unknown key 'id' (allowed: ['label', 'color', 'collapsed', 'parent'])
+E           [error] $.layout.groups.execution.id: unknown key 'id' (allowed: ['label', 'color', 'collapsed', 'parent'])
+
+.shared_orchestrator/dag_schema/loader.py:195: DagValidationError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_ui.py::test_edge_styling_is_exposed - AttributeE...
+FAILED tests/test_dag_schema_ui.py::test_round_trip_preserves_execution_semantics
+2 failed, 31 passed in 0.73s
+[2026-12-12 16:41:02] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui.py -q 2>&1 | grep -A 12 "test_edge_styling_is_exposed"| head -30
+Exit Code: 0
+STDOUT:
+_________________________ test_edge_styling_is_exposed _________________________
+
+ui_doc = UiDocument(execution={'schema_version': 1, 'graph': {'id': 'orchestrator', 'name': 'Agentic Orchestrator', 'descriptio...port(x=0.0, y=0.0, zoom=1.0), metadata={'editor': 'dag-editor', 'revision': 2}), ui_schema_version=1, schema_version=1)
+
+    def test_edge_styling_is_exposed(ui_doc):
+        styled = {
+>           (e.source, e.target): e.layout
+                                  ^^^^^^^^
+            for e in ui_doc.layout.edges
+        }
+E       AttributeError: 'EdgeLayout' object has no attribute 'layout'
+
+tests/test_dag_schema_ui.py:161: AttributeError
+________________ test_round_trip_preserves_execution_semantics _________________
+
+raw_doc = {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name': 'Agentic Orchestrator', 'description': 'Groom the backlo...ew and either merge or retry.', 'version': '1.1.0', ...}, 'entrypoint': 'groomer', 'terminal_states': ['__end__'], ...}
+ui_doc = UiDocument(execution={'schema_version': 1, 'graph': {'id': 'orchestrator', 'name': 'Agentic Orchestrator', 'descriptio...port(x=0.0, y=0.0, zoom=1.0), metadata={'editor': 'dag-editor', 'revision': 2}), ui_schema_version=1, schema_version=1)
+--
+FAILED tests/test_dag_schema_ui.py::test_edge_styling_is_exposed - AttributeE...
+FAILED tests/test_dag_schema_ui.py::test_round_trip_preserves_execution_semantics
+2 failed, 31 passed in 0.65s
+[2026-12-12 16:41:09] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui.py -q 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+.................................                                        [100%]
+33 passed in 0.64s
+[2026-12-12 16:41:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui_validation.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+result = _validate(payload)
+        assert result.ok
+>       assert any("ghost" in i.message for i in result.warnings)
+E       assert False
+E        +  where False = any(<generator object test_stale_node_layout_is_a_warning.<locals>.<genexpr> at 0x780953a89490>)
+
+tests/test_dag_schema_ui_validation.py:268: AssertionError
+____________________ test_missing_node_layout_is_a_warning _____________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_missing_node_layout_is_a_warning(payload):
+        del payload["layout"]["nodes"]["planner"]
+        result = _validate(payload)
+        assert result.ok
+>       assert any("planner" in i.message for i in result.warnings)
+E       assert False
+E        +  where False = any(<generator object test_missing_node_layout_is_a_warning.<locals>.<genexpr> at 0x780953a89be0>)
+
+tests/test_dag_schema_ui_validation.py:275: AssertionError
+_____________________ test_stale_edge_layout_is_a_warning ______________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_stale_edge_layout_is_a_warning(payload):
+        payload["layout"]["edges"].append({"from": "ghost", "to": "planner", "style": "solid"})
+        result = _validate(payload)
+        assert result.ok
+>       assert any("ghost" in i.message for i in result.warnings)
+E       assert False
+E        +  where False = any(<generator object test_stale_edge_layout_is_a_warning.<locals>.<genexpr> at 0x780953a8b5e0>)
+
+tests/test_dag_schema_ui_validation.py:289: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_ui_validation.py::test_layout_inside_execution_is_rejected
+FAILED tests/test_dag_schema_ui_validation.py::test_cycles_are_rejected_without_allow_cycles
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_missing_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_edge_layout_is_a_warning
+5 failed, 30 passed in 0.77s
+[2026-12-12 16:41:25] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui_validation.py -q 2>&1 | grep -B2 -A 12 "test_layout_inside_execution_is_rejected\b" | head -40; python -m pytest tests/test_dag_schema_ui_validation.py -q 2>&1 | grep -A 12 "test_cycles_are_rejected_without" | head -30
+Exit Code: 0
+STDOUT:
+......F.......F.............FF.F...                                      [100%]
+=================================== FAILURES ===================================
+___________________ test_layout_inside_execution_is_rejected ___________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_layout_inside_execution_is_rejected(payload):
+        payload["execution"]["layout"] = {"nodes": {}}
+        result = _validate(payload)
+        assert not result.ok
+>       assert "$.execution.layout" in _paths(result)
+E       assert '$.execution.layout' in {'$'}
+E        +  where {'$'} = _paths(UiValidationResult(issues=[ValidationIssue(path='$', message="unknown execution keys ['layout']; allowed: ['schema_version', 'graph', 'entrypoint', 'nodes', 'edges', 'conditionals', 'terminal_states']", severity='error')], document=None))
+
+tests/test_dag_schema_ui_validation.py:105: AssertionError
+________________ test_cycles_are_rejected_without_allow_cycles _________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+--
+tests/test_dag_schema_ui_validation.py:289: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_ui_validation.py::test_layout_inside_execution_is_rejected
+FAILED tests/test_dag_schema_ui_validation.py::test_cycles_are_rejected_without_allow_cycles
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_missing_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_edge_layout_is_a_warning
+5 failed, 30 passed in 0.76s
+________________ test_cycles_are_rejected_without_allow_cycles _________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_cycles_are_rejected_without_allow_cycles(payload):
+        result = _validate(payload, allow_cycles=False)
+>       assert not result.ok
+E       AssertionError: assert not True
+E        +  where True = UiValidationResult(issues=[ValidationIssue(path='$.execution.edges', message='execution graph contains a cycle: planne...ort(x=0.0, y=0.0, zoom=1.0), metadata={'editor': 'dag-editor', 'revision': 2}), ui_schema_version=1, schema_version=1)).ok
+
+tests/test_dag_schema_ui_validation.py:162: AssertionError
+_____________________ test_stale_node_layout_is_a_warning ______________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_stale_node_layout_is_a_warning(payload):
+        payload["layout"]["nodes"]["ghost"] = {"x": 1, "y": 2}
+--
+FAILED tests/test_dag_schema_ui_validation.py::test_cycles_are_rejected_without_allow_cycles
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_missing_node_layout_is_a_warning
+FAILED tests/test_dag_schema_ui_validation.py::test_stale_edge_layout_is_a_warning
+5 failed, 30 passed in 0.78s
+[2026-12-12 16:41:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui_validation.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+tests/test_dag_schema_ui_validation.py:105: AssertionError
+________________ test_cycles_are_rejected_without_allow_cycles _________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_cycles_are_rejected_without_allow_cycles(payload):
+        result = _validate(payload, allow_cycles=False)
+>       assert not result.ok
+E       AssertionError: assert not True
+E        +  where True = UiValidationResult(issues=[ValidationIssue(path='$.execution.edges', message='execution graph contains a cycle: planne...ort(x=0.0, y=0.0, zoom=1.0), metadata={'editor': 'dag-editor', 'revision': 2}), ui_schema_version=1, schema_version=1)).ok
+
+tests/test_dag_schema_ui_validation.py:162: AssertionError
+____________________ test_missing_node_layout_is_a_warning _____________________
+
+payload = {'ui_schema_version': 1, 'schema_version': 1, 'execution': {'schema_version': 1, 'graph': {'id': 'orchestrator', 'name...: 'Task execution', 'color': '#4c9aff', 'collapsed': False, ...}}, 'viewport': {'x': 0.0, 'y': 0.0, 'zoom': 1.0}, ...}}
+
+    def test_missing_node_layout_is_a_warning(payload):
+        del payload["layout"]["nodes"]["planner"]
+        result = _validate(payload)
+        assert result.ok
+>       assert any("planner" in i.message for i in result.warnings)
+E       assert False
+E        +  where False = any(<generator object test_missing_node_layout_is_a_warning.<locals>.<genexpr> at 0x7eb5aaf8ac20>)
+
+tests/test_dag_schema_ui_validation.py:275: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_ui_validation.py::test_layout_inside_execution_is_rejected
+FAILED tests/test_dag_schema_ui_validation.py::test_cycles_are_rejected_without_allow_cycles
+FAILED tests/test_dag_schema_ui_validation.py::test_missing_node_layout_is_a_warning
+3 failed, 32 passed in 0.77s
+[2026-12-12 16:41:44] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui_validation.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+.....................................                                    [100%]
+37 passed in 0.75s
+[2026-12-12 16:41:52] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui_verbs.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+.................................                                        [100%]
+33 passed in 0.36s
+[2026-12-12 16:42:23] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest -q 2>&1 | tail -15
+Exit Code: 0
+STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+6 failed, 521 passed in 26.43s
+[2026-12-12 16:42:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && git stash -u -q && python -m pytest -q 2>&1 | tail -10; git stash pop -q && git status --short
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+6 failed, 418 passed in 23.81s
+ M .shared_orchestrator/dag_schema/__init__.py
+?? .shared_orchestrator/dag_schema/ui.py
+?? .shared_orchestrator/dag_schema/ui_validation.py
+?? .shared_orchestrator/dag_schema/ui_verbs.py
+?? tests/test_dag_schema_ui.py
+?? tests/test_dag_schema_ui_validation.py
+?? tests/test_dag_schema_ui_verbs.py
+[2026-12-12 16:43:07] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && grep -n "^## \|^### " docs/dag_schema.md | sed -n 1,40p
+Exit Code: 0
+STDOUT:
+13:## 1. Document shape
+29:### `schema_version`
+35:### `graph` — execution metadata
+55:## 2. Nodes
+73:### 2.1 Generic verbs
+93:### 2.2 Custom nodes
+123:## 3. Edges and conditional transitions
+125:### 3.1 Unconditional edges
+137:### 3.2 Conditional transitions — the pinned decision
+258:## 4. Node arguments and context injection
+284:## 5. Retry and timeout metadata
+303:## 6. Terminal states and cycles
+323:## 7. UI layout metadata is separate from execution metadata
+354:### 7a. Frontend-editable JSON contract
+391:## 8. Python API
+415:## 8a. Node model and execution contract
+422:### 8a.1 The uniform handler signature
+436:### 8a.2 Verb inputs and outputs
+459:### 8a.3 Extra context injection
+475:### 8a.4 Registering custom nodes
+494:### 8a.5 Which nodes stay custom
+505:### 8a.6 Executing a node
+525:## 8b. The DAG compiler
+531:### 8b.1 What it emits
+549:### 8b.2 Checkpointer behaviour
+558:### 8b.3 Interactive vs non-interactive
+567:### 8b.4 Generic node context payloads
+588:### 8b.5 Python API
+613:## 9. How to add a new generic verb or custom node
+637:## 10. Validation error reference
+658:### Warnings (do not block loading)
+677:## 11. One-time LLM-assisted migration aid
+694:### 11.1 Process
+715:### 11.2 What the review enforces
+730:### 11.3 Python API
+[2026-12-12 16:43:08] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 637,680p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+## 10. Validation error reference
+
+`validate_dag_document()` returns a `ValidationResult` whose issues carry a
+JSON-pointer-ish `path` (e.g. `$.nodes[2].args`, `$.conditionals[0].routes.true`).
+Common errors:
+
+| message | cause |
+|---|---|
+| `required key is missing` | missing `schema_version`/`graph`/`entrypoint`/`nodes` |
+| `unsupported schema version N` | `schema_version` not in `SUPPORTED_SCHEMA_VERSIONS` |
+| `duplicate node id 'x'` | two nodes share an id |
+| `node must declare either 'verb' or 'custom'` | neither set |
+| `unknown verb 'x'` | verb not in the catalogue |
+| `verb 'x' requires arg 'y'` | missing required `args` key |
+| `unknown custom node 'x'` | `custom:` not in the registry |
+| `unknown target node 'x'` | edge/route points at a missing node |
+| `Unknown predicate 'x'` | named condition not registered |
+| `only '.get(...)' calls are allowed` | unsafe expression |
+| `execution graph contains a cycle` | cycle without `allow_cycles: true` |
+| `layout references unknown node 'x'` | stale UI metadata |
+
+### Warnings (do not block loading)
+
+`validate_dag_document()` also emits non-fatal **warnings** for structural
+smells that are usually mistakes but may be intentional during incremental
+edits. `build_dag()` / `load_dag()` only raise on *errors*, so warnings never
+prevent a document from loading.
+
+| warning | cause |
+|---|---|
+| `node 'x' is not reachable from entrypoint 'y'` | a declared node can never run |
+| `node 'x' has no outgoing edge or route and is not a terminal state` | the run would dead-end at `x` |
+
+A node whose only outgoing transition targets `END`, or that is listed in
+`terminal_states` / marked `terminal: true`, is not reported as a dead end.
+`dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
+the entrypoint (following both edges and conditional routes).
+
+---
+
+## 11. One-time LLM-assisted migration aid
+
+`pipelines/orchestrator.yaml` was bootstrapped from the Python workflow with a
+**one-time** LLM-assisted conversion. There is deliberately **no permanent
+[2026-12-12 16:43:12] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 391,420p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+## 8. Python API
+
+```python
+from dag_schema import (
+    load_dag, load_dag_with_layout, build_dag, validate_dag_document,
+    default_predicate_registry, verb_catalogue, evaluate_condition,
+)
+
+dag = load_dag("pipelines/orchestrator.yaml", registry=default_predicate_registry())
+dag.entrypoint            # "groomer"
+dag.node_ids()            # ("groomer", "human_review", ...)
+dag.node("reviewer").verb # "review"
+dag.conditionals_from("reviewer")[0].routes
+
+dag, layout = load_dag_with_layout("pipelines/orchestrator.yaml")
+layout.nodes["planner"].x
+
+result = validate_dag_document(raw_doc, registry=default_predicate_registry())
+if not result.ok:
+    print(result.format())   # actionable, path-prefixed errors
+```
+
+---
+
+## 8a. Node model and execution contract
+
+The declarative schema above is turned into an *executable* contract by
+`dag_schema.contract`. This is the layer that makes nodes generic: a node is
+described entirely in YAML and resolved to a handler at runtime — no dedicated
+Python function is required per use case.
+[2026-12-12 16:43:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+import yaml
+from dag_schema import *
+raw = yaml.safe_load(open('pipelines/orchestrator.yaml'))
+ui = build_ui_document(raw)
+print(ui.to_dict()['execution']['entrypoint'])
+print(ui.node('planner').layout)
+print(derive_control_verbs(raw).verbs())
+saved = load_ui_document(ui.to_dict(), registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes())
+print(sorted(ui_document_to_yaml_doc(saved)))
+" && python -m pytest tests/test_dag_schema_ui.py tests/test_dag_schema_ui_validation.py tests/test_dag_schema_ui_verbs.py -q 2>&1 | tail -3
+Exit Code: 0
+STDOUT:
+groomer
+{'x': 560.0, 'y': 120.0, 'width': None, 'height': None, 'group': 'execution', 'collapsed': False, 'color': None}
+('advance', 'branch', 'halt', 'pause', 'retry')
+['conditionals', 'edges', 'entrypoint', 'graph', 'layout', 'nodes', 'schema_version', 'terminal_states']
+........................................................................ [ 69%]
+...............................                                          [100%]
+103 passed in 1.69s
+[2026-12-12 16:43:48] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest -q 2>&1 | tail -10
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+6 failed, 521 passed in 24.66s
+[2026-12-12 16:43:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats -q 2>&1 | tail -25
+Exit Code: 0
+STDOUT:
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_memory_lookup_retrieves_and_formats ___________________
+
+    def test_memory_lookup_retrieves_and_formats():
+        memory = FakeMemory([{"category": "convention", "summary": "use pytest"}])
+        inv = make_invocation(
+            verb="memory_lookup",
+            args={"top_k": 3},
+            state={"current_task": {"id": "t1"}},
+            services={"memory": memory},
+        )
+        result = handle_memory_lookup(inv)
+        assert result.update["retrieved_memories"] == memory.memories
+>       assert "use pytest" in result.update["memory_context"]
+E       AssertionError: assert 'use pytest' in 'ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):\n1. [CONVENTION] '
+
+tests/test_dag_schema_handlers.py:123: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+1 failed in 0.10s
+[2026-12-12 16:43:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && grep -rn "ORCHESTRATOR-INJECTED" --include=*.py . | head -5
+Exit Code: 0
+STDOUT:
+./.shared_orchestrator/dag_schema/handlers.py:68:    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+./.shared_orchestrator/memory.py:724:    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+./tests/test_memory_subsystem.py:314:        assert "ORCHESTRATOR-INJECTED PROJECT MEMORIES" not in observed_prompts["setup-sqlite-pragmas"]
+[2026-12-12 16:43:55] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 55,90p .shared_orchestrator/dag_schema/handlers.py
+Exit Code: 0
+STDOUT:
+Delegates to :func:`memory.format_memories_for_prompt` so the orchestrator
+    has exactly one memory rendering format (the same block the planner injects
+    into ``state["memory_context"]``).
+    """
+    if not memories:
+        return ""
+    try:
+        from memory import format_memories_for_prompt
+    except ImportError:  # pragma: no cover - dag_schema used standalone
+        format_memories_for_prompt = None
+    if format_memories_for_prompt is not None:
+        return format_memories_for_prompt(memories)
+    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+    for idx, mem in enumerate(memories, start=1):
+        category = str(mem.get("category", "discovery")).upper()
+        summary = str(mem.get("summary") or mem.get("content") or "").strip()
+        lines.append(f"{idx}. [{category}] {summary}")
+    return "\n".join(lines)
+
+
+def _state_slices(invocation: NodeInvocation) -> Dict[str, Any]:
+    """Return the ``args.state_inputs`` slices read from the runtime state.
+
+    ``state_inputs`` is a list of state keys (or ``{"label": "state_key"}``
+    mappings) that a generic node wants rendered into its prompt.  This is how
+    a generic verb ingests arbitrary runtime data without a bespoke handler.
+    """
+    raw = invocation.arg("state_inputs") or ()
+    if isinstance(raw, str):
+        raw = (raw,)
+    slices: Dict[str, Any] = {}
+    for item in raw:
+        if isinstance(item, Mapping):
+            for label, key in item.items():
+                value = invocation.state_value(str(key))
+[2026-12-12 16:43:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 700,760p .shared_orchestrator/memory.py
+Exit Code: 0
+STDOUT:
+self,
+        task_spec: Dict[str, Any],
+        *,
+        project: str = "default",
+        top_k: int = 5,
+        min_similarity: float = 0.75,
+    ) -> List[Dict[str, Any]]:
+        """Orchestrator-level retrieval of relevant project/global memories for a task."""
+        query_str = self.build_task_memory_query(task_spec)
+        if not query_str:
+            return []
+        return self.search_similar(
+            query_str,
+            project=project,
+            include_global=True,
+            top_k=top_k,
+            min_similarity=min_similarity,
+        )
+
+
+def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
+    """Format orchestrator-retrieved memories into a clean prompt block for worker injection."""
+    if not memories:
+        return ""
+    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+    for idx, mem in enumerate(memories, start=1):
+        cat = str(mem.get("category", "discovery")).upper()
+        content = str(mem.get("content", "")).strip()
+        tags = mem.get("tags") or []
+        tag_suffix = f" [tags: {', '.join(str(t) for t in tags)}]" if tags else ""
+        lines.append(f"{idx}. [{cat}] {content}{tag_suffix}")
+    return "\n".join(lines)
+[2026-12-12 16:43:58] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 100,130p tests/test_dag_schema_handlers.py
+Exit Code: 0
+STDOUT:
+# ---------------------------------------------------------------------------
+# memory_lookup
+# ---------------------------------------------------------------------------
+class FakeMemory:
+    def __init__(self, memories):
+        self.memories = memories
+        self.calls = []
+
+    def retrieve_for_task(self, task_spec, *, project, top_k, min_similarity):
+        self.calls.append((task_spec, project, top_k, min_similarity))
+        return self.memories
+
+
+def test_memory_lookup_retrieves_and_formats():
+    memory = FakeMemory([{"category": "convention", "summary": "use pytest"}])
+    inv = make_invocation(
+        verb="memory_lookup",
+        args={"top_k": 3},
+        state={"current_task": {"id": "t1"}},
+        services={"memory": memory},
+    )
+    result = handle_memory_lookup(inv)
+    assert result.update["retrieved_memories"] == memory.memories
+    assert "use pytest" in result.update["memory_context"]
+    assert memory.calls[0][2] == 3
+
+
+def test_memory_lookup_without_service():
+    inv = make_invocation(verb="memory_lookup", state={"current_task": {}})
+    result = handle_memory_lookup(inv)
+    assert result.update["retrieved_memories"] == []
+[2026-12-12 16:44:17] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_handlers.py tests/test_memory_subsystem.py -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+# prompt it hands to the workspace service.
+>           assert "PRAGMA journal_mode=WAL" in observed_memory_context["implement-sqlite-queries"]
+E           AssertionError: assert 'PRAGMA journal_mode=WAL' in ''
+
+tests/test_memory_subsystem.py:320: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+1 failed, 27 passed in 15.00s
+[2026-12-12 16:44:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && sed -n 270,330p tests/test_memory_subsystem.py
+Exit Code: 0
+STDOUT:
+],
+        )
+        init_telemetry(plan_dir / "logs")
+
+        observed_prompts: dict[str, str] = {}
+        observed_memory_context: dict[str, str] = {}
+
+        def runner_emitting_and_consuming_memory(ws: EphemeralWorkspace, spec: dict, attempts: int, feedback: str) -> str:
+            tid = spec["id"]
+            prompt = build_worker_task_prompt(
+                task_id=tid,
+                task_spec=spec,
+                ws=ws,
+                repo_root=repo_dir,
+                feedback=feedback,
+                memory_context=spec.get("memory_context", ""),
+            )
+            observed_prompts[tid] = prompt
+            observed_memory_context[tid] = spec.get("memory_context", "")
+            if tid == "setup-sqlite-pragmas":
+                (ws.worktree_path / "db.py").write_text("PRAGMAS = ['WAL', 'foreign_keys=ON']\n", encoding="utf-8")
+                return (
+                    "Tests passed.\n"
+                    '[MEMORY] {"category": "convention", "summary": "SQLite WAL + FK pragmas", '
+                    '"content": "Every SQLite connection in db.py must enable PRAGMA journal_mode=WAL and PRAGMA foreign_keys=ON.", '
+                    '"tags": ["sqlite", "pragma"]}'
+                )
+            else:
+                (ws.worktree_path / "queries.py").write_text("def fetch_all(): return []\n", encoding="utf-8")
+                return "Queries verified and all unit tests passed."
+
+        mgr = WorkspaceManager(repo_root=repo_dir)
+        app = create_orchestrator_graph(
+            repo_root=repo_dir,
+            plan_id=plan_id,
+            store=ps.store,
+            workspace_manager=mgr,
+            validation_runner=runner_emitting_and_consuming_memory,
+        )
+
+        final_state = app.invoke({"logs": []})
+        assert final_state.get("review_status") == "COMPLETED"
+
+        # Task 1 had empty store -> no injected memories
+        assert "ORCHESTRATOR-INJECTED PROJECT MEMORIES" not in observed_prompts["setup-sqlite-pragmas"]
+
+        # Task 2 received the memory discovered during Task 1 via orchestrator-level
+        # injection.  The planner still retrieves memories into ``memory_context``;
+        # the generic ``workspace_edit`` verb renders that state slice into the
+        # prompt it hands to the workspace service.
+        assert "PRAGMA journal_mode=WAL" in observed_memory_context["implement-sqlite-queries"]
+
+        # Verify worker.log recorded the structured discovery emitted by the worker.
+        worker_log = (plan_dir / "logs" / "worker.log").read_text(encoding="utf-8")
+        assert "[MEMORY]" in worker_log
+
+        set_telemetry(None)
+[2026-12-12 16:44:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && git stash -u -q && python -m pytest tests/test_memory_subsystem.py -q 2>&1 | tail -5; git stash pop -q
+Exit Code: 0
+STDOUT:
+tests/test_memory_subsystem.py:320: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+1 failed, 3 passed in 14.04s
+[2026-12-12 16:45:08] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && git checkout .shared_orchestrator/memory.py && git status --short && python -m pytest -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+M .shared_orchestrator/dag_schema/__init__.py
+ M docs/dag_schema.md
+?? .shared_orchestrator/dag_schema/ui.py
+?? .shared_orchestrator/dag_schema/ui_validation.py
+?? .shared_orchestrator/dag_schema/ui_verbs.py
+?? docs/frontend_contract.md
+?? tests/test_dag_schema_ui.py
+?? tests/test_dag_schema_ui_validation.py
+?? tests/test_dag_schema_ui_verbs.py
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_memory_subsystem.py::test_worker_prompt_injection_and_end_to_end_graph_memory_flow
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+6 failed, 521 passed in 25.94s
+STDERR:
+Updated 1 path from the index
+[2026-12-12 16:45:11] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pyflakes .shared_orchestrator/dag_schema/ui.py .shared_orchestrator/dag_schema/ui_validation.py .shared_orchestrator/dag_schema/ui_verbs.py 2>/dev/null || python - <<'EOF'
+import ast, sys
+for f in [".shared_orchestrator/dag_schema/ui.py",".shared_orchestrator/dag_schema/ui_validation.py",".shared_orchestrator/dag_schema/ui_verbs.py"]:
+    src=open(f).read()
+    tree=ast.parse(src)
+    imported=set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom):
+            for a in n.names: imported.add(a.asname or a.name)
+        elif isinstance(n, ast.Import):
+            for a in n.names: imported.add((a.asname or a.name).split('.')[0])
+    names={n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    # also names used in annotations as strings
+    unused=[i for i in imported if i not in names and i not in src.replace('import','',1*0) ]
+    unused=[i for i in imported if src.count(i)<=1]
+    print(f, "possibly unused:", unused)
+EOF
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/dag_schema/ui.py possibly unused: ['annotations']
+.shared_orchestrator/dag_schema/ui_validation.py possibly unused: ['annotations']
+.shared_orchestrator/dag_schema/ui_verbs.py possibly unused: ['annotations', 'Optional']
+[2026-12-12 16:45:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && grep -n "Optional\|^from typing" .shared_orchestrator/dag_schema/ui_verbs.py | head; grep -n "^from typing\|^from .types\|^from .layout" .shared_orchestrator/dag_schema/ui.py .shared_orchestrator/dag_schema/ui_validation.py
+Exit Code: 0
+STDOUT:
+45:from typing import Any, Dict, List, Mapping, Optional, Tuple
+.shared_orchestrator/dag_schema/ui.py:79:from typing import Any, Dict, List, Mapping, Optional, Tuple
+.shared_orchestrator/dag_schema/ui.py:81:from .layout import Layout, layout_for_dag
+.shared_orchestrator/dag_schema/ui.py:82:from .types import Dag
+.shared_orchestrator/dag_schema/ui_validation.py:47:from typing import Any, Dict, List, Mapping, Optional, Tuple
+.shared_orchestrator/dag_schema/ui_validation.py:50:from .types import END
+[2026-12-12 16:45:18] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -m pytest tests/test_dag_schema_ui.py tests/test_dag_schema_ui_validation.py tests/test_dag_schema_ui_verbs.py -q 2>&1 | tail -3 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator'); import dag_schema; print('ok', len(dag_schema.__all__))"
+Exit Code: 0
+STDOUT:
+........................................................................ [ 69%]
+...............................                                          [100%]
+103 passed in 1.63s
+ok 113
+[2026-12-12 16:45:22] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema import build_ui_document, validate_ui_document, default_predicate_registry, orchestrator_custom_nodes
+from dag_schema.loader import read_yaml
+doc = read_yaml('pipelines/orchestrator.yaml')
+ui = build_ui_document(doc)
+p = ui.to_dict()
+p['layout']['nodes']['groomer']['x'] = 'left'
+r = validate_ui_document(p, registry=default_predicate_registry(), custom_nodes=orchestrator_custom_nodes())
+print(r.format())
+"
+Exit Code: 0
+STDOUT:
+[error] $.layout.nodes.groomer.x: expected a finite number, got 'left'
+[warning] $.execution.edges: execution graph contains a cycle: planner -> code_writer -> memory_agent -> reviewer -> planner
+[warning] $.execution.edges: execution graph contains a cycle: code_writer -> memory_agent -> reviewer -> code_writer
+[warning] $.execution.edges: execution graph contains a cycle: groomer -> human_review -> groomer
+[2026-12-12 16:45:23] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && git diff --stat && git status --short
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/dag_schema/__init__.py | 64 +++++++++++++++++++++++++++++
+ docs/dag_schema.md                          | 55 +++++++++++++++++++++++++
+ 2 files changed, 119 insertions(+)
+ M .shared_orchestrator/dag_schema/__init__.py
+ M docs/dag_schema.md
+?? .shared_orchestrator/dag_schema/ui.py
+?? .shared_orchestrator/dag_schema/ui_validation.py
+?? .shared_orchestrator/dag_schema/ui_verbs.py
+?? docs/frontend_contract.md
+?? tests/test_dag_schema_ui.py
+?? tests/test_dag_schema_ui_validation.py
+?? tests/test_dag_schema_ui_verbs.py
+[2026-12-12 16:45:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_10 && git status --short && python -m pytest tests/test_dag_schema_ui.py tests/test_dag_schema_ui_validation.py tests/test_dag_schema_ui_verbs.py tests/test_dag_schema_loader.py tests/test_dag_schema_validator.py -q 2>&1 | tail -3
+Exit Code: 0
+STDOUT:
+........................................................................ [ 79%]
+......................................                                   [100%]
+182 passed in 1.77s
