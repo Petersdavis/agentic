@@ -91,6 +91,27 @@ flowchart TD
    - Coordinates the lifecycle: task selection, workspace provisioning, worker assignment, testing/review, and status reconciliation.
    - Role prompts and operational specifications live in [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles/).
 
+### Declarative Pipeline (YAML DAG)
+
+The execution workflow is defined declaratively in
+[`pipelines/orchestrator.yaml`](pipelines/orchestrator.yaml) and compiled into a
+LangGraph `StateGraph` by the `dag_schema` package
+([`.shared_orchestrator/dag_schema/`](.shared_orchestrator/dag_schema/)). To add
+or edit a pipeline you edit YAML — not graph-wiring Python.
+
+| Document | Read it for |
+|----------|-------------|
+| [`docs/dag_schema_quickstart.md`](docs/dag_schema_quickstart.md) | **Start here.** Task-oriented guide: add a node, add a verb/custom node, write conditions, inject context, UI vs runtime metadata. |
+| [`docs/dag_schema.md`](docs/dag_schema.md) | Full schema field reference, execution contract, compiler, validation errors. |
+| [`docs/frontend_contract.md`](docs/frontend_contract.md) | Frontend-editable JSON contract and backend save rules. |
+| [`docs/migration/llm_conversion_prompt.md`](docs/migration/llm_conversion_prompt.md) | One-time LLM-assisted conversion process. |
+
+```bash
+# Validate a pipeline edit (no side effects, no LLM needed):
+PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
+    pipelines/orchestrator.yaml
+```
+
 2. **Project Repositories (`projects/*`)**:
    - Each subfolder under `projects/` represents an independent project (e.g., [`projects/parade`](file:///home/pdavis/dev/agentic/projects/parade), [`projects/android_sensor`](file:///home/pdavis/dev/agentic/projects/android_sensor), [`projects/options`](file:///home/pdavis/dev/agentic/projects/options)).
    - Projects maintain their own tech stack, tests, dependencies, and configuration.

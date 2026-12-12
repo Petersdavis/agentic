@@ -77,14 +77,27 @@ small closed set; anything else must be a custom node.
 
 | verb             | purpose | required `args` | optional `args` |
 |------------------|---------|-----------------|-----------------|
-| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools` |
+| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
 | `memory_lookup`  | retrieve relevant memories for the current task into state | – | `top_k`, `min_similarity`, `project`, `output_state_key` |
 | `sql_query`      | run a SQL statement against the orchestrator SQLite store | `statement` | `mode` (`read`/`write`), `params`, `output_state_key` |
-| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure` |
-| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked` |
+| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure`, `prompt_template`, `state_inputs` |
+| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked`, `prompt_template`, `state_inputs` |
 | `route`          | pure routing node, no side effects | – | – |
 | `human_review`   | human-in-the-loop interrupt | – | `report_state_key`, `approve_state_key` |
 | `skill_lookup`   | infer curated skills for the current task into state | – | `skills_dir`, `output_state_key` |
+
+Two optional args deserve a note because they are how a *single* generic verb
+covers several legacy nodes:
+
+* **`state_inputs`** — a list of state keys (or `{"label": "state_key"}` pairs)
+  whose values are appended to the rendered prompt as labelled context blocks.
+  This is how `code_writer` and `reviewer` receive the task brief without a
+  dedicated Python prompt builder.
+* **`curate_memories` / `source_state_key`** — when `curate_memories: true`,
+  `llm_prompt` parses `[MEMORY]` candidates out of the state key named by
+  `source_state_key` (default `validation_output`) and reconciles them against
+  the memory store. This is what lets the `memory_agent` node be a plain
+  `llm_prompt` instead of a bespoke custom node.
 
 The machine-readable contract (inputs, outputs, required/optional args) is
 exposed by `dag_schema.verbs.verb_catalogue()` and enforced by the validator:
@@ -271,13 +284,31 @@ context:
   - state_key: memory_context                         # read from runtime state
     role: memory
     optional: true
+  - blob: soul                                        # named runtime payload
+    role: soul
+    optional: true
 ```
 
-Exactly one of `file`, `text` or `state_key` must be set per entry. `role`
-labels the payload for the prompt builder; `optional: true` means a missing
-file/state key is not an error. This is how `soul.md`, `skills.md`, role
-prompts, memory blocks and reviewer feedback reach a node without hard-coding
-them in Python.
+Exactly one of `file`, `text`, `state_key` or `blob` must be set per entry:
+
+| source      | resolves to |
+|-------------|-------------|
+| `file`      | the file's contents, read relative to the repo root (`soul.md`, `skills.md`, role prompts, `AGENTS.md`, ...) |
+| `text`      | the literal string |
+| `state_key` | the value of that key in the runtime state (lists are newline-joined) |
+| `blob`      | a named payload from the `context_blobs` service — the escape hatch for handing a generic node an arbitrary file/blob *without editing the YAML* |
+
+`role` labels the payload for the prompt builder (`system_prompt`,
+`instructions`, `skill`, `soul`, `memory`, `feedback`, `diff`, `validation`,
+`context`); `optional: true` means a missing file/state key/blob is not an
+error. This is how `soul.md`, `skills.md`, role prompts, memory blocks and
+reviewer feedback reach a node without hard-coding them in Python.
+
+The resolved bundle is a `NodeContext` (see §8a.3) exposing `by_role()`,
+`system_blocks()`, `user_blocks()`, `get(label)` and `render()`. A caller can
+also append extra entries at compile time via `context_payloads` (§8b.4) — the
+same `ContextInjection` type, so `blob`/`file`/`text`/`state_key` all work
+there too.
 
 ---
 
