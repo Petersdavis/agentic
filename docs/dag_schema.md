@@ -478,3 +478,20 @@ Common errors:
 | `only '.get(...)' calls are allowed` | unsafe expression |
 | `execution graph contains a cycle` | cycle without `allow_cycles: true` |
 | `layout references unknown node 'x'` | stale UI metadata |
+
+### Warnings (do not block loading)
+
+`validate_dag_document()` also emits non-fatal **warnings** for structural
+smells that are usually mistakes but may be intentional during incremental
+edits. `build_dag()` / `load_dag()` only raise on *errors*, so warnings never
+prevent a document from loading.
+
+| warning | cause |
+|---|---|
+| `node 'x' is not reachable from entrypoint 'y'` | a declared node can never run |
+| `node 'x' has no outgoing edge or route and is not a terminal state` | the run would dead-end at `x` |
+
+A node whose only outgoing transition targets `END`, or that is listed in
+`terminal_states` / marked `terminal: true`, is not reported as a dead end.
+`dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
+the entrypoint (following both edges and conditional routes).
