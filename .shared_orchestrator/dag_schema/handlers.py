@@ -117,6 +117,12 @@ def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
     (``file`` / ``text`` / ``state_key`` / ``blob`` entries), the optional
     ``prompt_template`` and any ``state_inputs`` slices.  This is what lets one
     verb stand in for several legacy node-specific prompt builders.
+
+    ``args.curate_memories: true`` turns the verb into the memory-curation
+    node: the ``[MEMORY]`` candidates in ``args.source_state_key`` (default
+    ``validation_output``) are reconciled against the memory store through the
+    ``memory_agent`` service.  That is the generic replacement for the deleted
+    ``memory_agent_node_exec`` helper.
     """
     role = invocation.arg("role")
     prompt = _render_prompt(invocation)
@@ -144,8 +150,64 @@ def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
     output_key = invocation.arg("output_state_key")
     if output_key:
         update[str(output_key)] = response
+
+    if invocation.arg("curate_memories", False):
+        curation_logs = _curate_memories(invocation, response)
+        if curation_logs:
+            update["logs"] = list(invocation.state.get("logs") or []) + curation_logs
+            logs.extend(curation_logs)
+
     _log(invocation, logs[-1])
     return NodeResult(update=update, logs=tuple(logs))
+
+
+def _curate_memories(invocation: NodeInvocation, llm_response: str) -> List[str]:
+    """Reconcile ``[MEMORY]`` candidates from the node's source state key.
+
+    Returns the log lines to append (empty when there is nothing to curate or
+    no ``memory_agent`` service was injected).
+    """
+    agent = invocation.service("memory_agent")
+    if agent is None:
+        return []
+    source_key = str(invocation.arg("source_state_key", "validation_output"))
+    log_text = str(invocation.state_value(source_key, "") or "")
+    if not log_text:
+        return []
+
+    project = str(
+        invocation.arg("project")
+        or invocation.state_value("project")
+        or invocation.state_value("selected_project")
+        or "default"
+    )
+    task_id = invocation.state_value("current_task_id") or None
+    attempt = invocation.state_value("attempt_count")
+
+    decision_fn = None
+    if llm_response.strip() and hasattr(agent, "parse_decision"):
+        from memory import parse_structured_memories_from_logs
+
+        candidates = parse_structured_memories_from_logs(log_text)
+        if candidates:
+            parsed = agent.parse_decision(llm_response, candidates[0], [])
+            if parsed is not None:
+                decision_fn = lambda cand, neighbors, prompt: parsed  # noqa: E731
+
+    results = agent.curate_logs(
+        log_text,
+        project=project,
+        task_id=task_id,
+        attempt=attempt,
+        log_stream="worker.log",
+        source_type="worker_log",
+        telemetry=invocation.service("telemetry"),
+        decision_fn=decision_fn,
+    )
+    if not results:
+        return []
+    summary = ", ".join(f"{r.action}:{r.memory_id}(v{r.version})" for r in results)
+    return [f"[Memory Agent] Processed {len(results)} discovery item(s): {summary}"]
 
 
 def handle_memory_lookup(invocation: NodeInvocation) -> NodeResult:

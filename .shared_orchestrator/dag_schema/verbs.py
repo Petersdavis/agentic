@@ -68,6 +68,9 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
         "output_state_key": None,
         "tools": (),
         "state_inputs": (),
+        "curate_memories": False,
+        "source_state_key": "validation_output",
+        "project": None,
     },
     "memory_lookup": {
         "top_k": 5,
@@ -106,7 +109,7 @@ VERB_OPTIONAL_ARGS: Dict[str, Dict[str, Any]] = {
 
 #: Verb name -> state keys the verb reads.
 VERB_INPUTS: Dict[str, Tuple[str, ...]] = {
-    "llm_prompt": ("current_task", "memory_context", "feedback"),
+    "llm_prompt": ("current_task", "memory_context", "feedback", "validation_output"),
     "memory_lookup": ("current_task",),
     "sql_query": (),
     "workspace_edit": ("current_task_id", "current_task", "workspace_path", "feedback"),
@@ -118,7 +121,7 @@ VERB_INPUTS: Dict[str, Tuple[str, ...]] = {
 
 #: Verb name -> state keys the verb writes.
 VERB_OUTPUTS: Dict[str, Tuple[str, ...]] = {
-    "llm_prompt": ("logs",),
+    "llm_prompt": ("logs", "memory_curation"),
     "memory_lookup": ("retrieved_memories", "memory_context"),
     "sql_query": ("logs",),
     "workspace_edit": ("diff", "validation_output", "attempt_count"),

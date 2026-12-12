@@ -86,16 +86,20 @@ def test_extract_legacy_conditional_routes_and_end():
     }
 
 
-def test_extract_legacy_router_keys():
+def test_extract_legacy_router_helpers_are_not_scraped():
+    """The ``should_continue_*`` scraping was deleted in the cleanup phase.
+
+    Routing helpers no longer exist in ``graph.py``, so the extractor must not
+    carry dead code that looks for them.  The router *name* is still recorded
+    on the conditional fact (it is just an identifier in the source).
+    """
     facts = extract_workflow_facts_from_source(LEGACY_GRAPH_SOURCE)
-    assert set(facts.routers["should_continue_reviewer"]) == {
-        "approved",
-        "rejected",
-        "blocked",
-    }
+    assert facts.routers == {}
+    assert facts.conditional_for("reviewer").router == "should_continue_reviewer"
 
 
-def test_extract_legacy_non_literal_path_map_falls_back_to_router_keys():
+def test_extract_legacy_non_literal_path_map_yields_no_routes():
+    """A non-literal path map is reported as empty instead of guessed."""
     source = '''
 from langgraph.graph import END, StateGraph
 
@@ -117,7 +121,7 @@ def create_orchestrator_graph():
     facts = extract_workflow_facts_from_source(source)
     conditional = facts.conditional_for("reviewer")
     assert conditional is not None
-    assert "approved" in conditional.routes
+    assert conditional.routes == {}
 
 
 def test_extract_missing_factory_is_reported():

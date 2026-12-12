@@ -26,6 +26,14 @@ its YAML ``context:`` payloads and ``args:``:
 The engine below only supplies the *services* those verbs call (LLM, workspace,
 reviewer, memory, store, telemetry, ...).  It contains no per-node prompt
 building and no per-node routing helpers.
+
+Compatibility
+-------------
+:mod:`dag_schema.fallback` provides the single remaining piece of migration
+scaffolding: an opt-in (``AGENTIC_DAG_FALLBACK=1``) path that loads the
+pipeline bundled with the orchestrator package when a project's
+``pipelines/orchestrator.yaml`` is missing.  It is temporary and is removed
+once the YAML pipeline is stable for every project.
 """
 
 from __future__ import annotations
@@ -39,25 +47,16 @@ pkg_dir = str(Path(__file__).resolve().parent)
 if pkg_dir not in sys.path:
     sys.path.insert(0, pkg_dir)
 
-from langgraph.graph import END
-
 from circuit_breaker import write_circuit_breaker_issue
 from dag_schema import Dag, DagCompiler
+from dag_schema.fallback import resolve_pipeline_path
 from groomer import groomer_node_exec
 from memory import MemoryEmbedder, MemorySubsystem
 from memory_agent import MinimalContextMemoryAgent
 from nodes.planner import planner_node_exec
 from nodes.reviewer import reviewer_node_exec
 from nodes.worker import code_writer_node_exec, execute_worker_tool
-from plan_manager import (
-    DEFAULT_PLAN_ID,
-    apply_proposed_plan,
-    get_task_by_id,
-    read_task_spec,
-    update_task_progress,
-    update_task_scratch_notes,
-    update_task_status,
-)
+from plan_manager import apply_proposed_plan
 from plan_store import PlanStore, derive_plan_id
 from state import AgentState
 from store import OrchestratorStore, bootstrap_store
@@ -193,18 +192,6 @@ class OrchestratorEngine:
             system_prompt=system_prompt,
         )
 
-    def memory_agent_node(self, state: AgentState) -> Dict[str, Any]:
-        """Curate ``[MEMORY]`` candidates from worker output.
-
-        Kept as a direct helper for callers that want the deterministic
-        curation path; the pipeline itself uses the generic ``llm_prompt`` verb.
-        """
-        from memory_agent import memory_agent_node_exec
-
-        return memory_agent_node_exec(
-            state, self.repo_root, self.memory_agent, self.telemetry
-        )
-
     # -- DAG compiler integration ---------------------------------------
     def node_handlers(self) -> Dict[str, Any]:
         """Return the custom-node handlers keyed by their YAML ``custom`` name.
@@ -228,6 +215,7 @@ class OrchestratorEngine:
             "interactive": self.interactive,
             "workspace": _WorkspaceEditService(self),
             "reviewer": _ReviewService(self),
+            "llm": _llm_service,
             "memory": self.memory,
             "memory_agent": self.memory_agent,
             "store": self.store,
@@ -244,22 +232,32 @@ class OrchestratorEngine:
             services["interrupt"] = self._interrupt
         return services
 
-    def context_payloads(self) -> Dict[str, tuple]:
-        """Return generic node context payloads attached by the compiler.
-
-        The pipeline YAML already declares each node's role prompts and state
-        slices.  This hook lets the engine attach *additional* generic payloads
-        (``soul.md``, ``skills.md``, free-form blocks, ...) without editing the
-        YAML.  It is empty by default so the compiled graph matches the legacy
-        wiring exactly; callers may extend it via ``context_payloads=``.
-        """
-        return {}
-
     def _interrupt(self, payload: Any) -> Any:
         """Human-in-the-loop interrupt used by the ``human_review`` verb."""
         from langgraph.types import interrupt
 
         return interrupt(payload)
+
+
+def _llm_service(messages: Any, role: Optional[str] = None, args: Optional[Dict[str, Any]] = None) -> str:
+    """``llm`` service backing the generic ``llm_prompt`` verb.
+
+    Resolves the model for ``role`` through :func:`models.get_model_for_role`
+    and invokes it with the rendered messages.  When no API key is configured
+    for the role (offline / tests) it returns an empty string so the verb
+    degrades gracefully instead of raising.
+    """
+    from config import config
+    from models import get_model_for_role
+
+    role_name = str(role or "memory")
+    if not config.validate_keys([role_name]).get(role_name, False):
+        return ""
+    options = dict(args or {})
+    temperature = float(options.get("temperature", 0.0) or 0.0)
+    model = get_model_for_role(role_name, temperature=temperature)
+    response = model.invoke(list(messages or []))
+    return str(getattr(response, "content", response))
 
 
 def _state_handler(fn: Any) -> Any:
@@ -315,18 +313,26 @@ class _ReviewService:
         return self._engine.reviewer_node(dict(invocation.state), prompt=prompt)
 
 
-def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
-    """Return the canonical orchestrator pipeline YAML path.
-
-    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` when it exists (so a
-    project can ship its own pipeline), otherwise falls back to the pipeline
-    bundled with the orchestrator package.
-    """
-    if repo_root is not None:
-        candidate = Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
-        if candidate.exists():
-            return candidate
+def _bundled_pipeline_path() -> Path:
+    """Return the pipeline YAML bundled with the orchestrator package."""
     return Path(__file__).resolve().parent.parent / "pipelines" / "orchestrator.yaml"
+
+
+def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
+    """Return the orchestrator pipeline YAML path to load.
+
+    Prefers ``<repo_root>/pipelines/orchestrator.yaml`` (so a project can ship
+    its own pipeline).  When the project does not ship one, the pipeline
+    bundled with the orchestrator package is used; that substitution is the
+    temporary compatibility fallback documented in :mod:`dag_schema.fallback`
+    and is only taken when ``AGENTIC_DAG_FALLBACK`` is enabled.
+    """
+    project_pipeline = (
+        Path(repo_root).resolve() / "pipelines" / "orchestrator.yaml"
+        if repo_root is not None
+        else None
+    )
+    return resolve_pipeline_path(project_pipeline, _bundled_pipeline_path())
 
 
 def build_orchestrator_compiler(
@@ -381,10 +387,6 @@ def build_orchestrator_compiler(
     for name, handler in engine.node_handlers().items():
         contract.register_custom_handler(name, handler)
 
-    payloads = dict(engine.context_payloads())
-    if context_payloads:
-        payloads.update(context_payloads)
-
     return DagCompiler(
         dag,
         contract=contract,
@@ -392,7 +394,7 @@ def build_orchestrator_compiler(
         repo_root=context_root,
         interactive=interactive,
         checkpointer=checkpointer,
-        context_payloads=payloads,
+        context_payloads=context_payloads,
         state_schema=AgentState,
     )
 

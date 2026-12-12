@@ -31,14 +31,18 @@ def registry():
 
 @pytest.fixture
 def custom_nodes():
-    """Custom node specs used by the sample orchestrator pipeline."""
+    """Custom node specs used by the sample orchestrator pipeline.
+
+    Only ``groomer`` and ``planner`` are custom; ``memory_agent`` is the
+    generic ``llm_prompt`` verb since the migration cleanup phase.
+    """
     return {
         name: CustomNodeSpec(
             name=name,
             callable_path=f"nodes.{name}:{name}_node_exec",
             description=f"custom {name} node",
         )
-        for name in ("groomer", "planner", "memory_agent")
+        for name in ("groomer", "planner")
     }
 
 

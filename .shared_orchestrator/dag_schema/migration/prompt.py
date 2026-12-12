@@ -265,6 +265,8 @@ def _render_facts(facts: WorkflowFacts) -> str:
         "* terminal states: " + ", ".join(f"`{t}`" for t in facts.terminal_states)
     )
     if facts.routers:
+        # Only populated for legacy hand-wired sources; the current workflow
+        # routes declaratively through the pipeline YAML.
         lines.append("")
         lines.append("### Routing helpers")
         lines.append("")
