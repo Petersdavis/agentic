@@ -9,6 +9,7 @@ from dag_schema.validator import (
     DagValidationError,
     ValidationResult,
     find_cycles,
+    reachable_nodes,
     validate_dag_document,
 )
 
@@ -307,3 +308,101 @@ def test_validation_result_formatting(minimal_doc, registry):
     assert "$.entrypoint" in result.format()
     with pytest.raises(DagValidationError):
         raise DagValidationError(result)
+
+
+# ---------------------------------------------------------------------------
+# Reachability and dead-end detection (warnings)
+# ---------------------------------------------------------------------------
+def test_reachable_nodes_follows_edges_and_routes(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    doc["conditionals"] = [
+        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}}
+    ]
+    assert reachable_nodes(doc) == {"start_node", "finish_node"}
+
+
+def test_reachable_nodes_empty_for_unknown_entrypoint(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    doc["entrypoint"] = "ghost"
+    assert reachable_nodes(doc) == set()
+
+
+def test_reachable_nodes_empty_for_missing_entrypoint(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    del doc["entrypoint"]
+    assert reachable_nodes(doc) == set()
+
+
+def test_unreachable_node_is_a_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"].append({"id": "orphan", "verb": "route"})
+    doc["edges"].append({"from": "orphan", "to": "END"})
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    text = _messages(result)
+    assert "node 'orphan' is not reachable from entrypoint 'start_node'" in text
+    assert any("not reachable" in i.message for i in result.warnings)
+
+
+def test_reachable_pipeline_has_no_reachability_warnings(minimal_doc, registry):
+    result = validate_dag_document(minimal_doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("not reachable" in i.message for i in result.warnings)
+
+
+def test_dead_end_node_is_a_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    # finish_node has no outgoing edge and is not declared terminal.
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert any(
+        "has no outgoing edge or route" in i.message and "finish_node" in i.message
+        for i in result.warnings
+    )
+
+
+def test_edge_to_end_is_not_a_dead_end(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["edges"].append({"from": "finish_node", "to": "END"})
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_terminal_flag_suppresses_dead_end_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"][1]["terminal"] = True
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_terminal_states_suppress_dead_end_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["terminal_states"] = ["__end__", "finish_node"]
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_conditional_route_counts_as_outgoing(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["edges"] = []
+    doc["conditionals"] = [
+        {"from": "start_node", "condition": "review_approved", "routes": {"approved": "finish_node"}},
+        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}},
+    ]
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_reachability_warnings_do_not_fail_load(minimal_doc, registry):
+    """Warnings must not block loading: build_dag only raises on errors."""
+    from dag_schema import build_dag
+
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"].append({"id": "orphan", "verb": "route"})
+    doc["edges"].append({"from": "orphan", "to": "END"})
+    dag = build_dag(doc, registry=registry)
+    assert "orphan" in dag.node_ids()

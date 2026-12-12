@@ -112,6 +112,7 @@ from .validator import (
     ValidationIssue,
     ValidationResult,
     find_cycles,
+    reachable_nodes,
     validate_dag_document,
 )
 from .verbs import (
@@ -189,6 +190,7 @@ __all__ = [
     "ValidationIssue",
     "ValidationResult",
     "find_cycles",
+    "reachable_nodes",
     "validate_dag_document",
     # loader
     "DagLoadError",

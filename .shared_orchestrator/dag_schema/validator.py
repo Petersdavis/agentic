@@ -21,6 +21,8 @@ Checks performed
   existing route targets
 * the entrypoint exists and is not a terminal state
 * terminal states exist
+* every node is reachable from the entrypoint (warning)
+* non-terminal nodes have at least one outgoing edge/route (warning)
 * the execution graph is acyclic (cycles are rejected)
 * ``layout`` metadata is present but never mixed into execution metadata
 """
@@ -516,6 +518,30 @@ def _execution_adjacency(doc: Mapping[str, Any]) -> Dict[str, List[str]]:
     return adjacency
 
 
+def _nodes_with_outgoing(doc: Mapping[str, Any]) -> Set[str]:
+    """Return node ids that declare at least one outgoing transition.
+
+    Unlike :func:`_execution_adjacency`, transitions to the terminal marker
+    ``END`` count here: a node whose only edge/route goes to ``END`` is a
+    legitimate terminal, not a dead end.
+    """
+    sources: Set[str] = set()
+    for raw in as_list(doc.get("edges")):
+        if isinstance(raw, Mapping) and isinstance(raw.get("from"), str):
+            sources.add(raw["from"].strip())
+    for raw in as_list(doc.get("conditionals")):
+        if not isinstance(raw, Mapping):
+            continue
+        source = raw.get("from")
+        if not isinstance(source, str):
+            continue
+        routes = raw.get("routes")
+        has_route = isinstance(routes, Mapping) and bool(routes)
+        if has_route or raw.get("default") is not None:
+            sources.add(source.strip())
+    return sources
+
+
 def find_cycles(doc: Mapping[str, Any]) -> List[List[str]]:
     """Return a list of cycles (each a list of node ids) in the execution graph."""
     adjacency = _execution_adjacency(doc)
@@ -545,6 +571,87 @@ def find_cycles(doc: Mapping[str, Any]) -> List[List[str]]:
         if color.get(node, WHITE) == WHITE:
             visit(node)
     return cycles
+
+
+def reachable_nodes(doc: Mapping[str, Any]) -> Set[str]:
+    """Return the set of node ids reachable from ``entrypoint``.
+
+    Traversal follows both unconditional edges and conditional routes (the
+    ``routes`` values and ``default``).  The terminal marker ``END`` is never
+    included.  When ``entrypoint`` is missing or unknown the result is empty.
+    """
+    entrypoint = doc.get("entrypoint")
+    if not isinstance(entrypoint, str) or not entrypoint.strip():
+        return set()
+    entrypoint = entrypoint.strip()
+
+    adjacency = _execution_adjacency(doc)
+    declared = {
+        str(raw.get("id")).strip()
+        for raw in as_list(doc.get("nodes"))
+        if isinstance(raw, Mapping) and raw.get("id") is not None
+    }
+    if entrypoint not in declared:
+        return set()
+
+    seen: Set[str] = set()
+    stack: List[str] = [entrypoint]
+    while stack:
+        node = stack.pop()
+        if node in seen or node == END:
+            continue
+        seen.add(node)
+        for neighbour in adjacency.get(node, []):
+            if neighbour != END and neighbour not in seen:
+                stack.append(neighbour)
+    return seen
+
+
+def _validate_reachability(
+    doc: Mapping[str, Any], node_ids: Set[str], result: ValidationResult
+) -> None:
+    """Warn about unreachable nodes and non-terminal dead-end nodes.
+
+    These are *warnings*, not errors: a pipeline may legitimately contain a
+    node that is only wired up by a later compiler pass, and the sample
+    orchestrator pipeline relies on conditional routes that the compiler
+    resolves.  Surfacing them early still catches the common mistakes of a
+    node that can never run or a node that silently ends the run.
+    """
+    if not node_ids:
+        return
+
+    reachable = reachable_nodes(doc)
+    for node_id in sorted(node_ids - reachable):
+        result.add(
+            f"$.nodes[{node_id}]",
+            f"node {node_id!r} is not reachable from entrypoint "
+            f"{doc.get('entrypoint')!r}",
+            severity="warning",
+        )
+
+    # A node is a dead end when it has no outgoing edge/route (including to
+    # ``END``) and is neither declared terminal nor listed in
+    # ``terminal_states``.
+    with_outgoing = _nodes_with_outgoing(doc)
+    terminals = {
+        normalize_target(t) for t in as_list(doc.get("terminal_states"))
+    }
+    terminal_flags = {
+        str(raw.get("id")).strip()
+        for raw in as_list(doc.get("nodes"))
+        if isinstance(raw, Mapping) and raw.get("terminal") is True
+    }
+    for node_id in sorted(node_ids):
+        if node_id in terminals or node_id in terminal_flags:
+            continue
+        if node_id not in with_outgoing:
+            result.add(
+                f"$.nodes[{node_id}]",
+                f"node {node_id!r} has no outgoing edge or route and is not a "
+                "terminal state (the run would dead-end here)",
+                severity="warning",
+            )
 
 
 def _validate_acyclic(doc: Mapping[str, Any], result: ValidationResult) -> None:
@@ -597,6 +704,7 @@ def validate_dag_document(
     _validate_conditionals(doc, node_ids, result, registry)
     _validate_entrypoint_and_terminals(doc, node_ids, result)
     _validate_layout(doc, node_ids, result)
+    _validate_reachability(doc, node_ids, result)
     if not allow_cycles:
         _validate_acyclic(doc, result)
     return result
