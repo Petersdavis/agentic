@@ -36052,3 +36052,2714 @@ index 0000000..6c871b2
 +
 +def test_pause_verbs_are_human_review():
 +    assert PAUSE_VERBS == ("human_review",)
+[2026-12-12 16:45:41] [WORKER] Starting work on 'task_11' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_11.
+[2026-12-12 16:45:42] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_11
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 21:45 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:45 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 21:45 .env.example
+-rw-rw-r--  1 agent agent    56 Dec 12 21:45 .git
+-rw-rw-r--  1 agent agent   349 Dec
+[2026-12-12 16:45:42] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 16:45:43] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 16:45:44] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+.shared_orchestrator:
+circuit_breaker.py
+config.py
+dag_schema
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+nodes
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+roles
+skills.py
+state.py
+store.py
+telemetry.py
+tools
+workspace.py
+
+.share
+[2026-12-12 16:45:45] [WORKER] [Tool Call 3] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 16:45:45] [WORKER] [Tool Call 3] read_file -> # Frontend-editable DAG contract (UI schema v1)
+
+This document defines the JSON contract a drag-and-drop pipeline editor uses to
+**load, edit and save** a pipeline without losing execution semantics. It is
+implemented by three modules in `.shared_orchestrator/dag_schema/`:
+
+| module | responsibility
+[2026-12-12 16:45:46] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+3dc1d38 chore(plan): start task 'task_11'
+7c5bd84 Merge task/task_10 into main
+e090dba chore(plan): pre-merge state for 'task_10'
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+194c352 chore(plan): start task 'task_10'
+9a38949 Merge task/task_9 into main
+[2026-12-12 16:45:47] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+llm_conversion_prompt.md
+verbs.md
+---
+   87 docs/android.AGENTS.md
+  761 docs/dag_schema.md
+   93 docs/firebase.AGENTS.md
+   58 docs/frontend.md
+  264 docs/frontend_contract.md
+   90 docs/pdm.AGENTS.md
+    0 docs/rust.md
+  126 docs/migration/llm_conversion_prompt.md
+  292 docs/migration/verb
+[2026-12-12 16:45:48] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+d79f2cb feat(dag_schema): add one-time LLM-assisted workflow-to-YAML migration aid
+804a0e0 feat(dag_schema): add explicit routing API and delegate legacy routing to declarative predicates
+ddcb0b2 feat(dag-sch
+[2026-12-12 16:45:49] [WORKER] [Tool Call 5] execute_command -> EXIT CODE: 0
+[2026-12-12 16:45:50] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+HR -.-> S
+    P -.-> S
+    CW -.-> S
+    M -.-> S
+    R -.-> S
+
+    P <--> PS
+    P -->|retrieves relevant memories and writes memory_context| MC[task_spec.memory_context]
+    MC --> CW
+    CW <--> WS
+    R <--> WS
+    G <--> T
+    P <--> T
+    CW <--> T
+    R <--> T
+
+    subgraph ExecutionE
+[2026-12-12 16:45:51] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+# Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the
+[2026-12-12 16:45:53] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+312 __init__.py
+   551 compiler.py
+   395 conditions.py
+   327 context.py
+   471 contract.py
+   173 custom_nodes.py
+   182 fallback.py
+   471 handlers.py
+   266 layout.py
+   276 loader.py
+   175 prompts.py
+   231 routing.py
+   379 types.py
+   549 ui.py
+   471 ui_validation.py
+   241 ui_verbs
+[2026-12-12 16:45:53] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+"""Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``rev
+[2026-12-12 16:45:55] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+},
+    "sql_query": {
+        "mode": "read",
+        "params": (),
+        "output_state_key": None,
+    },
+    "workspace_edit": {
+        "validation_runner": None,
+        "commit_message": None,
+        "preserve_on_failure": True,
+        "prompt_template": None,
+        "state_inputs"
+[2026-12-12 16:45:55] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+A predicate receives the current state mapping and returns a route key
+    (a string).  Predicates must be deterministic and side-effect free.
+    """
+
+    def __init__(self, predicates: Optional[Mapping[str, PredicateFn]] = None) -> None:
+        self._predicates: Dict[str, PredicateFn] = d
+[2026-12-12 16:45:57] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+"""Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md`` or a role prom
+[2026-12-12 16:45:57] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+sections.append(f"## {heading}\n{entry.value}")
+        return "\n\n".join(sections)
+
+    def is_empty(self) -> bool:
+        return not self.entries
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"entries": [e.to_dict() for e in self.entries]}
+
+
+def _resolve_file(
+    injection:
+[2026-12-12 16:45:59] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+"""Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+[2026-12-12 16:46:00] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+"""Retry metadata attached to a node.
+
+    ``on_exhausted`` names the route taken when retries are exhausted; it is
+    resolved against the node's outgoing transitions by the compiler.
+    """
+
+    max_attempts: int = 1
+    backoff_seconds: float = 0.0
+    backoff_multiplier: float = 1.0
+[2026-12-12 16:46:01] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), ar
+[2026-12-12 16:46:02] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+verb: Optional[str] = None
+    custom: Optional[str] = None
+    args: Mapping[str, Any] = field(default_factory=dict)
+    inputs: Tuple[str, ...] = ()
+    outputs: Tuple[str, ...] = ()
+    required_args: Tuple[str, ...] = ()
+    optional_args: Mapping[str, Any] = field(default_factory=dict)
+[2026-12-12 16:46:04] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registrat
+[2026-12-12 16:46:04] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Built-in verb handlers for the YAML DAG runtime.
+
+Each function in this module implements one of the verbs declared in
+:mod:`dag_schema.verbs`.  They all share the uniform handler signature
+``handler(invocation: NodeInvocation) -> NodeResult``.
+
+Handlers are intentionally *thin adapters*:
+[2026-12-12 16:46:06] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""UI layout metadata, kept strictly separate from execution metadata.
+
+The YAML document may carry an optional top-level ``layout`` block.  It is
+*never* read by the execution path: :func:`dag_schema.loader.build_dag` drops
+it, and this module is the only place that understands it.
+
+Layout
+[2026-12-12 16:46:06] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+argume
+[2026-12-12 16:46:09] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+"""UI-facing JSON contract for the YAML DAG pipeline (frontend-editable).
+
+The YAML document in :mod:`dag_schema.types` is the *canonical* pipeline
+format.  A drag-and-drop editor needs a JSON shape that is convenient to load,
+mutate and save, and it must be impossible for a canvas edit to s
+[2026-12-12 16:46:09] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+"""Minimal verb surface derived from the current orchestrator behaviour.
+
+Pinned decision
+---------------
+The runtime in ``.shared_orchestrator/main.py`` + ``graph.py`` only ever does
+five things to a pipeline run:
+
+1. **advance** — move to the next node (unconditional edge);
+2. **branch** —
+[2026-12-12 16:46:11] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Generic prompt assembly for verb handlers.
+
+Before this module existed, every node built its own prompt in Python: the
+worker had :func:`nodes.worker.build_worker_task_prompt`, the reviewer had an
+inline ``eval_prompt`` f-string, the groomer had a bespoke backlog payload, and
+so on.  That
+[2026-12-12 16:46:11] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Small, explicit routing API for declarative conditional transitions.
+
+This module is the *public verb surface* for routing.  It sits on top of
+:mod:`dag_schema.conditions` (which owns predicate registration and safe
+expression evaluation) and exposes a deliberately tiny vocabulary so call
+[2026-12-12 16:46:13] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+if not memories:
+        return ""
+    try:
+        from memory import format_memories_for_prompt
+    except ImportError:  # pragma: no cover - dag_schema used standalone
+        format_memories_for_prompt = None
+    if format_memories_for_prompt is not None:
+        return format_memories_f
+[2026-12-12 16:46:14] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+or invocation.state_value("project")
+        or invocation.state_value("selected_project")
+        or "default"
+    )
+    task_id = invocation.state_value("current_task_id") or None
+    attempt = invocation.state_value("attempt_count")
+
+    decision_fn = None
+    if llm_response.strip() and
+[2026-12-12 16:46:16] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` call
+[2026-12-12 16:46:16] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+"""YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``
+[2026-12-12 16:46:18] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+class CompiledGraph:
+    """The result of compiling a DAG.
+
+    ``graph`` is the compiled LangGraph application (``StateGraph.compile()``
+    output).  The remaining fields record exactly what the compiler emitted so
+    callers and tests can inspect the wiring without running the graph.
+[2026-12-12 16:46:19] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+def _validate_context(
+    node_id: str, context: Any, result: ValidationResult
+) -> None:
+    path = f"$.nodes[{node_id}].context"
+    if context is None:
+        return
+    if not isinstance(context, (list, tuple)):
+        result.add(path, "expected a list of context entries")
+        ret
+[2026-12-12 16:46:20] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+edges = doc.get("edges")
+    if edges is None:
+        return
+    if not isinstance(edges, (list, tuple)):
+        result.add("$.edges", "expected a list of edge definitions")
+        return
+    for idx, raw in enumerate(edges):
+        path = f"$.edges[{idx}]"
+        mapping = _require_map
+[2026-12-12 16:46:21] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+source = raw.get("from")
+        target = normalize_target(raw.get("to"))
+        if isinstance(source, str) and target != END:
+            adjacency.setdefault(source, []).append(target)
+    for raw in as_list(doc.get("conditionals")):
+        if not isinstance(raw, Mapping):
+            co
+[2026-12-12 16:46:23] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+"""Backend validation rules for the frontend save format.
+
+The editor may send anything; the backend decides what is acceptable.  This
+module implements the *save* rules on top of the structural rules already
+enforced by :mod:`dag_schema.validator`:
+
+Execution rules (hard errors)
+-----------
+[2026-12-12 16:46:23] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+``YAML -> UI JSON -> YAML`` preserves execution semantics exactly.
+
+Design rules
+------------
+1. **Execution is opaque to the editor.**  The UI may reorder nodes, move them
+   on the canvas, relabel them and restyle edges; it may not invent verbs,
+   drop required args or rewire routes witho
+[2026-12-12 16:46:25] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+def _is_number(value: Any) -> bool:
+    """Return True for a finite int/float (bools are not numbers here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(float(value))
+
+
+def _validate_raw_layout(
+    raw_layout: Any,
+[2026-12-12 16:46:26] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+def _validate_layout(ui: UiDocument, result: UiValidationResult) -> None:
+    _validate_groups(ui, result)
+    _validate_node_layout(ui, result)
+    _validate_edge_layout(ui, result)
+
+
+def _validate_groups(ui: UiDocument, result: UiValidationResult) -> None:
+    groups = ui.layout.groups
+[2026-12-12 16:46:28] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+``.shared_orchestrator/graph.py`` with :mod:`ast` — it never imports or
+executes the module — and records the graph wiring it finds:
+
+* ``add_node(n
+[2026-12-12 16:46:28] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+"""Review a candidate YAML produced by the LLM conversion step.
+
+The review is the *enforcement* half of the one-time migration aid.  It never
+trusts the LLM output; it runs four independent checks and reports every
+finding with a stable ``code`` so tests and CI can assert on them:
+
+``yaml``
+[2026-12-12 16:46:30] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+source: str
+    router: Optional[str] = None
+    routes: Mapping[str, str] = field(default_factory=dict)
+    default: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "source": self.source,
+            "router": self.router,
+            "routes": di
+[2026-12-12 16:46:31] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+def review_candidate(
+    candidate_path: PathLike,
+    *,
+    facts: Optional[WorkflowFacts] = None,
+    graph_path: Optional[PathLike] = None,
+    repo_root: Optional[PathLike] = None,
+    compile_check: bool = True,
+) -> ReviewReport:
+    """Review the candidate YAML at ``candidate_path``
+[2026-12-12 16:46:33] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+def build_parser() -> argparse.ArgumentParser:
+    """Return the argument parser for the migration CLI."""
+    parser = argparse.ArgumentParser(
+        prog="python -m dag_schema.migration.cli",
+        description=(
+            "One-time LLM-assisted migration aid: convert the Python workf
+[2026-12-12 16:46:33] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+#: Hard rules the generated YAML must satisfy.
+CONVERSION_RULES: tuple = (
+    "Emit exactly one YAML document. No prose, no markdown fences, no comments "
+    "outside the document.",
+    "Set `schema_version` to the current supported version.",
+    "Every node declares exactly one of `verb
+[2026-12-12 16:46:35] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+"""Whether the compiled graph runs interactively."""
+        return self._interactive
+
+    def resolve_checkpointer(self) -> Any:
+        """Resolve the checkpointer instance for this compilation.
+
+        Precedence:
+
+        1. an explicit ``checkpointer`` passed to the compiler;
+        2
+[2026-12-12 16:46:36] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+def extract_layout(doc: Mapping[str, Any]) -> Layout:
+    """Extract the UI layout block from a raw DAG document.
+
+    Returns an empty :class:`Layout` when the document has no ``layout`` key.
+    """
+    raw = doc.get("layout") if isinstance(doc, Mapping) else None
+    if not isinstance(raw
+[2026-12-12 16:46:37] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+#: Keys that are allowed on a layout edge entry.
+LAYOUT_EDGE_KEYS: Tuple[str, ...] = ("style", "color", "width", "label_position", "waypoints")
+
+#: Keys that are allowed on a layout group entry.
+LAYOUT_GROUP_KEYS: Tuple[str, ...] = ("label", "color", "collapsed", "parent")
+
+#: Keys that are
+[2026-12-12 16:46:38] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise DagLoadError(f"invalid YAML in {source}: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
+# Normalization helpers
+# ---------------------------------------
+[2026-12-12 16:46:40] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+edges: List[Edge] = []
+    for raw in as_list(raw_edges):
+        if not isinstance(raw, Mapping):
+            continue
+        edges.append(
+            Edge(
+                source=str(raw["from"]).strip(),
+                target=normalize_target(raw.get("to")),
+                label=raw.g
+[2026-12-12 16:46:40] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+# Comparable conditional-routing schemas & the minimal verb set
+
+This note answers the two questions pinned to the YAML migration:
+
+1. **What do comparable conditional-routing schemas look like?** — so we can
+   pick one deliberately instead of inventing a bespoke format.
+2. **What is the mi
+[2026-12-12 16:46:43] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+"""Temporary compatibility fallback for the YAML DAG migration.
+
+The YAML pipeline at ``pipelines/orchestrator.yaml`` compiled by
+:class:`dag_schema.compiler.DagCompiler` is the *primary* implementation of the
+orchestrator workflow.  This module is the **only** remaining piece of
+migration s
+[2026-12-12 16:46:43] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+4:``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+11::mod:`dag_schema.custom_nodes`):
+32::mod:`dag_schema.fallback` provides the single remaining piece of migration
+51:from dag_schema import Dag, DagCompiler
+52:from dag_schema.fallback import resolve_pipeline_pat
+[2026-12-12 16:46:45] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__).resolve().parent)
+if pkg_dir not in sys.path:
+    sys.path.insert(0, pkg_dir)
+
+from circuit_breaker import write_circui
+[2026-12-12 16:46:46] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+if update is None:
+            update = self._engine.code_writer_node(dict(invocation.state))
+            self._last_update = update
+        return str(update.get("diff", ""))
+
+
+class _ReviewService:
+    """``review`` service backed by the engine's reviewer implementation."""
+
+    def __init
+[2026-12-12 16:46:47] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+#: Human-readable notice emitted whenever the fallback is used.
+FALLBACK_NOTICE = (
+    "YAML DAG fallback path activated: the project pipeline could not be used, "
+    "so the pipeline bundled with the orchestrator package was loaded instead. "
+    "This compatibility path is temporary and
+[2026-12-12 16:46:48] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+# One-time LLM-assisted conversion of the Python workflow into YAML
+
+> **This is a migration aid, not a permanent exporter.**
+> It exists to bootstrap `pipelines/orchestrator.yaml` once. There is no
+> `graph.py → YAML` exporter in the codebase and there must not be one: the
+> YAML is the can
+[2026-12-12 16:46:50] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+project_pipeline:
+        The project-specific pipeline path (``<repo_root>/pipelines/orchestrator.yaml``)
+        or ``None`` when the project does not ship one.
+    bundled_pipeline:
+        The pipeline bundled with the orchestrator package.  Used when
+        ``project_pipeline`` is miss
+[2026-12-12 16:46:50] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+## 2. Convert with an LLM
+
+The prompt produced in step 1 contains:
+
+* the full schema reference (top-level keys, node keys, verb catalogue with
+  required/optional args, context roles, retry/timeout keys, condition syntax);
+* the extracted workflow facts;
+* hard rules (one of `verb`/`custom`
+[2026-12-12 16:46:52] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+"""Backend validation rules for the frontend save format.
+
+The editor may send anything; the backend decides what is acceptable.  This
+module implements the *save* rules on top of the structural rules already
+enforced by :mod:`dag_schema.validator`:
+
+@dataclass
+class UiValidationResult:
+[2026-12-12 16:46:53] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+"""UI-facing JSON contract for the YAML DAG pipeline (frontend-editable).
+
+The YAML document in :mod:`dag_schema.types` is the *canonical* pipeline
+def _layout_to_yaml(layout: Layout) -> Dict[str, Any]:
+    """Serialize ``layout`` in the canonical YAML shape.
+
+    The YAML layout block is a
+[2026-12-12 16:46:55] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+"""Review a candidate YAML produced by the LLM conversion step.
+
+The review is the *enforcement* half of the one-time migration aid.  It never
+class ReviewReport:
+    """Aggregate result of reviewing a candidate YAML document."""
+
+    candidate_path: str = ""
+    findings: List[ReviewFinding
+[2026-12-12 16:46:55] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+def _check_parity(report: ReviewReport, dag: Dag, facts: WorkflowFacts) -> None:
+    """Compare ``dag`` against the extracted workflow ``facts``."""
+    candidate_nodes = set(dag.node_ids())
+    expected_nodes = set(facts.nodes)
+    for node_id in sorted(expected_nodes - candidate_nodes):
+[2026-12-12 16:46:57] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+"""Minimal verb surface derived from the current orchestrator behaviour.
+
+Pinned decision
+"""UI layout metadata, kept strictly separate from execution metadata.
+
+The YAML document may carry an optional top-level ``layout`` block.  It is
+class GroupLayout:
+    """A visual grouping of nodes (p
+[2026-12-12 16:46:58] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+def _extract_from_ast(
+    tree: ast.Module,
+    *,
+    source_path: str,
+    repo_root: Optional[PathLike],
+) -> WorkflowFacts:
+    """Extract fact
+[2026-12-12 16:47:00] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+"""Render the LLM conversion prompt for the one-time YAML migration.
+
+The prompt is assembled from three parts:
+def build_conversion_prompt(
+    facts: WorkflowFacts,
+    *,
+    extra_instructions: Optional[str] = None,
+) -> str:
+    """Render the full LLM conversion prompt for ``facts``.
+[2026-12-12 16:47:01] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+"""One-time LLM-assisted migration aid: Python workflow -> YAML DAG.
+
+This package is **not** part of the runtime.  It exists to bootstrap the
+__all__ = [
+    # workflow_source
+    "WorkflowFacts",
+    "extract_workflow_facts",
+    "extract_workflow_facts_from_source",
+    # prompt
+    "buil
+[2026-12-12 16:47:03] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+"""Minimal verb surface derived from the current orchestrator behaviour.
+
+Pinned decision
+"""Backend validation rules for the frontend save format.
+
+The editor may send anything; the backend decides what is acceptable.  This
+"""UI-facing JSON contract for the YAML DAG pipeline (frontend-edit
+[2026-12-12 16:47:03] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+"""Ex
+[2026-12-12 16:47:07] [WORKER] [Tool Call 37] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:08] [WORKER] [Tool Call 37] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:10] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:10] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:13] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:13] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:15] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:16] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:18] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:19] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:21] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:21] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:24] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:24] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:27] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:27] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:29] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:30] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:32] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:33] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:35] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:35] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:37] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:38] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:40] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:41] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:43] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:43] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:46] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:47] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:49] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:49] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:52] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:52] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:54] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:55] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:57] [WORKER] [Tool Call 55] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:47:58] [WORKER] [Tool Call 55] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:00] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:00] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:02] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:03] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:05] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:06] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:08] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:08] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:11] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:11] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:14] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:14] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:16] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:17] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:20] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:20] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:22] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:23] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:26] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:26] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:28] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:29] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:31] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:32] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:34] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:35] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:37] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:38] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:40] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:40] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:43] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:43] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:46] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:46] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:49] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:49] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:51] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:52] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:54] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:55] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:57] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:48:58] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:02] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:02] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:05] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:05] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:07] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:08] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:10] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:11] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:13] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:14] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:16] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:17] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:19] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:19] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:22] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:23] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:25] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:25] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:28] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:28] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:30] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:31] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:33] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:34] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:36] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:36] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:39] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:40] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:42] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:43] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:45] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:45] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:49] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:49] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:51] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:52] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:54] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:55] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:57] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:49:58] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:00] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:00] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:03] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:03] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:06] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:06] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:09] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:09] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:11] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:12] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:14] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:15] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:17] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:18] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:20] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:21] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:23] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:23] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:26] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:27] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:29] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:29] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:32] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:32] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:35] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:36] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:38] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:39] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:41] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:41] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:44] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:44] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:47] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:48] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:51] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:51] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:54] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:54] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:57] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:50:57] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:00] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:00] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:02] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:03] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:05] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:06] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:08] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:09] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+"""Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+"""Extract workflow facts from the current Python LangGraph definition.
+
+This is the *extraction* half of the one-time migration aid.  It reads
+"""Review a candid
+[2026-12-12 16:51:09] [WORKER] Attempt 1 completed for 'task_11'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+The docs already exist and are extensive. Let me check git status and history to understand what's already been done vs. what this task needs.
+No git diff produced.
+[2026-12-12 16:51:09] [WORKER] Starting work on 'task_11' (Attempt 2). Worktree: /home/pdavis/dev/agentic/worktrees/task_11.
+Prior Feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 16:51:10] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_11
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 21:45 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 21:45 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 21:45 .env.example
+-rw-rw-r--  1 agent agent    56 Dec 12 21:45 .git
+-rw-rw-r--  1 agent agent   349 Dec
+[2026-12-12 16:51:10] [WORKER] [Tool Call 1] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 16:51:12] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/ui_validation.py
+./.shared_orchestrator/dag_schema/prompts.py
+./.shared_orchestrator/dag_schema/__init__.py
+./.shared_orchestrator/dag_schema/compiler.py
+./.shared_orchestrator/dag_schema/ui_verbs.py
+./.shared_orchestrator/dag_schema/verbs.py
+./.shared_orche
+[2026-12-12 16:51:13] [WORKER] [Tool Call 3] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 16:51:13] [WORKER] [Tool Call 3] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 16:51:15] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+On branch task/task_11
+nothing to commit, working tree clean
+---LOG---
+3dc1d38 chore(plan): start task 'task_11'
+7c5bd84 Merge task/task_10 into main
+e090dba chore(plan): pre-merge state for 'task_10'
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+194c352
+[2026-12-12 16:51:17] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+87 docs/android.AGENTS.md
+  761 docs/dag_schema.md
+   93 docs/firebase.AGENTS.md
+   58 docs/frontend.md
+  264 docs/frontend_contract.md
+   90 docs/pdm.AGENTS.md
+    0 docs/rust.md
+  126 docs/migration/llm_conversion_prompt.md
+  292 docs/migration/verbs.md
+ 1771 total
+---
+# Frontend-editable
+[2026-12-12 16:51:19] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+---VERBS---
+"""Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+V
+[2026-12-12 16:51:20] [WORKER] [Tool Call 7] read_file -> # Agentic
+
+An agentic orchestration wrapper for **multi-agent, multi-project workflows**.
+
+This repository manages automated software engineering across multiple sub-projects (`./projects/*`). An orchestrator drives execution 100% serially through a bespoke JSON-based plan and task graph, delegating
+[2026-12-12 16:51:20] [WORKER] [Tool Call 7] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 16:51:22] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+pytest
+python
+python3
+python3.14
+---
+groomer ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+
+EXIT CODE: 0
+[2026-12-12 16:51:24] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+---CONTEXT---
+"""Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md``
+[2026-12-12 16:51:27] [WORKER] [Tool Call 10] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema implementation and existing docs to find gaps
+  verify. [~] (in_progress) Verify docs accuracy against code (blob source, state_inputs, curate_memories, etc.)
+  fix-context. [ ] (pending) Update docs/dag_schema.md §4 context injection
+[2026-12-12 16:51:27] [WORKER] [Tool Call 10] read_file ->     value: str
+    label: Optional[str] = None
+    origin: Optional[str] = None  # file path, state key or blob name
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "role": self.role,
+            "source": self.source,
+            "value": self.value,
+            "label": self
+[2026-12-12 16:51:28] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+77:    """Return the ``args.state_inputs`` slices read from the runtime state.
+79:    ``state_inputs`` is a list of state keys (or ``{"label": "state_key"}``
+83:    raw = invocation.arg("state_inputs") or ()
+110:def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
+118:    ``promp
+[2026-12-12 16:51:32] [WORKER] [Tool Call 12] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_11/docs/dag_schema.md'.
+[2026-12-12 16:51:35] [WORKER] [Tool Call 13] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_11/docs/dag_schema.md'.
+[2026-12-12 16:51:36] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+14:``blob``
+15:    A named runtime payload resolved from the ``context_blobs`` mapping passed
+17:    caller hand *any* extra file or blob (``soul.md``, ``skills.md``, a task
+23:unknown blob is an error unless ``optional: true``.
+59:    source: str  # "file" | "text" | "state_key" | "blob"
+62
+[2026-12-12 16:51:38] [WORKER] [Tool Call 15] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema implementation and existing docs to find gaps
+  verify. [x] (completed) Verify docs accuracy against code (blob source, state_inputs, curate_memories, etc.)
+  fix-context. [x] (completed) Update docs/dag_schema.md §4 context injection
+[2026-12-12 16:51:49] [WORKER] [Tool Call 16] write_file -> Successfully wrote 12119 characters to '/home/pdavis/dev/agentic/worktrees/task_11/docs/dag_schema_quickstart.md'.
+[2026-12-12 16:51:51] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+117:class PredicateRegistry:
+127:    def register(self, name: str, fn: PredicateFn) -> None:
+134:    def register_many(self, mapping: Mapping[str, PredicateFn]) -> None:
+---EXPORTS---
+13:    from dag_schema import load_dag, load_dag_with_layout
+15:    dag = load_dag("pipelines/orchestrator.y
+[2026-12-12 16:51:53] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+pred: yes
+route: approved
+ui keys: ['execution', 'layout', 'schema_version', 'ui_schema_version']
+planner layout: {'x': 560.0, 'y': 120.0, 'width': None, 'height': None, 'group': 'execution', 'collapsed': False, 'color': None}
+Traceback (most recent call last):
+  File "<string>", line 14, in
+[2026-12-12 16:51:55] [WORKER] [Tool Call 19] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_11/docs/dag_schema_quickstart.md'.
+[2026-12-12 16:51:57] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+roundtrip ok: True
+
+EXIT CODE: 0
+[2026-12-12 16:52:00] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+Review of /home/pdavis/dev/agentic/worktrees/task_11/pipelines/orchestrator.yaml:
+[info] ok: candidate parses, validates, matches the workflow and compiles
+EXIT=0
+
+EXIT CODE: 0
+[2026-12-12 16:52:03] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+compiled nodes: ('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+custom registered ok
+
+EXIT CODE: 0
+[2026-12-12 16:52:06] [WORKER] [Tool Call 23] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_11/README.md'.
+[2026-12-12 16:52:07] [WORKER] [Tool Call 24] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema implementation and existing docs to find gaps
+  verify. [x] (completed) Verify docs accuracy against code (blob source, state_inputs, curate_memories, etc.)
+  fix-context. [x] (completed) Update docs/dag_schema.md §4 context injection
+[2026-12-12 16:52:11] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+........................................................................ [ 72%]
+...........................                                              [100%]
+99 passed in 1.42s
+
+EXIT CODE: 0
+[2026-12-12 16:52:21] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+inv = make_invocation(
+            verb="memory_lookup",
+            args={"top_k": 3},
+            state={"current_task": {"id": "t1"}},
+            services={"memory": memory},
+        )
+        result = handle_memory_lookup(inv)
+        assert result.update["retrieved_memories"] == memory
+[2026-12-12 16:52:25] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+Saved working directory and index state WIP on task/task_11: 3dc1d38 chore(plan): start task 'task_11'
+
+tests/test_dag_schema_handlers.py:123: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory
+[2026-12-12 16:52:27] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+=== Requirement coverage in quickstart ===
+14:## 0. The 60-second mental model
+21:* `edges` — unconditional "always go here next" transitions;
+22:* `conditionals` — "go here depending on state" transitions;
+38:## 1. Schema fields at a glance
+62:| `edges` | no | unconditional transitions |
+63
+[2026-12-12 16:52:29] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+13:## 1. Document shape
+136:## 3. Edges and conditional transitions
+150:### 3.2 Conditional transitions — the pinned decision
+271:## 4. Node arguments and context injection
+464:### 8a.1 The uniform handler signature
+501:### 8a.3 Extra context injection
+517:### 8a.4 Registering custom nodes
+5
+[2026-12-12 16:52:30] [WORKER] [Tool Call 29] git_diff -> diff --git a/README.md b/README.md
+index 02d978d..072a0f1 100644
+--- a/README.md
++++ b/README.md
+@@ -91,6 +91,27 @@ flowchart TD
+    - Coordinates the lifecycle: task selection, workspace provisioning, worker assignment, testing/review, and status reconciliation.
+    - Role prompts and operational s
+[2026-12-12 16:52:32] [WORKER] [Tool Call 30] read_file -> 
+def _state_slices(invocation: NodeInvocation) -> Dict[str, Any]:
+    """Return the ``args.state_inputs`` slices read from the runtime state.
+
+    ``state_inputs`` is a list of state keys (or ``{"label": "state_key"}``
+    mappings) that a generic node wants rendered into its prompt.  This is how
+[2026-12-12 16:52:33] [WORKER] [Tool Call 31] read_file -> 
+## 5. How do I write a condition?
+
+A `conditionals:` entry routes out of a node based on state. The `condition:`
+field is **auto-detected** as either a *named predicate* or a small
+*expression string*.
+
+### 5a. Named predicate (recommended)
+
+```yaml
+conditionals:
+  - from: reviewer
+    condition: r
+[2026-12-12 16:52:35] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+registered: yes
+route: approved
+
+EXIT CODE: 0
+[2026-12-12 16:52:37] [WORKER] [Tool Call 33] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema implementation and existing docs to find gaps
+  verify. [x] (completed) Verify docs accuracy against code (blob source, state_inputs, curate_memories, etc.)
+  fix-context. [x] (completed) Update docs/dag_schema.md §4 context injection
+[2026-12-12 16:52:37] [WORKER] [Tool Call 33] git_commit -> Successfully committed: [task/task_11 723e657] docs(dag_schema): add contributor quickstart and fix context/verb reference
+ 3 files changed, 401 insertions(+), 8 deletions(-)
+ create mode 100644 docs/dag_schema_quickstart.md
+[2026-12-12 16:52:39] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+723e657 docs(dag_schema): add contributor quickstart and fix context/verb reference
+
+EXIT CODE: 0
+[2026-12-12 16:52:41] [WORKER] Attempt 2 completed for 'task_11'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+Let me explore the existing dag_schema implementation to document it accurately.
+
+There's already a `docs/dag_schema.md`. Let me read it and the key source files.
+
+The docs already exist and are quite comprehensive. Let me check g
+Diff:
+diff --git a/README.md b/README.md
+index 02d978d..072a0f1 100644
+--- a/README.md
++++ b/README.md
+@@ -91,6 +91,27 @@ flowchart TD
+    - Coordinates the lifecycle: task selection, workspace provisioning, worker assignment, testing/review, and status reconciliation.
+    - Role prompts and operational specifications live in [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles/).
+ 
++### Declarative Pipeline (YAML DAG)
++
++The execution workflow is defined declaratively in
++[`pipelines/orchestrator.yaml`](pipelines/orchestrator.yaml) and compiled into a
++LangGraph `StateGraph` by the `dag_schema` package
++([`.shared_orchestrator/dag_schema/`](.shared_orchestrator/dag_schema/)). To add
++or edit a pipeline you edit YAML — not graph-wiring Python.
++
++| Document | Read it for |
++|----------|-------------|
++| [`docs/dag_schema_quickstart.md`](docs/dag_schema_quickstart.md) | **Start here.** Task-oriented guide: add a node, add a verb/custom node, write conditions, inject context, UI vs runtime metadata. |
++| [`docs/dag_schema.md`](docs/dag_schema.md) | Full schema field reference, execution contract, compiler, validation errors. |
++| [`docs/frontend_contract.md`](docs/frontend_contract.md) | Frontend-editable JSON contract and backend save rules. |
++| [`docs/migration/llm_conversion_prompt.md`](docs/migration/llm_conversion_prompt.md) | One-time LLM-assisted conversion process. |
++
++```bash
++# Validate a pipeline edit (no side effects, no LLM needed):
++PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
++    pipelines/orchestrator.yaml
++```
++
+ 2. **Project Repositories (`projects/*`)**:
+    - Each subfolder under `projects/` represents an independent project (e.g., [`projects/parade`](file:///home/pdavis/dev/agentic/projects/parade), [`projects/android_sensor`](file:///home/pdavis/dev/agentic/projects/android_sensor), [`projects/options`](file:///home/pdavis/dev/agentic/projects/options)).
+    - Projects maintain their own tech stack, tests, dependencies, and configuration.
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index f79537a..96fae05 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -77,15 +77,28 @@ small closed set; anything else must be a custom node.
+ 
+ | verb             | purpose | required `args` | optional `args` |
+ |------------------|---------|-----------------|-----------------|
+-| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools` |
++| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
+ | `memory_lookup`  | retrieve relevant memories for the current task into state | – | `top_k`, `min_similarity`, `project`, `output_state_key` |
+ | `sql_query`      | run a SQL statement against the orchestrator SQLite store | `statement` | `mode` (`read`/`write`), `params`, `output_state_key` |
+-| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure` |
+-| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked` |
++| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure`, `prompt_template`, `state_inputs` |
++| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked`, `prompt_template`, `state_inputs` |
+ | `route`          | pure routing node, no side effects | – | – |
+ | `human_review`   | human-in-the-loop interrupt | – | `report_state_key`, `approve_state_key` |
+ | `skill_lookup`   | infer curated skills for the current task into state | – | `skills_dir`, `output_state_key` |
+ 
++Two optional args deserve a note because they are how a *single* generic verb
++covers several legacy nodes:
++
++* **`state_inputs`** — a list of state keys (or `{"label": "state_key"}` pairs)
++  whose values are appended to the rendered prompt as labelled context blocks.
++  This is how `code_writer` and `reviewer` receive the task brief without a
++  dedicated Python prompt builder.
++* **`curate_memories` / `source_state_key`** — when `curate_memories: true`,
++  `llm_prompt` parses `[MEMORY]` candidates out of the state key named by
++  `source_state_key` (default `validation_output`) and reconciles them against
++  the memory store. This is what lets the `memory_agent` node be a plain
++  `llm_prompt` instead of a bespoke custom node.
++
+ The machine-readable contract (inputs, outputs, required/optional args) is
+ exposed by `dag_schema.verbs.verb_catalogue()` and enforced by the validator:
+ unknown verbs and unknown/missing `args` keys are rejected.
+@@ -271,13 +284,31 @@ context:
+   - state_key: memory_context                         # read from runtime state
+     role: memory
+     optional: true
++  - blob: soul                                        # named runtime payload
++    role: soul
++    optional: true
+ ```
+ 
+-Exactly one of `file`, `text` or `state_key` must be set per entry. `role`
+-labels the payload for the prompt builder; `optional: true` means a missing
+-file/state key is not an error. This is how `soul.md`, `skills.md`, role
+-prompts, memory blocks and reviewer feedback reach a node without hard-coding
+-them in Python.
++Exactly one of `file`, `text`, `state_key` or `blob` must be set per entry:
++
++| source      | resolves to |
++|-------------|-------------|
++| `file`      | the file's contents, read relative to the repo root (`soul.md`, `skills.md`, role prompts, `AGENTS.md`, ...) |
++| `text`      | the literal string |
++| `state_key` | the value of that key in the runtime state (lists are newline-joined) |
++| `blob`      | a named payload from the `context_blobs` service — the escape hatch for handing a generic node an arbitrary file/blob *without editing the YAML* |
++
++`role` labels the payload for the prompt builder (`system_prompt`,
++`instructions`, `skill`, `soul`, `memory`, `feedback`, `diff`, `validation`,
++`context`); `optional: true` means a missing file/state key/blob is not an
++error. This is how `soul.md`, `skills.md`, role prompts, memory blocks and
++reviewer feedback reach a node without hard-coding them in Python.
++
++The resolved bundle is a `NodeContext` (see §8a.3) exposing `by_role()`,
++`system_blocks()`, `user_blocks()`, `get(label)` and `render()`. A caller can
++also append extra entries at compile time via `context_payloads` (§8b.4) — the
++same `ContextInjection` type, so `blob`/`file`/`text`/`state_key` all work
++there too.
+ 
+ ---
+ 
+diff --git a/docs/dag_schema_quickstart.md b/docs/dag_schema_quickstart.md
+new file mode 100644
+index 0000000..34a1459
+--- /dev/null
++++ b/docs/dag_schema_quickstart.md
+@@ -0,0 +1,341 @@
++# DAG Pipeline Quickstart (for contributors)
++
++This is the task-oriented companion to the full reference in
++[`dag_schema.md`](dag_schema.md). Read this first if you want to **edit or add
++a pipeline** without reading the implementation. Every section answers a
++"how do I…" question and links to the reference for the exhaustive detail.
++
++The canonical pipeline lives at
++[`pipelines/orchestrator.yaml`](../pipelines/orchestrator.yaml); it is the
++worked example referenced throughout.
++
++---
++
++## 0. The 60-second mental model
++
++A pipeline is **one YAML document**. It has:
++
++* `graph` — execution metadata (id, checkpointer, interactive, …);
++* `entrypoint` — the node the run starts at;
++* `nodes` — what runs (each is a **generic verb** or a **custom node**);
++* `edges` — unconditional "always go here next" transitions;
++* `conditionals` — "go here depending on state" transitions;
++* `terminal_states` — node ids that end the run;
++* `layout` — **cosmetic only**, never executed.
++
++The runtime parses the YAML into a normalized `Dag`, validates it, and compiles
++it into a LangGraph `StateGraph`. You never write graph-wiring Python to add a
++pipeline — you edit YAML.
++
++```bash
++# Validate a pipeline (no side effects, no LLM needed):
++PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
++    pipelines/orchestrator.yaml
++```
++
++---
++
++## 1. Schema fields at a glance
++
++Full field tables are in [`dag_schema.md` §1–§6](dag_schema.md#1-document-shape).
++The minimum viable document is:
++
++```yaml
++schema_version: 1
++graph:
++  id: my_pipeline
++entrypoint: start
++nodes:
++  - id: start
++    verb: llm_prompt
++    args: {role: planner}
++edges:
++  - {from: start, to: __end__}
++```
++
++| block | required | what it controls |
++|-------|----------|------------------|
++| `schema_version` | yes | must be `1` (see `SUPPORTED_SCHEMA_VERSIONS`) |
++| `graph` | yes | execution metadata; `graph.metadata.allow_cycles: true` permits loops |
++| `entrypoint` | yes | first node id |
++| `nodes` | yes | list of node definitions |
++| `edges` | no | unconditional transitions |
++| `conditionals` | no | conditional transitions |
++| `terminal_states` | no | node ids that end the run (`__end__` is always terminal) |
++| `layout` | no | UI coordinates/styling — stripped before execution |
++
++Unknown keys at any level are **rejected**, so a typo fails loudly instead of
++being silently ignored.
++
++---
++
++## 2. How do I add a node?
++
++Pick the smallest thing that works:
++
++1. **Reuse a generic verb** (preferred). Most nodes are just a verb plus a
++   `context:` payload and a few `args:`. See §3.
++2. **Register a custom node** only when the behaviour is genuinely
++   special-purpose (multi-step plan mutation, atomic task selection, …). See §4.
++
++A node declares **exactly one** of `verb:` or `custom:`:
++
++```yaml
++- id: code_writer
++  verb: workspace_edit          # generic
++  args: {preserve_on_failure: true}
++  context:
++    - {file: .shared_orchestrator/roles/code-writer.md, role: system_prompt}
++```
++
++---
++
++## 3. How do I add a new generic verb?
++
++Only add a verb when the behaviour is **reusable across nodes**. If it is a
++one-off, make it a custom node instead (§4).
++
++1. **Declare the contract** in `.shared_orchestrator/dag_schema/verbs.py`:
++   * add the name + description to `VERB_DESCRIPTIONS`;
++   * add required keys to `VERB_REQUIRED_ARGS`;
++   * add optional keys (with defaults) to `VERB_OPTIONAL_ARGS`;
++   * add the state keys it reads to `VERB_INPUTS` and writes to `VERB_OUTPUTS`.
++2. **Implement the handler** in `.shared_orchestrator/dag_schema/handlers.py`:
++
++   ```python
++   def handle_my_verb(invocation: NodeInvocation) -> NodeResult:
++       # invocation.args, invocation.state, invocation.context, invocation.services
++       return NodeResult(update={"some_state_key": value}, logs=["did the thing"])
++   ```
++
++   and register it in `builtin_handlers()`.
++3. **Test it** in `tests/test_dag_schema_verbs.py` (contract) and
++   `tests/test_dag_schema_handlers.py` (behaviour).
++
++The validator now accepts `verb: my_verb` and enforces its `args` contract
++automatically. The handler signature is uniform — see
++[`dag_schema.md` §8a.1](dag_schema.md#8a1-the-uniform-handler-signature).
++
++---
++
++## 4. How do I add a custom node?
++
++Use a custom node when no generic verb fits (e.g. the `groomer` and `planner`
++nodes, which mutate the plan store as a multi-step transition).
++
++1. **Register a `CustomNodeSpec`** with the runtime:
++
++   ```python
++   from dag_schema import CustomNodeSpec, NodeResult
++
++   contract.register_custom_node(
++       CustomNodeSpec(
++           name="my_node",
++           callable_path="nodes.my_module:my_node_exec",  # or "" + handler=
++           inputs=("current_task",),
++           outputs=("my_output",),
++       ),
++       handler=lambda inv: NodeResult(update={"my_output": ...}),
++   )
++   ```
++
++   `callable_path` is a dotted `module:attr` path (imported lazily) or empty
++   when you pass `handler=` directly.
++2. **Reference it from YAML** with `custom: my_node`.
++3. **Pass the registry to the loader** so unknown names are rejected early:
++
++   ```python
++   dag = load_dag("pipelines/orchestrator.yaml",
++                  registry=default_predicate_registry(),
++                  custom_nodes=contract.custom_nodes,
++                  allow_cycles=True)
++   ```
++
++`build_default_contract()` pre-registers the orchestrator's custom nodes
++(`groomer`, `planner`, `memory_agent`). See
++[`dag_schema.md` §8a.4–§8a.5](dag_schema.md#8a4-registering-custom-nodes) for
++which nodes stay custom and why.
++
++---
++
++## 5. How do I write a condition?
++
++A `conditionals:` entry routes out of a node based on state. The `condition:`
++field is **auto-detected** as either a *named predicate* or a small
++*expression string*.
++
++### 5a. Named predicate (recommended)
++
++```yaml
++conditionals:
++  - from: reviewer
++    condition: review_outcome          # a registered predicate
++    routes:
++      approved: planner
++      rejected: code_writer
++      blocked: __end__
++    default: __end__
++```
++
++A condition is treated as a **named predicate** when it matches
++`^[A-Za-z_][A-Za-z0-9_]*$` and is not a reserved literal (`true`/`false`/`none`).
++Predicates are `state -> route_key` callables registered in a
++`PredicateRegistry`; unknown names are validation errors. The default registry
++ships `review_approved`, `review_rejected`, `review_blocked`, `review_outcome`,
++`has_current_task`, `plan_exhausted`, `groomer_approved` (full table in
++[`dag_schema.md` §3.2](dag_schema.md#32-conditional-transitions--the-pinned-decision)).
++
++To add a predicate:
++
++```python
++from dag_schema import PredicateRegistry
++
++registry = PredicateRegistry()
++registry.register("my_predicate", lambda state: "yes" if state.get("x") else "no")
++```
++
++### 5b. Expression string (simple local checks)
++
++```yaml
++conditionals:
++  - from: reviewer
++    condition: "review_status == 'APPROVED'"
++    routes:
++      "true": planner
++      "false": code_writer
++    default: __end__
++```
++
++Expressions are parsed with `ast` and evaluated against the state with a strict
++allow-list: comparisons, `and`/`or`/`not`, literals, bare state names and
++`state.get(key[, default])`. Attribute access, other calls, lambdas,
++comprehensions and imports are rejected. Expression conditions return the route
++keys `"true"` / `"false"`.
++
++### 5c. Route resolution rules
++
++* `routes` maps a route key → target node id (or `END`).
++* Route keys are normalized (`True`/`"yes"` → `"true"`).
++* If a predicate returns a key not in `routes`, the transition's `default` is
++  used; with no `default`, the run ends.
++
++You can evaluate routing without building a graph:
++
++```python
++from dag_schema import default_predicate_registry
++from dag_schema.routing import route, resolve_route, RoutingRule
++
++route("review_outcome", {"review_status": "APPROVED"}, default_predicate_registry())
++# -> "approved"
++```
++
++---
++
++## 6. How does extra context injection work?
++
++`context:` on a node declares extra payloads injected into that node's
++prompt/execution. Each entry resolves **exactly one** source:
++
++```yaml
++context:
++  - {file: .shared_orchestrator/roles/code-writer.md, role: system_prompt}
++  - {file: AGENTS.md, role: instructions}
++  - {text: "Free-form block", role: context}
++  - {state_key: memory_context, role: memory, optional: true}
++  - {blob: soul, role: soul, optional: true}
++```
++
++| source | resolves to |
++|--------|-------------|
++| `file` | file contents, relative to the repo root (`soul.md`, `skills.md`, role prompts, `AGENTS.md`) |
++| `text` | the literal string |
++| `state_key` | the value of that key in runtime state (lists newline-joined) |
++| `blob` | a named payload from the `context_blobs` service — inject arbitrary files/blobs **without editing the YAML** |
++
++`role:` labels the payload (`system_prompt`, `instructions`, `skill`, `soul`,
++`memory`, `feedback`, `diff`, `validation`, `context`); `optional: true` makes a
++missing file/state key/blob resolve to empty instead of raising.
++
++This is the mechanism that lets one generic verb replace several legacy nodes:
++the difference between a "coder" node and a "reviewer" node is the `context:`
++payload and `args:`, not the Python code.
++
++**Injecting context at runtime** (without editing YAML) uses the same
++`ContextInjection` type via `context_payloads`:
++
++```python
++from dag_schema import ContextInjection, compile_dag
++
++compiled = compile_dag(
++    dag,
++    context_payloads={
++        "planner": [ContextInjection(file="soul.md", role="soul", optional=True)],
++    },
++)
++```
++
++See [`dag_schema.md` §4 and §8a.3](dag_schema.md#4-node-arguments-and-context-injection).
++
++---
++
++## 7. UI metadata vs runtime metadata
++
++**Execution metadata** and **UI layout metadata** are kept strictly separate so
++that moving a node on a canvas can never change runtime behaviour.
++
++| lives in | example keys | executed? |
++|----------|--------------|-----------|
++| `graph`, `nodes[].verb/custom/args/context/retry/timeout`, `edges`, `conditionals`, `terminal_states` | `checkpointer`, `interactive`, `condition`, `routes` | **yes** |
++| top-level `layout` | `viewport`, `groups`, `nodes[].x/y`, `edges[].style/color` | **no** |
++
++* `dag_schema.loader.build_dag()` **strips** `layout` before producing the
++  normalized `Dag`, so execution semantics cannot depend on coordinates.
++* The frontend editor never edits YAML directly. `dag_schema.ui` projects the
++  document into a two-block JSON envelope — `execution` (YAML minus `layout`)
++  and `layout` (cosmetic only) — and `dag_schema.ui_validation` applies the
++  backend save rules. The round trip `YAML → UI JSON → YAML` preserves
++  execution semantics exactly.
++
++```python
++from dag_schema import (
++    build_ui_document, load_ui_document, ui_document_to_yaml_doc,
++    default_predicate_registry, orchestrator_custom_nodes,
++)
++
++ui = build_ui_document(raw_doc)      # {"execution": {...}, "layout": {...}}
++ui.node("planner").layout            # {"x": 560.0, "y": 120.0, ...}
++saved = load_ui_document(             # validates the frontend save payload
++    ui.to_dict(),
++    registry=default_predicate_registry(),
++    custom_nodes=orchestrator_custom_nodes(),
++)
++yaml_doc = ui_document_to_yaml_doc(saved)  # canonical YAML to persist
++```
++
++Full JSON shape and validation rules: [`frontend_contract.md`](frontend_contract.md).
++
++---
++
++## 8. Common tasks cheat-sheet
++
++| I want to… | Do this |
++|------------|---------|
++| add a step that calls an LLM | add a node with `verb: llm_prompt` + a `context:` role prompt |
++| give a node the task brief / memory / feedback | add `state_key:` context entries |
++| branch on review outcome | add a `conditionals:` entry with `condition: review_outcome` |
++| loop back for a retry | add a route back to the earlier node and set `graph.metadata.allow_cycles: true` |
++| end the run | route to `__end__` or list the node in `terminal_states` |
++| move a node on the canvas | edit only the `layout:` block |
++| validate my edit | `python -m dag_schema.migration.cli check pipelines/orchestrator.yaml` |
++
++---
++
++## 9. Where to go next
++
++* [`dag_schema.md`](dag_schema.md) — full field reference, execution contract,
++  compiler, validation errors.
++* [`frontend_contract.md`](frontend_contract.md) — UI JSON shape and save rules.
++* [`migration/llm_conversion_prompt.md`](migration/llm_conversion_prompt.md) —
++  the one-time LLM-assisted conversion process.
++* [`migration/verbs.md`](migration/verbs.md) — the minimal verb set derived from
++  the legacy graph.
+[2026-12-12 16:52:41] [WORKER] [MEMORY] {"content": "dag_schema.load_ui_document() raises UiValidationError with 'Unknown predicate' unless called with registry=default_predicate_registry() and custom_nodes=orchestrator_custom_nodes(); the bare ui.to_dict() round-trip is not self-validating.", "category": "gotcha", "summary": "load_ui_document requires registry and custom_nodes", "tags": ["dag_schema", "ui", "validation"], "scope": "project", "metadata": {}}
+[2026-12-12 16:52:41] [WORKER] [MEMORY] {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline (asserts 'use pytest' in memory_context but format_memories_for_prompt renders the 'content' field); it is unrelated to documentation changes.", "category": "test", "summary": "Pre-existing handler test failure on baseline", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}

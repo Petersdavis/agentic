@@ -4601,3 +4601,13 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 16:39:12] [ORCHESTRATOR] [Skill Suggestions] Task 'task_10': suggested [css-frontend] — css-frontend (score=4, signals=keyword:styling,keyword:frontend)
 [2026-12-12 16:45:38] [ORCHESTRATOR] Reviewer evaluating 'task_10' (Attempt 1).
 [2026-12-12 16:45:41] [ORCHESTRATOR] Task 'task_10' APPROVED and merged into 'main'.
+[2026-12-12 16:45:41] [ORCHESTRATOR] Retrieved 5 relevant memory item(s) for task 'task_11'.
+[2026-12-12 16:45:41] [ORCHESTRATOR] Assigned task 'task_11' (Documentation and examples) on branch 'task/task_11'.
+[2026-12-12 16:45:41] [ORCHESTRATOR] [Skill Suggestions] Task 'task_11': none matched from local curated skills.
+[2026-12-12 16:51:09] [ORCHESTRATOR] Reviewer evaluating 'task_11' (Attempt 1).
+[2026-12-12 16:51:09] [ORCHESTRATOR] Task 'task_11' REJECTED on attempt 1. Rework feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 16:52:41] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_11': {"content": "dag_schema.load_ui_document() raises UiValidationError with 'Unknown predicate' unless called with registry=default_predicate_registry() and custom_nodes=orchestrator_custom_nodes(); the bare ui.to_dict() round-trip is not self-validating.", "category": "gotcha", "summary": "load_ui_document requires registry and custom_nodes", "tags": ["dag_schema", "ui", "validation"], "scope": "project", "metadata": {}}
+[2026-12-12 16:52:41] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_11': {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline (asserts 'use pytest' in memory_context but format_memories_for_prompt renders the 'content' field); it is unrelated to documentation changes.", "category": "test", "summary": "Pre-existing handler test failure on baseline", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}
+[2026-12-12 16:52:47] [ORCHESTRATOR] [Memory Agent] Processed 2 discovery item(s): CREATE:11a49d5a-559d-42b7-9f9e-d049de2ce449(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v6)
+[2026-12-12 16:52:47] [ORCHESTRATOR] Reviewer evaluating 'task_11' (Attempt 2).
