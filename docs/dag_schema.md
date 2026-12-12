@@ -636,3 +636,71 @@ A node whose only outgoing transition targets `END`, or that is listed in
 `terminal_states` / marked `terminal: true`, is not reported as a dead end.
 `dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
 the entrypoint (following both edges and conditional routes).
+
+---
+
+## 11. One-time LLM-assisted migration aid
+
+`pipelines/orchestrator.yaml` was bootstrapped from the Python workflow with a
+**one-time** LLM-assisted conversion. There is deliberately **no permanent
+`graph.py → YAML` exporter**: the YAML is the source of truth and is edited by
+hand (or by the UI) from here on.
+
+The aid lives in `.shared_orchestrator/dag_schema/migration/` and is *not* part
+of the runtime:
+
+| module | purpose |
+|---|---|
+| `workflow_source` | extract workflow facts (nodes, edges, conditional routes, entrypoint) from `graph.py` with `ast` — the module is parsed, never imported |
+| `prompt` | render the LLM conversion prompt from the live schema catalogue + the extracted facts |
+| `review` | parse, validate, parity-check and compile-dry-run a candidate YAML |
+| `cli` | `python -m dag_schema.migration.cli {prompt,review,check}` |
+
+### 11.1 Process
+
+```bash
+# 1. Render the conversion prompt from the current Python workflow.
+PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli prompt \
+    --out /tmp/orchestrator_conversion_prompt.md
+
+# 2. Paste the prompt into an LLM and save the reply verbatim.
+$EDITOR /tmp/orchestrator.candidate.yaml
+
+# 3. Review: parse + validate + parity + compile dry run.
+PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli review \
+    --candidate /tmp/orchestrator.candidate.yaml
+
+# 4. Validate an existing pipeline without a parity check.
+PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
+    pipelines/orchestrator.yaml
+```
+
+`review` exits non-zero when any error is found, so it can gate a commit.
+
+### 11.2 What the review enforces
+
+| check | finding codes |
+|---|---|
+| YAML parses | `yaml_parse` |
+| `validate_dag_document()` has no errors | `schema_error` (warnings → `schema_warning`) |
+| nodes / edges / routes / entrypoint match the extracted facts | `missing_node`, `extra_node`, `missing_edge`, `extra_edge`, `route_mismatch`, `entrypoint_mismatch` |
+| the document compiles into a LangGraph `StateGraph` with a stub contract | `compile_error` |
+
+The LLM output is never trusted: it must pass all four checks. The full
+process, including the manual review checklist, is documented in
+[`docs/migration/llm_conversion_prompt.md`](migration/llm_conversion_prompt.md);
+the comparable conditional-routing schemas and the minimal verb set derived
+from the current graph are in [`docs/migration/verbs.md`](migration/verbs.md).
+
+### 11.3 Python API
+
+```python
+from dag_schema.migration import (
+    extract_workflow_facts, build_conversion_prompt, review_candidate,
+)
+
+facts = extract_workflow_facts(".shared_orchestrator/graph.py", repo_root=".")
+prompt = build_conversion_prompt(facts)          # deterministic
+report = review_candidate("pipelines/orchestrator.yaml", facts=facts)
+assert report.ok, report.format()
+```
