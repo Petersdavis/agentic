@@ -4584,3 +4584,4 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 15:59:53] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_8': {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline because it asserts on a memory 'summary' field while memory.format_memories_for_prompt renders the 'content' field.", "category": "test", "summary": "Pre-existing failing test in test_dag_schema_handlers", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}
 [2026-12-12 16:00:02] [ORCHESTRATOR] [Memory Agent] Processed 3 discovery item(s): CREATE:b74b07f9-5431-4ad7-9b2a-574d60853640(v1), CREATE:623af364-9f56-423e-8fd8-70761ae0b7e8(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v5)
 [2026-12-12 16:00:02] [ORCHESTRATOR] Reviewer evaluating 'task_8' (Attempt 3).
+[2026-12-12 16:00:04] [ORCHESTRATOR] Task 'task_8' APPROVED and merged into 'main'.
