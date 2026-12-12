@@ -8590,3 +8590,170 @@ index 0000000..dd55c26
 @@ -0,0 +1 @@
 +done!
 \ No newline at end of file
+[2026-12-12 15:07:45] [WORKER] Starting work on 'task_1' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_1.
+[2026-12-12 15:07:47] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_1
+total 180
+drwxrwxr-x 9 agent agent  4096 Dec 12 20:07 .
+drwxrwxr-x 3 agent agent  4096 Dec 12 20:07 ..
+-rw-rw-r-- 1 agent agent  1039 Dec 12 20:07 .env.example
+-rw-rw-r-- 1 agent agent    55 Dec 12 20:07 .git
+-rw-rw-r-- 1 agent agent   349 Dec 12 20:
+[2026-12-12 15:07:47] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 15:07:48] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 15:07:48] [WORKER] [Tool Call 2] list_directory -> nodes/
+roles/
+tools/
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+skills.py
+state.py
+store.py
+telemetry.py
+workspace.py
+tools/__init__.py
+tools/bash_tools.py
+tools/d
+[2026-12-12 15:07:49] [WORKER] [Tool Call 3] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__).resolve().p
+[2026-12-12 15:07:49] [WORKER] [Tool Call 3] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-12 15:07:50] [WORKER] [Tool Call 4] read_file -> """CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/main.py pro
+[2026-12-12 15:07:50] [WORKER] [Tool Call 4] list_directory -> android.AGENTS.md
+firebase.AGENTS.md
+frontend.md
+pdm.AGENTS.md
+rust.md
+[2026-12-12 15:07:50] [WORKER] [Tool Call 4] list_directory -> conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.py
+test_
+[2026-12-12 15:07:51] [WORKER] [Tool Call 5] read_file -> [project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-open
+[2026-12-12 15:07:51] [WORKER] [Tool Call 5] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-12 15:07:51] [WORKER] [Tool Call 5] read_file -> import subprocess
+import tempfile
+from pathlib import Path
+
+from graph import (
+    END,
+    OrchestratorEngine,
+    create_orchestrator_graph,
+    get_task_by_id,
+    should_continue_planner,
+    should_continue_reviewer,
+    update_task_progress,
+)
+from plan_store import PlanStore
+from workspace i
+[2026-12-12 15:07:53] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+8b92b1c chore(plan): start task 'task_1'
+f9b3c53 added Planning mode to the chart
+c53eef7 fixed mermaid chart
+cd50900 removed references to legacy jq system.  exclude project tests from agentic langgraph pytest
+30426fd migration to sqlite based orchestrator
+f39e19d initial skills
+ad34596 fix
+[2026-12-12 15:07:54] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+./dag_plan.md:1:# YAML DAG Migration Task Plan
+./dag_plan.md:7:- Use a YAML DAG as the canonical pipeline definition.
+./dag_plan.md:9:- Instead, use an LLM-assisted conversion step to translate the existing code-defined workflow into the initial YAML schema.
+./dag_plan.md:10:- Remove redunda
+[2026-12-12 15:07:56] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+341:    "pyyaml>=5.1",
+465:    "pyyaml<7.0.0,>=5.3.0",
+858:name = "pyyaml"
+864:    {file = "pyyaml-6.0.3-cp314-cp314-macosx_10_13_x86_64.whl", hash = "sha256:8d1fab6bb153a416f9aeb4b8763bc0f22a5586065f86f7664fc23339fc1c1fac"},
+865:    {file = "pyyaml-6.0.3-cp314-cp314-macosx_11_0_arm64.whl",
+[2026-12-12 15:07:56] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+"""Reviewer node execution logic."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from config import config
+from models import get_model_for_role, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+t

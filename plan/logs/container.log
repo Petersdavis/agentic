@@ -124,3 +124,327 @@ Exit Code: 0
 [2026-10-18 16:46:54] [CONTAINER] Image: agentic-pdm:latest
 Command: python -c "open('calc.txt', 'w').write(str(42 * 2))"
 Exit Code: 0
+[2026-12-12 15:07:47] [CONTAINER] Image: agentic-pdm:latest
+Command: pwd && ls -la
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_1
+total 180
+drwxrwxr-x 9 agent agent  4096 Dec 12 20:07 .
+drwxrwxr-x 3 agent agent  4096 Dec 12 20:07 ..
+-rw-rw-r-- 1 agent agent  1039 Dec 12 20:07 .env.example
+-rw-rw-r-- 1 agent agent    55 Dec 12 20:07 .git
+-rw-rw-r-- 1 agent agent   349 Dec 12 20:07 .gitignore
+-rw-rw-r-- 1 agent agent  1173 Dec 12 20:07 .roomodes
+drwxrwxr-x 5 agent agent  4096 Dec 12 20:07 .shared_orchestrator
+drwxrwxr-x 5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r-- 1 agent agent  4917 Dec 12 20:07 AGENTS.md
+-rw-rw-r-- 1 agent agent  6683 Dec 12 20:07 README.md
+-rw-rw-r-- 1 agent agent  8777 Dec 12 20:07 dag_plan.md
+drwxrwxr-x 6 agent agent  4096 Dec 12 20:07 docker
+drwxrwxr-x 2 agent agent  4096 Dec 12 20:07 docs
+-rw-rw-r-- 1 agent agent 94482 Dec 12 20:07 pdm.lock
+drwxrwxr-x 3 agent agent  4096 Dec 12 20:07 plan
+drwxrwxr-x 2 agent agent  4096 Dec 12 20:07 projects
+-rw-rw-r-- 1 agent agent   783 Dec 12 20:07 pyproject.toml
+drwxrwxr-x 2 agent agent  4096 Dec 12 20:07 tests
+[2026-12-12 15:07:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_1 && git log --oneline -8 && git status --short && ls .shared_orchestrator/nodes && head -60 .shared_orchestrator/nodes/planner.py
+Exit Code: 0
+STDOUT:
+8b92b1c chore(plan): start task 'task_1'
+f9b3c53 added Planning mode to the chart
+c53eef7 fixed mermaid chart
+cd50900 removed references to legacy jq system.  exclude project tests from agentic langgraph pytest
+30426fd migration to sqlite based orchestrator
+f39e19d initial skills
+ad34596 fixed bugs in circuitbreaker loop
+1dc4330 refactor to simplify orchestrator.
+__init__.py
+planner.py
+reviewer.py
+worker.py
+"""Planner node execution logic."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+try:
+    from memory import format_memories_for_prompt
+    from plan_manager import (
+        apply_proposed_plan,
+        load_plan_data,
+        read_task_spec,
+        update_task_scratch_notes,
+        update_task_status,
+        validate_and_repair_dependencies,
+    )
+    from skills import format_skill_suggestions_log, suggest_skills_for_task
+    from state import AgentState
+except ImportError:
+    from ..memory import format_memories_for_prompt
+    from ..plan_manager import (
+        apply_proposed_plan,
+        load_plan_data,
+        read_task_spec,
+        update_task_scratch_notes,
+        update_task_status,
+        validate_and_repair_dependencies,
+    )
+    from ..skills import format_skill_suggestions_log, suggest_skills_for_task
+    from ..state import AgentState
+from workspace import WorkspaceManager
+
+
+def planner_node_exec(
+    state: AgentState,
+    plan_id: str,
+    workspace_manager: WorkspaceManager,
+    telemetry: Optional[Any] = None,
+    memory_subsystem: Optional[Any] = None,
+    store: Optional[Any] = None,
+    skills_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Reads unified SQLite plan, applies approved changes, and selects the next pending task."""
+    initial_data = load_plan_data(plan_id, store=store)
+    if initial_data is None:
+        raise FileNotFoundError(
+            f"No plan '{plan_id}' found in SQLite store. Planner must initialize the plan."
+        )
+
+    target_task_ids: List[str] = list(state.get("target_task_ids") or [])
+
+    # Apply approved proposed plan if present
+    proposed_plan = state.get("proposed_plan")
+    if proposed_plan and not proposed_plan.get("applied"):
+        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
+        if target_task_ids and expanded:
+            expanded_targets: List[str] = []
+            for tid in target_task_ids:
+                expanded_targets.extend(expanded.get(tid, [tid]))
+[2026-12-12 15:07:54] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_1 && grep -rn "yaml" --include=*.py --include=*.toml --include=*.md -i . | grep -v ".venv" | head -30; echo ---; ls .venv/lib/*/site-packages | grep -i yaml
+Exit Code: 0
+STDOUT:
+./dag_plan.md:1:# YAML DAG Migration Task Plan
+./dag_plan.md:7:- Use a YAML DAG as the canonical pipeline definition.
+./dag_plan.md:9:- Instead, use an LLM-assisted conversion step to translate the existing code-defined workflow into the initial YAML schema.
+./dag_plan.md:10:- Remove redundant code as soon as the new YAML/compiler path is validated.
+./dag_plan.md:15:## Task 1 — Define the YAML DAG schema
+./dag_plan.md:19:- Define YAML structure for:
+./dag_plan.md:37:- A sample YAML file can describe the current orchestrator flow.
+./dag_plan.md:59:## Task 3 — Build a YAML parser and validator
+./dag_plan.md:60:**Goal:** Read YAML into a normalized in-memory DAG model.
+./dag_plan.md:63:- Add loader for YAML files.
+./dag_plan.md:70:- Valid YAML loads successfully.
+./dag_plan.md:71:- Invalid YAML produces actionable errors.
+./dag_plan.md:75:**Goal:** Compile YAML DAG into a LangGraph `StateGraph`.
+./dag_plan.md:89:- Current workflow can be recreated from YAML.
+./dag_plan.md:101:- Conditional edges are expressed in the YAML pipeline or a small routing registry.
+./dag_plan.md:117:## Task 7 — Convert the existing workflow into YAML with LLM assistance
+./dag_plan.md:121:- Create a prompt/process that has an LLM convert the current Python workflow into the YAML schema.
+./dag_plan.md:122:- Review the generated YAML manually or with validation.
+./dag_plan.md:127:- A valid initial YAML file exists for the current workflow.
+./dag_plan.md:145:- Tests fail if YAML and runtime behavior diverge.
+./dag_plan.md:149:**Goal:** Remove redundant legacy code once the YAML path is stable.
+./dag_plan.md:159:- The YAML/compiler path is the primary implementation.
+./dag_plan.md:165:- Define UI-facing JSON shape derived from the YAML schema.
+./dag_plan.md:188:1. Define YAML schema
+./dag_plan.md:193:6. Bootstrap the initial YAML with LLM-assisted conversion
+./dag_plan.md:202:- Use an LLM to translate the existing code path into the first YAML draft, then validate and refine it.
+./dag_plan.md:208:- LLM-assisted YAML bootstrap + cleanup: 1–3 days
+---
+_yaml
+pyyaml-6.0.3.dist-info
+yaml
+[2026-12-12 15:07:56] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_1 && grep -n "pyyaml\|PyYAML" pdm.lock | head; echo ---; .venv/bin/python -c "import yaml, sys; print(yaml.__version__, sys.version)"; echo ---; cat .gitignore
+Exit Code: 0
+STDOUT:
+341:    "pyyaml>=5.1",
+465:    "pyyaml<7.0.0,>=5.3.0",
+858:name = "pyyaml"
+864:    {file = "pyyaml-6.0.3-cp314-cp314-macosx_10_13_x86_64.whl", hash = "sha256:8d1fab6bb153a416f9aeb4b8763bc0f22a5586065f86f7664fc23339fc1c1fac"},
+865:    {file = "pyyaml-6.0.3-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:34d5fcd24b8445fadc33f9cf348c1047101756fd760b4dacb5c3e99755703310"},
+866:    {file = "pyyaml-6.0.3-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:501a031947e3a9025ed4405a168e6ef5ae3126c59f90ce0cd6f2bfc477be31b7"},
+867:    {file = "pyyaml-6.0.3-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:b3bc83488de33889877a0f2543ade9f70c67d66d9ebb4ac959502e12de895788"},
+868:    {file = "pyyaml-6.0.3-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5"},
+869:    {file = "pyyaml-6.0.3-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:7c6610def4f163542a622a73fb39f534f8c101d690126992300bf3207eab9764"},
+870:    {file = "pyyaml-6.0.3-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:5190d403f121660ce8d1d2c1bb2ef1bd05b5f68533fc5c2ea899bd15f4399b35"},
+---
+6.0.3 3.14.8 (main, Oct  6 2026, 01:59:23) [GCC 14.2.0]
+---
+projects/**
+!projects/AGENTS.md
+
+# Ephemeral git worktrees (created by the orchestrator inside the repo)
+worktrees/
+
+# Python / PDM
+.venv/
+__pycache__/
+*.py[cod]
+.pdm-python
+.pdm-build/
+*.egg-info/
+dist/
+build/
+
+# Environment and Secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases and WAL/SHM journals
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+[2026-12-12 15:07:56] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_1 && sed -n 1,80p .shared_orchestrator/nodes/reviewer.py; echo =====; sed -n 1,60p .shared_orchestrator/nodes/worker.py
+Exit Code: 0
+STDOUT:
+"""Reviewer node execution logic."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from config import config
+from models import get_model_for_role, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+    from feedback_parser import parse_test_diagnostics
+except ImportError:
+    from ..feedback_parser import parse_test_diagnostics
+
+try:
+    from circuit_breaker import write_circuit_breaker_issue
+    from plan_manager import read_task_spec, update_task_scratch_notes, update_task_status
+    from state import AgentState
+except ImportError:
+    from ..circuit_breaker import write_circuit_breaker_issue
+    from ..plan_manager import read_task_spec, update_task_scratch_notes, update_task_status
+    from ..state import AgentState
+
+
+def reviewer_node_exec(
+    state: AgentState,
+    repo_root: Path,
+    plan_id: str,
+    workspace_manager: WorkspaceManager,
+    validation_runner: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
+    store: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Inspects diff, verifies acceptance criteria, and enforces 3-attempt circuit breaker."""
+    task_id = state.get("current_task_id", "")
+    attempts = state.get("attempt_count", 1)
+    task_spec = state.get("current_task") or read_task_spec(task_id, plan_id, store=store)
+    ws_path = Path(state["workspace_path"])
+    ws = EphemeralWorkspace(
+        task_id=task_id,
+        repo_root=repo_root,
+        worktree_path=ws_path,
+        branch_name=state.get("workspace_branch", f"task/{task_id}"),
+        base_branch=state.get("base_branch", "main"),
+    )
+
+    logs = state.get("logs", []) + [
+        f"[Reviewer] Evaluating changes for {task_id} (Attempt {attempts})."
+    ]
+
+    if telemetry:
+        telemetry.log_orchestrator(
+            f"Reviewer evaluating '{task_id}' (Attempt {attempts})."
+        )
+
+    # Evaluate validation outcome and git diff
+    val_output = state.get("validation_output", "")
+    current_diff = state.get("diff", "")
+    parsed_feedback = parse_test_diagnostics(val_output)
+
+    review_passed = True
+    feedback = ""
+
+    # Gate 1: Check zero diff (worker produced nothing)
+    if not validation_runner and not current_diff:
+        review_passed = False
+        feedback = "REJECTED: No git diff or code modifications were produced in the workspace."
+
+    # Gate 2: Check test execution diagnostics
+    elif parsed_feedback.is_failure:
+        review_passed = False
+        feedback = parsed_feedback.format_feedback()
+
+    # Gate 3: Evaluate diff against acceptance criteria with Reviewer LLM
+    elif not validation_runner:
+        reviewer_valid = config.validate_keys(["reviewer"]).get("reviewer", False)
+        if reviewer_valid:
+=====
+"""Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+from models import get_agent_with_tools, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+    from tools import get_coder_tools
+except ImportError:
+    from ..tools import get_coder_tools
+
+try:
+    from memory import parse_structured_memories_from_logs
+    from plan_manager import update_task_scratch_notes
+    from state import AgentState
+except ImportError:
+    from ..memory import parse_structured_memories_from_logs
+    from ..plan_manager import update_task_scratch_notes
+    from ..state import AgentState
+
+
+def build_worker_task_prompt(
+    task_id: str,
+    task_spec: Dict[str, Any],
+    ws: EphemeralWorkspace,
+    repo_root: Path,
+    feedback: str = "",
+    memory_context: str = "",
+) -> str:
+    """Build the worker prompt with orchestrator-injected memory context and discovery instructions."""
+    proj_name = repo_root.name
+    raw_context = task_spec.get("context", [])
+    normalized_context: List[str] = []
+    for c in raw_context:
+        c_str = str(c)
+        if c_str.startswith(f"projects/{proj_name}/"):
+            normalized_context.append(c_str[len(f"projects/{proj_name}/"):])
+        elif c_str.startswith(f"{proj_name}/"):
+            normalized_context.append(c_str[len(f"{proj_name}/"):])
+        else:
+            normalized_context.append(c_str)
+
+    container_workdir = str(ws.worktree_path.resolve())
+    agents_md_hint = (
+        str(ws.agents_md_path.resolve()) if ws.agents_md_path else f"{container_workdir}/AGENTS.md"
+    )
+    effective_memory_context = (memory_context or str(task_spec.get("memory_context") or "")).strip()
+    memory_section = f"\n{effective_memory_context}\n" if effective_memory_context else ""
+
+    return (
+        f"Task ID: {task_id}\n"
