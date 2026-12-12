@@ -211,6 +211,48 @@ normalized (`True`/`"yes"` → `"true"`, `False`/`"no"` → `"false"`). If a
 predicate returns a key that is not in `routes`, the transition's `default`
 target is used; if there is no `default`, the run ends.
 
+#### The routing API (`dag_schema.routing`)
+
+Routing is exposed through a deliberately small, explicit verb surface so it
+can be used and tested without building a graph:
+
+| verb / type        | purpose |
+|--------------------|---------|
+| `route(condition, state, registry=None)` | evaluate a condition → raw route key |
+| `resolve_route(rule, state, registry=None)` | evaluate a `RoutingRule` → target node id / `END` |
+| `RoutingRule(source, condition, routes, default=None)` | one conditional transition as data |
+| `RoutingTable`     | ordered collection of rules keyed by source node |
+| `build_routing_table(dag)` | build a `RoutingTable` from a loaded `Dag` |
+
+```python
+from dag_schema import default_predicate_registry, load_dag
+from dag_schema.routing import build_routing_table, route, resolve_route, RoutingRule
+
+registry = default_predicate_registry()
+
+# Lowest-level verb: evaluate a condition to a route key.
+route("review_outcome", {"review_status": "APPROVED"}, registry)   # -> "approved"
+
+# Resolve a rule to a concrete target.
+rule = RoutingRule(
+    source="reviewer",
+    condition="review_outcome",
+    routes={"approved": "planner", "rejected": "code_writer", "blocked": "__end__"},
+)
+resolve_route(rule, {"review_status": "REJECTED"}, registry)       # -> "code_writer"
+
+# The whole pipeline's routing, as data.
+table = build_routing_table(load_dag("pipelines/orchestrator.yaml"))
+table.resolve("planner", {"current_task_id": "t1"}, registry)      # -> "code_writer"
+```
+
+`RoutingTable` is the in-memory equivalent of the YAML `conditionals:` block;
+the compiler consumes the same rules when wiring `add_conditional_edges`. The
+legacy `should_continue_reviewer()` / `should_continue_planner()` /
+`should_continue_groomer_review()` helpers in `graph.py` are now thin adapters
+that delegate to these declarative rules, so there is a single source of truth
+for routing behaviour.
+
 ---
 
 ## 4. Node arguments and context injection

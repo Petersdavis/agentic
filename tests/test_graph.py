@@ -27,6 +27,13 @@ def _init_git_repo(repo_dir: Path) -> None:
 
 
 def test_should_continue_routing():
+    """Legacy routing shims delegate to the declarative predicate registry.
+
+    The canonical routing rules now live in ``pipelines/orchestrator.yaml`` and
+    are evaluated by ``dag_schema`` predicates; these shims are thin adapters
+    kept for backward compatibility.  See ``tests/test_dag_schema_routing.py``
+    for the isolated predicate/routing-API tests.
+    """
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "APPROVED"}) == "planner"
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "REJECTED"}) == "code_writer"
     assert should_continue_reviewer({"current_task_id": "task-1", "review_status": "BLOCKED"}) == END

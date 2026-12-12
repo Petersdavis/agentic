@@ -23,6 +23,7 @@ Modules
 ``types``       normalized dataclasses (``Dag``, ``Node``, ``Edge``, ...)
 ``verbs``       built-in verb catalogue + custom node contract
 ``conditions``  named predicate registry + safe expression conditions
+``routing``     small explicit routing API (``route``/``resolve_route``/``RoutingTable``)
 ``validator``   structural validation of raw YAML documents
 ``loader``      YAML -> normalized ``Dag``
 ``layout``      UI layout metadata (never mixed into execution metadata)
@@ -102,6 +103,15 @@ from .loader import (
     load_dag_with_layout,
     parse_yaml,
     read_yaml,
+)
+from .routing import (
+    ROUTING_VERBS,
+    RoutingError,
+    RoutingRule,
+    RoutingTable,
+    build_routing_table,
+    resolve_route,
+    route,
 )
 from .types import (
     END,
@@ -203,6 +213,14 @@ __all__ = [
     "evaluate_condition",
     "evaluate_expression",
     "validate_condition",
+    # routing
+    "ROUTING_VERBS",
+    "RoutingError",
+    "RoutingRule",
+    "RoutingTable",
+    "build_routing_table",
+    "resolve_route",
+    "route",
     # validator
     "DagValidationError",
     "ValidationIssue",

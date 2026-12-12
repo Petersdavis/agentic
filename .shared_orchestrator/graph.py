@@ -250,22 +250,47 @@ class _ReviewAdapter:
         return self._engine.reviewer_node(dict(invocation.state))
 
 
+# ---------------------------------------------------------------------------
+# Legacy routing shims
+#
+# Routing is now declarative: the canonical rules live in
+# ``pipelines/orchestrator.yaml`` (``conditionals:``) and are evaluated by the
+# named predicates in :func:`dag_schema.default_predicate_registry`.  The
+# functions below are kept only as thin, backward-compatible adapters for
+# callers that still import them; they delegate to the same predicates the
+# compiler uses, so there is a single source of truth for routing behaviour.
+# ---------------------------------------------------------------------------
+def _resolve_legacy_route(source: str, state: AgentState) -> str:
+    """Resolve the declarative routing rule for ``source`` against ``state``.
+
+    Loads the canonical pipeline DAG, builds its :class:`RoutingTable`, and
+    resolves the rule for ``source`` using the default predicate registry.
+    """
+    from dag_schema import build_routing_table, default_predicate_registry
+    from dag_schema.loader import load_dag
+
+    dag = load_dag(
+        _default_pipeline_path(None),
+        registry=default_predicate_registry(),
+        allow_cycles=True,
+    )
+    table = build_routing_table(dag)
+    return table.resolve(source, dict(state), registry=default_predicate_registry())
+
+
 def should_continue_reviewer(state: AgentState) -> str:
-    """Evaluate routing after reviewer node."""
-    status = state.get("review_status", "")
-    return "planner" if status == "APPROVED" else ("code_writer" if status == "REJECTED" else END)
+    """Evaluate routing after reviewer node (delegates to ``review_outcome``)."""
+    return _resolve_legacy_route("reviewer", state)
 
 
 def should_continue_planner(state: AgentState) -> str:
-    """Evaluate routing after planner node."""
-    if not state.get("current_task_id") or state.get("review_status") in ("COMPLETED", "STALLED"):
-        return END
-    return "code_writer"
+    """Evaluate routing after planner node (delegates to ``plan_exhausted``)."""
+    return _resolve_legacy_route("planner", state)
 
 
 def should_continue_groomer_review(state: AgentState) -> str:
-    """Evaluate routing after human review of grooming proposal."""
-    return "planner" if state.get("groomer_approved", False) else "groomer"
+    """Evaluate routing after human review (delegates to ``groomer_approved``)."""
+    return _resolve_legacy_route("human_review", state)
 
 
 def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
