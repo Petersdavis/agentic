@@ -198,8 +198,16 @@ def code_writer_node_exec(
     validation_runner: Optional[Any] = None,
     telemetry: Optional[Any] = None,
     store: Optional[Any] = None,
+    prompt: Optional[str] = None,
+    system_prompt: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Executes code writing, tool calling, and validation in ephemeral workspace."""
+    """Executes code writing, tool calling, and validation in ephemeral workspace.
+
+    ``prompt`` / ``system_prompt`` let the generic ``workspace_edit`` verb drive
+    this node with a prompt rendered from the node's ``context:`` bundle.  When
+    they are omitted the legacy :func:`build_worker_task_prompt` is used, so
+    direct callers keep working.
+    """
     task_id = state.get("current_task_id", "")
     if not task_id:
         return {"logs": state.get("logs", []) + ["No active task for code_writer."]}
@@ -251,8 +259,8 @@ def code_writer_node_exec(
             tools = get_coder_tools()
             tool_map = {t.name: t for t in tools}
             agent = get_agent_with_tools("coder", tools=tools)
-            system_prompt = load_role_prompt("coder")
-            task_prompt = build_worker_task_prompt(
+            effective_system_prompt = system_prompt or load_role_prompt("coder")
+            task_prompt = prompt or build_worker_task_prompt(
                 task_id=task_id,
                 task_spec=task_spec,
                 ws=ws,
@@ -262,7 +270,7 @@ def code_writer_node_exec(
             )
 
             messages: List[Any] = [
-                SystemMessage(content=system_prompt),
+                SystemMessage(content=effective_system_prompt),
                 HumanMessage(content=task_prompt),
             ]
 

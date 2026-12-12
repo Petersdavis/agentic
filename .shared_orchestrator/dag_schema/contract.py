@@ -375,6 +375,7 @@ class ExecutionContract:
             node.context or (),
             state,
             repo_root=self.repo_root,
+            blobs=merged_services.get("context_blobs"),
         )
         invocation = NodeInvocation(
             node_id=node.id,

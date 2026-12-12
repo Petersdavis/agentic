@@ -14,8 +14,8 @@ Two registration styles are supported:
 
 Which current nodes stay custom?
 --------------------------------
-The orchestrator has three nodes whose behaviour is genuinely special-purpose
-and would be awkward or lossy to express as a generic verb:
+Only two nodes have behaviour that is genuinely special-purpose and would be
+lossy to express as a generic verb:
 
 ``groomer``
     Multi-turn backlog grooming: reads the whole plan, proposes decompositions,
@@ -26,19 +26,28 @@ and would be awkward or lossy to express as a generic verb:
     memory retrieval + skill inference, all in one atomic state transition.
     Splitting it into ``sql_query`` + ``workspace_edit`` + ``memory_lookup``
     would break the atomicity of "select task and provision its workspace".
-``memory_agent``
-    Minimal-context memory curation: parses ``[MEMORY]`` candidates from worker
-    logs and reconciles them against the vector store (CREATE/UPDATE/NOOP).
-    This is a bespoke reconciliation algorithm, not a retrieval lookup.
 
-Everything else (``human_review``, ``code_writer``, ``reviewer``) is expressed
-with generic verbs (``human_review``, ``workspace_edit``, ``review``).
+Everything else is expressed with generic verbs:
+
+======================  ==============================================
+legacy node             generic replacement
+======================  ==============================================
+``human_review``        ``human_review`` verb
+``code_writer``         ``workspace_edit`` verb (context-driven prompt)
+``reviewer``            ``review`` verb (context-driven prompt)
+``memory_agent``        ``llm_prompt`` verb (``[MEMORY]`` curation prompt)
+======================  ==============================================
+
+The ``memory_agent`` node used to be a custom node wrapping
+:class:`memory_agent.MinimalContextMemoryAgent`.  Its only job was to render a
+bounded curation prompt and call an LLM, which is exactly what ``llm_prompt``
+does once the prompt material arrives through the node's ``context:`` bundle.
 """
 
 from __future__ import annotations
 
 import importlib
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from .contract import ContractError, NodeHandler
 from .verbs import CustomNodeSpec
@@ -77,17 +86,6 @@ ORCHESTRATOR_CUSTOM_NODES: Dict[str, CustomNodeSpec] = {
         ),
         required_args=("plan_id",),
     ),
-    "memory_agent": CustomNodeSpec(
-        name="memory_agent",
-        callable_path="memory_agent:memory_agent_node_exec",
-        description=(
-            "Minimal-context memory curation: parse [MEMORY] candidates from "
-            "worker logs and reconcile them against the vector store."
-        ),
-        inputs=("validation_output", "current_task_id"),
-        outputs=("logs",),
-        required_args=(),
-    ),
 }
 
 #: Why each custom node is *not* expressed as a generic verb.
@@ -100,10 +98,14 @@ _CUSTOM_NODE_RATIONALE: Dict[str, str] = {
         "Atomic 'select task + repair deps + provision worktree + retrieve "
         "memory + infer skills' transition; splitting it would break atomicity."
     ),
-    "memory_agent": (
-        "Bespoke CREATE/UPDATE/NOOP reconciliation of [MEMORY] candidates "
-        "against the vector store; not a retrieval lookup."
-    ),
+}
+
+#: Legacy node name -> generic verb that replaced it (documentation + tests).
+LEGACY_NODE_REPLACEMENTS: Dict[str, str] = {
+    "human_review": "human_review",
+    "code_writer": "workspace_edit",
+    "reviewer": "review",
+    "memory_agent": "llm_prompt",
 }
 
 
@@ -115,6 +117,11 @@ def orchestrator_custom_nodes() -> Dict[str, CustomNodeSpec]:
 def custom_node_rationale() -> Dict[str, str]:
     """Return ``name -> reason`` explaining why each node stays custom."""
     return dict(_CUSTOM_NODE_RATIONALE)
+
+
+def legacy_node_replacements() -> Dict[str, str]:
+    """Return ``legacy node -> generic verb`` for the migrated nodes."""
+    return dict(LEGACY_NODE_REPLACEMENTS)
 
 
 def load_callable(callable_path: str) -> NodeHandler:
@@ -169,8 +176,10 @@ def register_custom_node(
 
 
 __all__ = [
+    "LEGACY_NODE_REPLACEMENTS",
     "ORCHESTRATOR_CUSTOM_NODES",
     "custom_node_rationale",
+    "legacy_node_replacements",
     "load_callable",
     "orchestrator_custom_nodes",
     "register_custom_node",

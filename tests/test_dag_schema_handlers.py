@@ -193,7 +193,11 @@ def test_sql_query_without_store():
 # workspace_edit
 # ---------------------------------------------------------------------------
 class FakeWorkspace:
-    def edit(self, invocation):
+    def __init__(self):
+        self.prompts = []
+
+    def edit(self, invocation, prompt=None):
+        self.prompts.append(prompt)
         return "edited"
 
     def diff(self, invocation):
@@ -267,7 +271,11 @@ def test_review_fallback_blocks_after_max_attempts():
 def test_review_uses_reviewer_service():
     inv = make_invocation(
         verb="review",
-        services={"reviewer": lambda invocation: NodeResult(update={"review_status": "APPROVED"})},
+        services={
+            "reviewer": lambda invocation, prompt=None: NodeResult(
+                update={"review_status": "APPROVED"}
+            )
+        },
     )
     result = handle_review(inv)
     assert result.update["review_status"] == "APPROVED"

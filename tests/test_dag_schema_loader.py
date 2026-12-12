@@ -295,8 +295,13 @@ def test_sample_pipeline_uses_generic_and_custom_nodes(registry, custom_nodes):
     dag = load_dag(SAMPLE_PIPELINE, registry=registry, custom_nodes=custom_nodes)
     generic = {n.id: n.verb for n in dag.nodes if not n.is_custom}
     custom = {n.id: n.custom for n in dag.nodes if n.is_custom}
-    assert generic == {"human_review": "human_review", "code_writer": "workspace_edit", "reviewer": "review"}
-    assert custom == {"groomer": "groomer", "planner": "planner", "memory_agent": "memory_agent"}
+    assert generic == {
+        "human_review": "human_review",
+        "code_writer": "workspace_edit",
+        "memory_agent": "llm_prompt",
+        "reviewer": "review",
+    }
+    assert custom == {"groomer": "groomer", "planner": "planner"}
 
 
 def test_sample_pipeline_declares_retry_and_timeout(registry, custom_nodes):

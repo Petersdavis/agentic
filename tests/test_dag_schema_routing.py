@@ -206,38 +206,47 @@ def test_build_routing_table_from_pipeline():
 
 
 # ---------------------------------------------------------------------------
-# Parity with the legacy should_continue_* shims
+# The legacy should_continue_* shims are gone
 # ---------------------------------------------------------------------------
-def test_legacy_shims_match_declarative_rules():
-    from graph import (
-        should_continue_groomer_review,
-        should_continue_planner,
-        should_continue_reviewer,
-    )
+def test_legacy_routing_shims_are_removed():
+    """Routing lives only in the declarative table; graph.py keeps no shims."""
+    import graph
 
+    for name in (
+        "should_continue_reviewer",
+        "should_continue_planner",
+        "should_continue_groomer_review",
+    ):
+        assert not hasattr(graph, name), f"legacy routing shim {name} still exists"
+
+
+def test_declarative_rules_cover_the_legacy_routing_behaviour():
+    """The declarative table reproduces the old should_continue_* decisions."""
     dag = load_dag(PIPELINE, registry=default_predicate_registry(), allow_cycles=True)
     table = build_routing_table(dag)
     registry = default_predicate_registry()
 
     reviewer_states = [
-        {"current_task_id": "t1", "review_status": "APPROVED"},
-        {"current_task_id": "t1", "review_status": "REJECTED"},
-        {"current_task_id": "t1", "review_status": "BLOCKED"},
-        {"current_task_id": "t1", "review_status": ""},
+        ({"current_task_id": "t1", "review_status": "APPROVED"}, "planner"),
+        ({"current_task_id": "t1", "review_status": "REJECTED"}, "code_writer"),
+        ({"current_task_id": "t1", "review_status": "BLOCKED"}, END),
+        ({"current_task_id": "t1", "review_status": ""}, END),
     ]
-    for state in reviewer_states:
-        assert should_continue_reviewer(state) == table.resolve("reviewer", state, registry)
+    for state, expected in reviewer_states:
+        assert table.resolve("reviewer", state, registry) == expected
 
     planner_states = [
-        {"current_task_id": "t1", "review_status": "PENDING"},
-        {"current_task_id": "", "review_status": "COMPLETED"},
-        {"current_task_id": "t1", "review_status": "STALLED"},
+        ({"current_task_id": "t1", "review_status": "PENDING"}, "code_writer"),
+        ({"current_task_id": "", "review_status": "COMPLETED"}, END),
+        ({"current_task_id": "t1", "review_status": "STALLED"}, END),
     ]
-    for state in planner_states:
-        assert should_continue_planner(state) == table.resolve("planner", state, registry)
+    for state, expected in planner_states:
+        assert table.resolve("planner", state, registry) == expected
 
-    groomer_states = [{"groomer_approved": True}, {"groomer_approved": False}, {}]
-    for state in groomer_states:
-        assert should_continue_groomer_review(state) == table.resolve(
-            "human_review", state, registry
-        )
+    groomer_states = [
+        ({"groomer_approved": True}, "planner"),
+        ({"groomer_approved": False}, "groomer"),
+        ({}, "groomer"),
+    ]
+    for state, expected in groomer_states:
+        assert table.resolve("human_review", state, registry) == expected

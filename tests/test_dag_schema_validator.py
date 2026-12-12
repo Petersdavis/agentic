@@ -207,7 +207,7 @@ def test_context_requires_exactly_one_source(minimal_doc, registry):
     doc["nodes"][0]["context"] = [{"file": "a.md", "text": "b"}]
     result = validate_dag_document(doc, registry=registry)
     assert not result.ok
-    assert "exactly one of 'file', 'text' or 'state_key'" in _messages(result)
+    assert "exactly one of 'file', 'text', 'state_key' or 'blob'" in _messages(result)
 
 
 def test_context_unknown_key(minimal_doc, registry):

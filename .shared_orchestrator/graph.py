@@ -1,4 +1,32 @@
-"""Production LangGraph StateGraph implementation for agentic orchestrator."""
+"""Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls here.
+
+Node design
+-----------
+Only two nodes are custom implementations (see
+:mod:`dag_schema.custom_nodes`):
+
+``groomer``
+    Multi-turn backlog grooming / plan mutation.
+``planner``
+    Atomic task selection + dependency repair + worktree provisioning.
+
+Every other node is a generic verb whose behaviour is configured entirely by
+its YAML ``context:`` payloads and ``args:``:
+
+``human_review``  -> ``human_review`` verb
+``code_writer``   -> ``workspace_edit`` verb
+``memory_agent``  -> ``llm_prompt`` verb
+``reviewer``      -> ``review`` verb
+
+The engine below only supplies the *services* those verbs call (LLM, workspace,
+reviewer, memory, store, telemetry, ...).  It contains no per-node prompt
+building and no per-node routing helpers.
+"""
 
 from __future__ import annotations
 
@@ -15,9 +43,9 @@ from langgraph.graph import END
 
 from circuit_breaker import write_circuit_breaker_issue
 from dag_schema import Dag, DagCompiler
-from groomer import KNOWN_CREDENTIAL_MAP, groomer_node_exec, human_review_node_exec
+from groomer import groomer_node_exec
 from memory import MemoryEmbedder, MemorySubsystem
-from memory_agent import MinimalContextMemoryAgent, memory_agent_node_exec
+from memory_agent import MinimalContextMemoryAgent
 from nodes.planner import planner_node_exec
 from nodes.reviewer import reviewer_node_exec
 from nodes.worker import code_writer_node_exec, execute_worker_tool
@@ -38,7 +66,14 @@ from workspace import EphemeralWorkspace, WorkspaceManager
 
 
 class OrchestratorEngine:
-    """Encapsulates node execution logic for the LangGraph StateGraph."""
+    """Supplies the runtime services consumed by the generic verbs.
+
+    The engine owns the long-lived collaborators (plan store, memory subsystem,
+    workspace manager, telemetry) and adapts them to the small service
+    interfaces documented in :mod:`dag_schema.handlers`.  It deliberately does
+    *not* implement node behaviour: that lives in the verb handlers and in the
+    two custom nodes.
+    """
 
     def __init__(
         self,
@@ -79,6 +114,7 @@ class OrchestratorEngine:
         )
         self.memory_agent = memory_agent or MinimalContextMemoryAgent(self.memory)
 
+    # -- helpers kept for direct callers / tests -------------------------
     def _write_issue_report(self, *args: Any, **kwargs: Any) -> None:
         write_circuit_breaker_issue(*args, **kwargs)
 
@@ -103,11 +139,9 @@ class OrchestratorEngine:
             effective_project_dir=effective_project_dir,
         )
 
+    # -- custom node implementations -------------------------------------
     def groomer_node(self, state: AgentState) -> Dict[str, Any]:
         return groomer_node_exec(state, self.plan_id, self.telemetry, store=self.store)
-
-    def human_review_node(self, state: AgentState) -> Dict[str, Any]:
-        return human_review_node_exec(state, self.interactive)
 
     def planner_node(self, state: AgentState) -> Dict[str, Any]:
         return planner_node_exec(
@@ -120,50 +154,80 @@ class OrchestratorEngine:
             skills_dir=self.skills_dir,
         )
 
-    def code_writer_node(self, state: AgentState) -> Dict[str, Any]:
+    # -- generic verb services -------------------------------------------
+    def code_writer_node(
+        self,
+        state: AgentState,
+        prompt: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run the coder agent in the task worktree (``workspace_edit`` service)."""
         return code_writer_node_exec(
-            state, self.repo_root, self.plan_id, self.workspace_manager, self.validation_runner, self.telemetry, store=self.store
+            state,
+            self.repo_root,
+            self.plan_id,
+            self.workspace_manager,
+            self.validation_runner,
+            self.telemetry,
+            store=self.store,
+            prompt=prompt,
+            system_prompt=system_prompt,
+        )
+
+    def reviewer_node(
+        self,
+        state: AgentState,
+        prompt: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Review the diff and merge/reject (``review`` service)."""
+        return reviewer_node_exec(
+            state,
+            self.repo_root,
+            self.plan_id,
+            self.workspace_manager,
+            self.validation_runner,
+            self.telemetry,
+            store=self.store,
+            prompt=prompt,
+            system_prompt=system_prompt,
         )
 
     def memory_agent_node(self, state: AgentState) -> Dict[str, Any]:
+        """Curate ``[MEMORY]`` candidates from worker output.
+
+        Kept as a direct helper for callers that want the deterministic
+        curation path; the pipeline itself uses the generic ``llm_prompt`` verb.
+        """
+        from memory_agent import memory_agent_node_exec
+
         return memory_agent_node_exec(
             state, self.repo_root, self.memory_agent, self.telemetry
-        )
-
-    def reviewer_node(self, state: AgentState) -> Dict[str, Any]:
-        return reviewer_node_exec(
-            state, self.repo_root, self.plan_id, self.workspace_manager, self.validation_runner, self.telemetry, store=self.store
         )
 
     # -- DAG compiler integration ---------------------------------------
     def node_handlers(self) -> Dict[str, Any]:
         """Return the custom-node handlers keyed by their YAML ``custom`` name.
 
-        These are the special-purpose nodes that cannot be expressed as a
-        generic verb (see :mod:`dag_schema.custom_nodes`).  The compiler binds
-        them to the ``custom:`` references in the pipeline YAML.
-
-        Each handler is adapted to the uniform ``handler(NodeInvocation) ->
-        NodeResult`` contract by delegating to the engine's ``*_node`` methods
-        with the invocation's state.
+        Only the two genuinely special-purpose nodes remain custom (see
+        :mod:`dag_schema.custom_nodes`).  Each handler is adapted to the uniform
+        ``handler(NodeInvocation) -> NodeResult`` contract.
         """
         return {
             "groomer": _state_handler(self.groomer_node),
             "planner": _state_handler(self.planner_node),
-            "memory_agent": _state_handler(self.memory_agent_node),
         }
 
     def compiler_services(self) -> Dict[str, Any]:
         """Return the runtime services injected into every compiled node.
 
-        Generic verbs (``human_review``, ``workspace_edit``, ``review``) are
-        adapted onto the engine's existing node implementations so the compiled
-        graph preserves the exact runtime behaviour of the hand-wired graph.
+        Generic verbs call these services; the engine never builds prompts or
+        routes itself.
         """
         services: Dict[str, Any] = {
             "interactive": self.interactive,
-            "workspace": _WorkspaceEditAdapter(self),
-            "reviewer": _ReviewAdapter(self),
+            "workspace": _WorkspaceEditService(self),
+            "reviewer": _ReviewService(self),
             "memory": self.memory,
             "memory_agent": self.memory_agent,
             "store": self.store,
@@ -201,7 +265,7 @@ class OrchestratorEngine:
 def _state_handler(fn: Any) -> Any:
     """Adapt an engine ``state -> update`` method to ``handler(NodeInvocation)``.
 
-    The engine's node methods take the raw state mapping; the execution
+    The engine's custom node methods take the raw state mapping; the execution
     contract calls handlers with a :class:`~dag_schema.contract.NodeInvocation`.
     This wrapper bridges the two so custom nodes share the uniform contract.
     """
@@ -215,82 +279,40 @@ def _state_handler(fn: Any) -> Any:
     return _handler
 
 
-class _WorkspaceEditAdapter:
-    """Adapts the ``workspace_edit`` verb onto ``OrchestratorEngine.code_writer_node``.
+class _WorkspaceEditService:
+    """``workspace_edit`` service backed by the engine's coder implementation.
 
-    The generic ``workspace_edit`` handler calls ``workspace.edit(invocation)``
-    and ``workspace.diff(invocation)``.  This adapter routes those calls to the
-    engine's existing code-writer implementation so the compiled graph keeps the
-    exact worker behaviour (tool loop, validation, diff capture).
+    The generic ``workspace_edit`` handler renders the prompt from the node's
+    context bundle and calls ``edit(invocation, prompt=...)``; this adapter
+    forwards that to :meth:`OrchestratorEngine.code_writer_node` so the compiled
+    graph keeps the exact worker behaviour (tool loop, validation, diff capture).
     """
 
     def __init__(self, engine: OrchestratorEngine) -> None:
         self._engine = engine
+        self._last_update: Optional[Dict[str, Any]] = None
 
-    def edit(self, invocation: Any) -> str:
-        update = self._engine.code_writer_node(dict(invocation.state))
+    def edit(self, invocation: Any, prompt: Optional[str] = None) -> str:
+        update = self._engine.code_writer_node(dict(invocation.state), prompt=prompt)
         self._last_update = update
         return str(update.get("validation_output", ""))
 
     def diff(self, invocation: Any) -> str:
-        update = getattr(self, "_last_update", None)
+        update = self._last_update
         if update is None:
             update = self._engine.code_writer_node(dict(invocation.state))
             self._last_update = update
         return str(update.get("diff", ""))
 
 
-class _ReviewAdapter:
-    """Adapts the ``review`` verb onto ``OrchestratorEngine.reviewer_node``."""
+class _ReviewService:
+    """``review`` service backed by the engine's reviewer implementation."""
 
     def __init__(self, engine: OrchestratorEngine) -> None:
         self._engine = engine
 
-    def __call__(self, invocation: Any) -> Dict[str, Any]:
-        return self._engine.reviewer_node(dict(invocation.state))
-
-
-# ---------------------------------------------------------------------------
-# Legacy routing shims
-#
-# Routing is now declarative: the canonical rules live in
-# ``pipelines/orchestrator.yaml`` (``conditionals:``) and are evaluated by the
-# named predicates in :func:`dag_schema.default_predicate_registry`.  The
-# functions below are kept only as thin, backward-compatible adapters for
-# callers that still import them; they delegate to the same predicates the
-# compiler uses, so there is a single source of truth for routing behaviour.
-# ---------------------------------------------------------------------------
-def _resolve_legacy_route(source: str, state: AgentState) -> str:
-    """Resolve the declarative routing rule for ``source`` against ``state``.
-
-    Loads the canonical pipeline DAG, builds its :class:`RoutingTable`, and
-    resolves the rule for ``source`` using the default predicate registry.
-    """
-    from dag_schema import build_routing_table, default_predicate_registry
-    from dag_schema.loader import load_dag
-
-    dag = load_dag(
-        _default_pipeline_path(None),
-        registry=default_predicate_registry(),
-        allow_cycles=True,
-    )
-    table = build_routing_table(dag)
-    return table.resolve(source, dict(state), registry=default_predicate_registry())
-
-
-def should_continue_reviewer(state: AgentState) -> str:
-    """Evaluate routing after reviewer node (delegates to ``review_outcome``)."""
-    return _resolve_legacy_route("reviewer", state)
-
-
-def should_continue_planner(state: AgentState) -> str:
-    """Evaluate routing after planner node (delegates to ``plan_exhausted``)."""
-    return _resolve_legacy_route("planner", state)
-
-
-def should_continue_groomer_review(state: AgentState) -> str:
-    """Evaluate routing after human review (delegates to ``groomer_approved``)."""
-    return _resolve_legacy_route("human_review", state)
+    def __call__(self, invocation: Any, prompt: Optional[str] = None) -> Dict[str, Any]:
+        return self._engine.reviewer_node(dict(invocation.state), prompt=prompt)
 
 
 def _default_pipeline_path(repo_root: Optional[str | Path]) -> Path:
@@ -324,8 +346,7 @@ def build_orchestrator_compiler(
     The compiler reads the parsed pipeline DAG (``pipelines/orchestrator.yaml``
     by default) and emits ``add_node`` / ``add_edge`` / ``add_conditional_edges``
     / ``set_entry_point`` calls.  Custom nodes are bound to the engine's node
-    implementations and generic verbs are adapted onto the same engine methods,
-    so the compiled graph preserves the legacy runtime behaviour.
+    implementations and generic verbs are backed by the engine's services.
     """
     engine = OrchestratorEngine(
         repo_root=repo_root,

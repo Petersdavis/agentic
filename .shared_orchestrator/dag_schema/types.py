@@ -90,10 +90,14 @@ CONTEXT_KEYS: Tuple[str, ...] = (
     "file",
     "text",
     "state_key",
+    "blob",
     "role",
     "optional",
     "label",
 )
+
+#: Context sources a single injection entry may declare (exactly one).
+CONTEXT_SOURCES: Tuple[str, ...] = ("file", "text", "state_key", "blob")
 
 #: Keys that are allowed on a conditional transition.
 CONDITIONAL_KEYS: Tuple[str, ...] = (
@@ -148,17 +152,23 @@ class TimeoutPolicy:
 class ContextInjection:
     """A single extra-context payload injected into a node.
 
-    Exactly one of ``file``, ``text`` or ``state_key`` must be provided:
+    Exactly one of ``file``, ``text``, ``state_key`` or ``blob`` must be
+    provided:
 
     * ``file``      — path (relative to the repo root) of a file to inline,
       e.g. ``soul.md`` or ``skills.md``.
     * ``text``      — a free-form literal context block.
     * ``state_key`` — read the value from the runtime state dict.
+    * ``blob``      — a named runtime payload (``soul``, ``skills``, ``task``,
+      ``diff``, ...) resolved from the ``context_blobs`` service.  This is how
+      a caller hands a generic node an arbitrary file or blob *without* editing
+      the pipeline YAML.
     """
 
     file: Optional[str] = None
     text: Optional[str] = None
     state_key: Optional[str] = None
+    blob: Optional[str] = None
     role: str = "context"
     optional: bool = False
     label: Optional[str] = None
@@ -168,6 +178,7 @@ class ContextInjection:
             "file": self.file,
             "text": self.text,
             "state_key": self.state_key,
+            "blob": self.blob,
             "role": self.role,
             "optional": self.optional,
             "label": self.label,

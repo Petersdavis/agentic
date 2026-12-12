@@ -76,6 +76,7 @@ def _normalize_context(raw: Any) -> tuple:
                 file=item.get("file"),
                 text=item.get("text"),
                 state_key=item.get("state_key"),
+                blob=item.get("blob"),
                 role=str(item.get("role") or "context"),
                 optional=bool(item.get("optional", False)),
                 label=item.get("label"),
