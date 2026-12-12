@@ -4534,3 +4534,4 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 15:16:00] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_2': {"content": "tests/test_e2e_autonomous.py, tests/test_tools.py::test_docker_tools, and two tests in tests/test_workspace.py fail because the 'docker' binary is not installed in the agentic-pdm container; these are pre-existing environment failures unrelated to code changes.", "category": "gotcha", "summary": "Docker-dependent tests fail in this container", "tags": ["pytest", "docker", "environment"], "scope": "project", "metadata": {}}
 [2026-12-12 15:16:06] [ORCHESTRATOR] [Memory Agent] Processed 2 discovery item(s): CREATE:f0ecbe80-c550-4507-80ed-7c6ad4abe91e(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v2)
 [2026-12-12 15:16:06] [ORCHESTRATOR] Reviewer evaluating 'task_2' (Attempt 1).
+[2026-12-12 15:16:08] [ORCHESTRATOR] Task 'task_2' APPROVED and merged into 'main'.
