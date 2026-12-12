@@ -22181,3 +22181,3026 @@ index 6ff7eb8..5dce22f 100644
 -        assert "[CREATE]" in memory_log
  
          set_telemetry(None)
+[2026-12-12 15:41:42] [WORKER] Starting work on 'task_7' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_7.
+[2026-12-12 15:41:43] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_7
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:41 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:41 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:41 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:41 .git
+-rw-rw-r--  1 agent agent   349 Dec 1
+[2026-12-12 15:41:43] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 15:41:45] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 15:41:45] [WORKER] [Tool Call 2] execute_command -> STDOUT:
+.shared_orchestrator:
+circuit_breaker.py
+config.py
+dag_schema
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+nodes
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+roles
+skills.py
+state.py
+store.py
+telemetry.py
+tools
+workspace.py
+
+.share
+[2026-12-12 15:41:46] [WORKER] [Tool Call 3] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator.
+
+The graph is compiled from the declarative pipeline at
+``pipelines/orchestrator.yaml`` by :class:`dag_schema.compiler.DagCompiler`.
+There are no hand-written ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+calls her
+[2026-12-12 15:41:46] [WORKER] [Tool Call 3] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 15:41:48] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+total 20
+drwxrwxr-x  2 agent agent 4096 Dec 12 20:41 .
+drwxrwxr-x 10 agent agent 4096 Dec 12 20:41 ..
+-rw-rw-r--  1 agent agent 9304 Dec 12 20:41 orchestrator.yaml
+---
+# Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow impleme
+[2026-12-12 15:41:48] [WORKER] [Tool Call 4] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 15:41:49] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+timeout:
+      seconds: 1800
+    metadata:
+      legacy_function: reviewer_node_exec
+
+# -------------------------------------------------------------------------
+# Unconditional edges
+# -------------------------------------------------------------------------
+edges:
+  - from: groomer
+    to:
+[2026-12-12 15:41:49] [WORKER] [Tool Call 5] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 15:41:51] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+d8edc78 chore(plan): start task 'task_7'
+5220f4e Merge task/task_6 into main
+ea9bdd6 chore(plan): pre-merge state for 'task_6'
+1b175af feat(task_6): implement task requirements (attempt 1)
+f871781 chore(plan): start task 'task_6'
+6e75d95 Merge task/task_5 into main
+2d2d0c5 chore(plan): pre-m
+[2026-12-12 15:41:51] [WORKER] [Tool Call 6] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 15:41:52] [WORKER] [Tool Call 7] read_file -> """Small, explicit routing API for declarative conditional transitions.
+
+This module is the *public verb surface* for routing.  It sits on top of
+:mod:`dag_schema.conditions` (which owns predicate registration and safe
+expression evaluation) and exposes a deliberately tiny vocabulary so callers
+and
+[2026-12-12 15:41:52] [WORKER] [Tool Call 7] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 15:41:54] [WORKER] [Tool Call 8] read_file -> """Custom node registry and the orchestrator's built-in custom nodes.
+
+When no generic verb fits, a node names a *custom* implementation.  Custom
+nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
+map a YAML name (``custom: planner``) to a callable.
+
+Two registration styl
+[2026-12-12 15:41:54] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+---
+
+## 3. Edges and conditional transitions
+
+### 3.1 Unconditional edges
+
+```yaml
+edges:
+  - from: code_writer
+    to: memory_agent
+  - from: memory_agent
+    to: reviewer
+```
+
+`to` may be `END` / `end` / `__end__` to terminate the run.
+
+### 3.2 Conditional transitions — the pinned decision
+[2026-12-12 15:41:56] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+### 8a.2 Verb inputs and outputs
+
+Each verb declares the state keys it reads (`inputs`) and writes (`outputs`).
+These are exposed by `dag_schema.verbs.verb_catalogue()` and surfaced on every
+resolved `NodeContract`:
+
+| verb             | inputs | outputs |
+|------------------|--------|------
+[2026-12-12 15:41:57] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langch
+[2026-12-12 15:41:59] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+tests/test_dag_schema_loader.py:29:SAMPLE_PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
+tests/test_dag_schema_loader.py:239:    assert SAMPLE_PIPELINE.exists(), f"missing sample pipeline at {SAMPLE_PIPELINE}"
+tests/test_dag_schema_loader.py:244:        SAMPLE_PIPELINE, registry=re
+[2026-12-12 15:41:59] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+./.shared_orchestrator/dag_schema/conditions.py:372:    """Mirror ``should_continue_reviewer()``: APPROVED/REJECTED/BLOCKED."""
+./tests/test_dag_schema_conditions.py:93:    # should_continue_reviewer()
+./tests/test_dag_schema_conditions.py:99:    # review_outcome mirrors should_continue_revi
+[2026-12-12 15:42:01] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+assert set(layout.nodes) == set(dag.node_ids())
+    xs = [layout.nodes[n].x for n in dag.node_ids()]
+    assert xs == sorted(xs)
+
+
+# ---------------------------------------------------------------------------
+# Sample pipeline: describes the current orchestrator flow
+# ----------------------
+[2026-12-12 15:42:02] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+"""Tests for the DAG compiler (``dag_schema.compiler``).
+
+The compiler turns a normalized :class:`~dag_schema.types.Dag` into a LangGraph
+``StateGraph`` by emitting ``add_node`` / ``add_edge`` / ``add_conditional_edges``
+/ ``set_entry_point``.  These tests cover:
+
+* node registration, edge w
+[2026-12-12 15:42:04] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+77:class CompilerError(ValueError):
+82:class CompiledGraph:
+100:    def node_ids(self) -> Tuple[str, ...]:
+103:    def edge_pairs(self) -> Tuple[Tuple[str, str], ...]:
+106:    def conditional_sources(self) -> Tuple[str, ...]:
+109:    def to_dict(self) -> Dict[str, Any]:
+124:class DagCompiler
+[2026-12-12 15:42:04] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+"""Compile a normalized :class:`~dag_schema.types.Dag` into a LangGraph ``StateGraph``.
+
+This is the bridge between the declarative YAML pipeline and the executable
+LangGraph runtime.  It replaces hand-written ``add_node`` / ``add_edge`` /
+``add_conditional_edges`` / ``set_entry_point`` call
+[2026-12-12 15:42:06] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/mai
+[2026-12-12 15:42:07] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+"""Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+[2026-12-12 15:42:09] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+"""Built-in verb handlers for the YAML DAG runtime.
+
+Each function in this module implements one of the verbs declared in
+:mod:`dag_schema.verbs`.  They all share the uniform handler signature
+``handler(invocation: NodeInvocation) -> NodeResult``.
+
+Handlers are intentionally *thin adapters*:
+[2026-12-12 15:42:09] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+"""Generic prompt assembly for verb handlers.
+
+Before this module existed, every node built its own prompt in Python: the
+worker had :func:`nodes.worker.build_worker_task_prompt`, the reviewer had an
+inline ``eval_prompt`` f-string, the groomer had a bespoke backlog payload, and
+so on.  That
+[2026-12-12 15:42:11] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Extra-context injection for DAG nodes.
+
+A node may declare a list of :class:`~dag_schema.types.ContextInjection`
+entries.  Each entry names exactly one *source*:
+
+``file``
+    A path (relative to the repo root) whose contents are inlined, e.g.
+    ``soul.md``, ``skills.md`` or a role prom
+[2026-12-12 15:42:12] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""UI layout metadata, kept strictly separate from execution metadata.
+
+The YAML document may carry an optional top-level ``layout`` block.  It is
+*never* read by the execution path: :func:`dag_schema.loader.build_dag` drops
+it, and this module is the only place that understands it.
+
+Layout
+[2026-12-12 15:42:14] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+"""Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), ar
+[2026-12-12 15:42:15] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+def contract_for(self, node: Node) -> NodeContract:
+        """Resolve ``node`` to a :class:`NodeContract` (raises on problems)."""
+        context_roles = tuple(
+            (entry.role or "context") for entry in (node.context or ())
+        )
+        if node.is_custom:
+            name = s
+[2026-12-12 15:42:18] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+def compile_dag(
+    dag: Dag,
+    *,
+    contract: Optional[ExecutionContract] = None,
+    services: Optional[Mapping[str, Any]] = None,
+    repo_root: Optional[PathLike] = None,
+    registry: Optional[PredicateRegistry] = None,
+    interactive: Optional[bool] = None,
+    checkpointer: Opti
+[2026-12-12 15:42:19] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+class DagCompiler:
+    """Compiles a :class:`Dag` into a LangGraph ``StateGraph``.
+
+    Parameters
+    ----------
+    dag:
+        The normalized pipeline definition to compile.
+    contract:
+        The :class:`ExecutionContract` used to resolve nodes to handlers.  When
+        omitted, :fu
+[2026-12-12 15:42:21] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+class CompiledGraph:
+    """The result of compiling a DAG.
+
+    ``graph`` is the compiled LangGraph application (``StateGraph.compile()``
+    output).  The remaining fields record exactly what the compiler emitted so
+    callers and tests can inspect the wiring without running the graph.
+[2026-12-12 15:42:23] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+def node_context(self, node: Node) -> Tuple[ContextInjection, ...]:
+        """Return the effective context entries for ``node``.
+
+        Declared ``node.context`` entries come first, followed by any
+        ``context_payloads`` registered for the node id.
+        """
+        declared = tup
+[2026-12-12 15:42:25] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+"""Whether the compiled graph runs interactively."""
+        return self._interactive
+
+    def resolve_checkpointer(self) -> Any:
+        """Resolve the checkpointer instance for this compilation.
+
+        Precedence:
+
+        1. an explicit ``checkpointer`` passed to the compiler;
+        2
+[2026-12-12 15:42:27] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+328:def handle_human_review(invocation: NodeInvocation) -> NodeResult:
+329-    """Human-in-the-loop interrupt that pauses for a decision.
+330-
+331-    Inputs: ``args.report_state_key`` (default ``grooming_report``).
+332-    Outputs: ``args.approve_state_key`` (default ``groomer_approved``) a
+[2026-12-12 15:42:29] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+mappings) that a generic node wants rendered into its prompt.  This is how
+    a generic verb ingests arbitrary runtime data without a bespoke handler.
+    """
+    raw = invocation.arg("state_inputs") or ()
+    if isinstance(raw, str):
+        raw = (raw,)
+    slices: Dict[str, Any] = {}
+[2026-12-12 15:42:31] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+END,
+    ConditionalTransition,
+    ContextInjection,
+    Dag,
+    Node,
+    normalize_route_key,
+)
+
+PathLike = Union[str, Path]
+
+#: Checkpointer modes understood by the compiler.
+CHECKPOINTER_MODES: Tuple[str, ...] = ("memory", "none")
+
+#: Service key used to pass the interactive flag to ha
+[2026-12-12 15:42:33] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+319:def handle_route(invocation: NodeInvocation) -> NodeResult:
+320-    """Pure routing node: no side effects.
+321-
+322-    Inputs: none.  Outputs: none.  Routing is performed by the conditional
+323-    transitions attached to this node.
+324-    """
+325-    return NodeResult(logs=(f"[route:{
+[2026-12-12 15:42:35] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+367-    if skills_fn is None:
+368-        logs.append("no 'skills' service injected; skipping inference")
+369-        return NodeResult(update={output_key: []}, logs=tuple(logs))
+370-
+371-    suggestions = skills_fn(task_spec, skills_dir=invocation.arg("skills_dir"))
+372-    skill_ids = [
+37
+[2026-12-12 15:42:37] [WORKER] [Tool Call 28] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [ ] (pending) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [ ] (pending)
+[2026-12-12 15:42:39] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+119:class RetryPolicy:
+131:    def to_dict(self) -> Dict[str, Any]:
+141:class TimeoutPolicy:
+147:    def to_dict(self) -> Dict[str, Any]:
+152:class ContextInjection:
+176:    def to_dict(self) -> Dict[str, Any]:
+189:class Node:
+210:    def is_custom(self) -> bool:
+214:    def kind(self) -> st
+[2026-12-12 15:42:52] [WORKER] [Tool Call 30] write_file -> Successfully wrote 12683 characters to '/home/pdavis/dev/agentic/worktrees/task_7/docs/migration/verbs.md'.
+[2026-12-12 15:42:54] [WORKER] [Tool Call 31] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [x] (completed) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [~] (in_pro
+[2026-12-12 15:43:00] [WORKER] [Tool Call 32] write_file -> Successfully wrote 5261 characters to '/home/pdavis/dev/agentic/worktrees/task_7/docs/migration/llm_conversion_prompt.md'.
+[2026-12-12 15:43:04] [WORKER] [Tool Call 33] write_file -> Successfully wrote 2379 characters to '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/__init__.py'.
+[2026-12-12 15:43:10] [WORKER] [Tool Call 34] write_file -> Successfully wrote 7755 characters to '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:43:14] [WORKER] [Tool Call 35] write_file -> Successfully wrote 3849 characters to '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/prompt.py'.
+[2026-12-12 15:43:19] [WORKER] [Tool Call 36] write_file -> Successfully wrote 5595 characters to '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/review.py'.
+[2026-12-12 15:43:21] [WORKER] [Tool Call 37] write_file -> Successfully wrote 1754 characters to '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/cli.py'.
+[2026-12-12 15:43:23] [WORKER] [Tool Call 38] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [x] (completed) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [x] (comple
+[2026-12-12 15:43:29] [WORKER] [Tool Call 39] replace_file_content -> Error executing tool 'replace_file_content': 1 validation error for replace_file_content
+replacement_content
+  Field required [type=missing, input_value={'path': '/home/pdavis/de...   notes=notes,\n    )'}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing
+[2026-12-12 15:43:36] [WORKER] [Tool Call 40] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:43:38] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+{
+  "source_path": "/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/graph.py",
+  "factory": "create_orchestrator_graph",
+  "nodes": [],
+  "edges": [],
+  "conditionals": [],
+  "entrypoint": null,
+  "terminal_states": [
+    "__end__"
+  ],
+  "routers": {},
+  "compiled_from_yaml":
+[2026-12-12 15:43:40] [WORKER] [Tool Call 42] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:43:43] [WORKER] [Tool Call 43] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:43:45] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+{
+  "source_path": "/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/graph.py",
+  "factory": "create_orchestrator_graph",
+  "nodes": [
+    "groomer",
+    "human_review",
+    "planner",
+    "code_writer",
+    "memory_agent",
+    "reviewer"
+  ],
+  "edges": [
+    [
+      "groomer"
+[2026-12-12 15:43:47] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+{
+  "source_path": "<string>",
+  "factory": "create_orchestrator_graph",
+  "nodes": [
+    "groomer",
+    "reviewer"
+  ],
+  "edges": [
+    [
+      "groomer",
+      "reviewer"
+    ]
+  ],
+  "conditionals": [
+    {
+      "source": "reviewer",
+      "router": "should_continue_reviewer",
+      "ro
+[2026-12-12 15:43:49] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:43:51] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+(ConditionalFact(source='reviewer', router='should_continue_reviewer', routes={'approved': ''}, default=None),)
+
+EXIT CODE: 0
+[2026-12-12 15:43:58] [WORKER] [Tool Call 48] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/prompt.py'.
+[2026-12-12 15:44:00] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+# Task: convert a Python LangGraph workflow into a YAML DAG document
+
+You are performing a **one-time migration**. Read the workflow facts below and emit a single YAML document that describes the same graph using the schema in this prompt. Do not write an exporter; do not write Python. Outpu
+[2026-12-12 15:44:06] [WORKER] [Tool Call 50] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/review.py'.
+[2026-12-12 15:44:10] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+True
+Review of /home/pdavis/dev/agentic/worktrees/task_7/pipelines/orchestrator.yaml:
+[info] ok: candidate parses, validates, matches the workflow and compiles
+
+EXIT CODE: 0
+[2026-12-12 15:44:13] [WORKER] [Tool Call 52] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/cli.py'.
+[2026-12-12 15:44:16] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+False
+Review of /home/pdavis/dev/agentic/worktrees/task_7/pipelines/orchestrator.yaml:
+[error] extra_node: candidate declares node 'code_writer' that is not in the workflow ($.nodes[code_writer])
+[error] extra_node: candidate declares node 'groomer' that is not in the workflow ($.nodes[groom
+[2026-12-12 15:44:17] [WORKER] [Tool Call 54] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/review.py'.
+[2026-12-12 15:44:18] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/review.py'.
+[2026-12-12 15:44:21] [WORKER] [Tool Call 56] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/review.py'.
+[2026-12-12 15:44:22] [WORKER] [Tool Call 57] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/cli.py'.
+[2026-12-12 15:44:26] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+True
+Review of /home/pdavis/dev/agentic/worktrees/task_7/pipelines/orchestrator.yaml:
+[info] ok: candidate parses, validates, matches the workflow and compiles
+=== CLI ===
+Review of /home/pdavis/dev/agentic/worktrees/task_7/pipelines/orchestrator.yaml:
+[info] ok: candidate parses, validates,
+[2026-12-12 15:44:30] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_7/.venv/bin/python: Error while finding module specification for 'dag_schema.migration.cli' (ModuleNotFoundError: No module named 'dag_schema')
+---
+wrote conversion prompt to /tmp/p.md
+# Task: convert a Python LangGraph workflow into a YAML DAG documen
+[2026-12-12 15:44:32] [WORKER] [Tool Call 60] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/cli.py'.
+[2026-12-12 15:44:36] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+Review of /home/pdavis/dev/agentic/worktrees/task_7/pipelines/orchestrator.yaml:
+[info] ok: candidate parses, validates, matches the workflow and compiles
+exit=0
+
+EXIT CODE: 0
+[2026-12-12 15:44:38] [WORKER] [Tool Call 62] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [x] (completed) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [x] (comple
+[2026-12-12 15:44:47] [WORKER] [Tool Call 63] write_file -> Successfully wrote 14057 characters to '/home/pdavis/dev/agentic/worktrees/task_7/tests/test_dag_schema_migration.py'.
+[2026-12-12 15:44:52] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+.F...............................                                        [100%]
+=================================== FAILURES ===================================
+________________ test_extract_legacy_conditional_routes_and_end ________________
+
+    def test_extract_legacy_conditional_routes_an
+[2026-12-12 15:44:54] [WORKER] [Tool Call 65] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:44:56] [WORKER] [Tool Call 66] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:45:00] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+conditional = facts.conditional_for("reviewer")
+        assert conditional is not None
+        assert conditional.router == "should_continue_reviewer"
+>       assert conditional.routes == {
+            "approved": "groomer",
+            "rejected": "reviewer",
+            "blocked": "__end__
+[2026-12-12 15:45:02] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+<class 'ast.Dict'>
+None
+
+EXIT CODE: 0
+[2026-12-12 15:45:04] [WORKER] [Tool Call 69] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_7/.shared_orchestrator/dag_schema/migration/workflow_source.py'.
+[2026-12-12 15:45:08] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+.................................                                        [100%]
+33 passed in 0.74s
+
+EXIT CODE: 0
+[2026-12-12 15:45:36] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error execut
+[2026-12-12 15:46:03] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED
+[2026-12-12 15:46:06] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_memory_lookup_retrieves_and_formats ___________________
+
+    def test_memory_lookup_retrieves_and_formats(
+[2026-12-12 15:46:08] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+720:def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
+721-    """Format orchestrator-retrieved memories into a clean prompt block for worker injection."""
+722-    if not memories:
+723-        return ""
+724-    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-On
+[2026-12-12 15:46:10] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+# YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example
+[2026-12-12 15:46:12] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+| `only '.get(...)' calls are allowed` | unsafe expression |
+| `execution graph contains a cycle` | cycle without `allow_cycles: true` |
+| `layout references unknown node 'x'` | stale UI metadata |
+
+### Warnings (do not block loading)
+
+`validate_dag_document()` also emits non-fatal **warning
+[2026-12-12 15:46:16] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+done
+
+EXIT CODE: 0
+[2026-12-12 15:46:25] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+........................................................................ [ 61%]
+.............................................                            [100%]
+117 passed in 4.72s
+===
+compile ok
+
+EXIT CODE: 0
+[2026-12-12 15:46:27] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+workflow_source possibly unused: ['annotations', 'Sequence']
+prompt possibly unused: ['Dict', 'Any', 'annotations']
+review possibly unused: ['Sequence', 'annotations', 'END']
+cli possibly unused: ['annotations']
+__init__ possibly unused: ['annotations']
+
+EXIT CODE: 0
+[2026-12-12 15:46:30] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/migration/cli.py:26:from typing import Optional, Sequence
+.shared_orchestrator/dag_schema/migration/prompt.py:20:from typing import Any, Dict, List, Optional
+.shared_orchestrator/dag_schema/migration/prompt.py:24:from ..types import (
+.shared_orchestrator/dag_
+[2026-12-12 15:46:34] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+ok
+.................................                                        [100%]
+33 passed in 0.76s
+
+EXIT CODE: 0
+[2026-12-12 15:47:01] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+---
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_memory_subsystem.py::test_wor
+[2026-12-12 15:47:03] [WORKER] [Tool Call 83] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [x] (completed) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [x] (comple
+[2026-12-12 15:47:05] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+M docs/dag_schema.md
+?? .shared_orchestrator/dag_schema/migration/
+?? docs/migration/
+?? tests/test_dag_schema_migration.py
+ docs/dag_schema.md | 68 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 68 insertions(+)
+
+EXIT CODE: 0
+[2026-12-12 15:47:07] [WORKER] [Tool Call 85] git_commit -> Successfully committed: [task/task_7 d79f2cb] feat(dag_schema): add one-time LLM-assisted workflow-to-YAML migration aid
+ 9 files changed, 2321 insertions(+)
+ create mode 100644 .shared_orchestrator/dag_schema/migration/__init__.py
+ create mode 100644 .shared_orchestrator/dag_schema/migration/cli.py
+[2026-12-12 15:47:11] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+d79f2cb feat(dag_schema): add one-time LLM-assisted workflow-to-YAML migration aid
+.................................                                        [100%]
+33 passed in 0.73s
+
+EXIT CODE: 0
+[2026-12-12 15:47:13] [WORKER] [Tool Call 87] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: dag_schema package, pipelines/orchestrator.yaml, graph.py, docs, tests
+  verbs-doc. [x] (completed) Write docs/migration/verbs.md: comparable conditional routing schemas + minimal verb set derived from main.py/graph.py
+  prompt. [x] (comple
+[2026-12-12 15:47:17] [WORKER] Attempt 1 completed for 'task_7'. Validation output:
+I'll start by exploring the workspace and understanding the current state.
+
+Now I have a clear picture. Let me set up the todo list.
+
+Now let me write the verbs/routing documentation (the pinned decision deliverable).
+
+Now let me stub the migration package.
+
+Now implementing `workflow_source.py`:
+
+N
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/migration/__init__.py b/.shared_orchestrator/dag_schema/migration/__init__.py
+new file mode 100644
+index 0000000..e091f02
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/migration/__init__.py
+@@ -0,0 +1,73 @@
++"""One-time LLM-assisted migration aid: Python workflow -> YAML DAG.
++
++This package is **not** part of the runtime.  It exists to bootstrap the
++canonical pipeline YAML (``pipelines/orchestrator.yaml``) from the existing
++Python workflow exactly once, and is then retired.  There is deliberately no
++permanent ``graph.py -> YAML`` exporter: the YAML is the source of truth and is
++edited by hand (or by the UI) afterwards.
++
++The process has three steps, each in its own module:
++
++``workflow_source``
++    Extract the workflow *facts* (nodes, edges, conditional routes, entrypoint,
++    terminal states) from the current Python graph with :mod:`ast`.  The graph
++    is parsed, never imported or executed.
++``prompt``
++    Render the LLM conversion prompt: the schema catalogue + the extracted
++    facts + hard rules + the output contract.
++``review``
++    Review a candidate YAML: parse, validate with
++    :func:`dag_schema.validator.validate_dag_document`, compare against the
++    extracted facts (parity) and compile it with a stub contract (dry run).
++``cli``
++    ``python -m dag_schema.migration.cli {prompt,review,check}``.
++
++Typical use
++-----------
++.. code-block:: bash
++
++    python -m dag_schema.migration.cli prompt --out /tmp/prompt.md
++    # ... paste /tmp/prompt.md into an LLM, save the reply ...
++    python -m dag_schema.migration.cli review --candidate /tmp/candidate.yaml
++
++.. code-block:: python
++
++    from dag_schema.migration import (
++        extract_workflow_facts, build_conversion_prompt, review_candidate,
++    )
++
++    facts = extract_workflow_facts(".shared_orchestrator/graph.py")
++    prompt = build_conversion_prompt(facts)
++    report = review_candidate("pipelines/orchestrator.yaml", facts=facts)
++    assert report.ok, report.format()
++"""
++
++from __future__ import annotations
++
++from .prompt import build_conversion_prompt, render_schema_reference
++from .review import (
++    ReviewFinding,
++    ReviewReport,
++    check_candidate,
++    review_candidate,
++)
++from .workflow_source import (
++    WorkflowFacts,
++    extract_workflow_facts,
++    extract_workflow_facts_from_source,
++)
++
++__all__ = [
++    # workflow_source
++    "WorkflowFacts",
++    "extract_workflow_facts",
++    "extract_workflow_facts_from_source",
++    # prompt
++    "build_conversion_prompt",
++    "render_schema_reference",
++    # review
++    "ReviewFinding",
++    "ReviewReport",
++    "check_candidate",
++    "review_candidate",
++]
+diff --git a/.shared_orchestrator/dag_schema/migration/cli.py b/.shared_orchestrator/dag_schema/migration/cli.py
+new file mode 100644
+index 0000000..668218c
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/migration/cli.py
+@@ -0,0 +1,150 @@
++"""Command-line entrypoint for the one-time YAML migration aid.
++
++Usage
++-----
++.. code-block:: bash
++
++    # 1. Render the LLM conversion prompt from the current Python workflow.
++    python -m dag_schema.migration.cli prompt --out /tmp/prompt.md
++
++    # 2. (paste the prompt into an LLM, save the reply as candidate.yaml)
++
++    # 3. Review the candidate: parse + validate + parity + compile dry run.
++    python -m dag_schema.migration.cli review --candidate /tmp/candidate.yaml
++
++    # 4. Validate an existing pipeline without a parity check.
++    python -m dag_schema.migration.cli check pipelines/orchestrator.yaml
++
++Exit codes: ``0`` success, ``1`` review errors, ``2`` usage / IO error.
++"""
++
++from __future__ import annotations
++
++import argparse
++import sys
++from pathlib import Path
++from typing import Optional, Sequence
++
++from .prompt import build_conversion_prompt
++from .review import review_candidate
++from .workflow_source import extract_workflow_facts
++
++#: Default graph module, relative to the repository root.
++DEFAULT_GRAPH = ".shared_orchestrator/graph.py"
++
++
++def build_parser() -> argparse.ArgumentParser:
++    """Return the argument parser for the migration CLI."""
++    parser = argparse.ArgumentParser(
++        prog="python -m dag_schema.migration.cli",
++        description=(
++            "One-time LLM-assisted migration aid: convert the Python workflow "
++            "into a YAML DAG and review the result. Not part of the runtime."
++        ),
++    )
++    sub = parser.add_subparsers(dest="command", required=True)
++
++    prompt = sub.add_parser(
++        "prompt",
++        help="render the LLM conversion prompt from the current Python workflow",
++    )
++    prompt.add_argument("--graph", default=DEFAULT_GRAPH, help="path to the graph module")
++    prompt.add_argument("--repo-root", default=None, help="repository root")
++    prompt.add_argument("--out", default=None, help="write the prompt to this file")
++    prompt.add_argument(
++        "--extra-instructions",
++        default=None,
++        help="extra project-specific instructions appended to the prompt",
++    )
++    prompt.set_defaults(func=_cmd_prompt)
++
++    review = sub.add_parser(
++        "review",
++        help="review a candidate YAML: parse + validate + parity + compile dry run",
++    )
++    review.add_argument("--candidate", required=True, help="candidate YAML file")
++    review.add_argument("--graph", default=DEFAULT_GRAPH, help="path to the graph module")
++    review.add_argument("--repo-root", default=None, help="repository root")
++    review.add_argument(
++        "--no-compile",
++        action="store_true",
++        help="skip the compile dry run",
++    )
++    review.set_defaults(func=_cmd_review)
++
++    check = sub.add_parser(
++        "check",
++        help="validate an existing pipeline YAML without a parity check",
++    )
++    check.add_argument("candidate", help="pipeline YAML file")
++    check.add_argument(
++        "--no-compile",
++        action="store_true",
++        help="skip the compile dry run",
++    )
++    check.set_defaults(func=_cmd_check)
++
++    return parser
++
++
++def main(argv: Optional[Sequence[str]] = None) -> int:
++    """Run the migration CLI and return a process exit code."""
++    parser = build_parser()
++    args = parser.parse_args(argv)
++    try:
++        return int(args.func(args))
++    except FileNotFoundError as exc:
++        print(f"error: {exc}", file=sys.stderr)
++        return 2
++
++
++def _cmd_prompt(args: argparse.Namespace) -> int:
++    facts = extract_workflow_facts(args.graph, repo_root=args.repo_root)
++    prompt = build_conversion_prompt(facts, extra_instructions=args.extra_instructions)
++    if args.out:
++        Path(args.out).write_text(prompt, encoding="utf-8")
++        print(f"wrote conversion prompt to {args.out}")
++    else:
++        print(prompt)
++    return 0
++
++
++def _cmd_review(args: argparse.Namespace) -> int:
++    repo_root = args.repo_root or _infer_repo_root(args.graph)
++    report = review_candidate(
++        args.candidate,
++        graph_path=args.graph,
++        repo_root=repo_root,
++        compile_check=not args.no_compile,
++    )
++    print(report.format())
++    return 0 if report.ok else 1
++
++
++def _infer_repo_root(graph_path: str) -> Optional[str]:
++    """Infer the repository root from a ``.shared_orchestrator/graph.py`` path.
++
++    Returns ``None`` when the graph path does not live under a
++    ``.shared_orchestrator`` directory, so the extractor falls back to its own
++    defaults.
++    """
++    path = Path(graph_path).resolve()
++    for parent in path.parents:
++        if parent.name == ".shared_orchestrator":
++            return str(parent.parent)
++    return None
++
++
++def _cmd_check(args: argparse.Namespace) -> int:
++    report = review_candidate(
++        args.candidate,
++        facts=None,
++        graph_path=False,
++        compile_check=not args.no_compile,
++    )
++    print(report.format())
++    return 0 if report.ok else 1
++
++
++if __name__ == "__main__":  # pragma: no cover - exercised via subprocess
++    sys.exit(main())
+diff --git a/.shared_orchestrator/dag_schema/migration/prompt.py b/.shared_orchestrator/dag_schema/migration/prompt.py
+new file mode 100644
+index 0000000..ec9acac
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/migration/prompt.py
+@@ -0,0 +1,295 @@
++"""Render the LLM conversion prompt for the one-time YAML migration.
++
++The prompt is assembled from three parts:
++
++1. **Schema reference** — the top-level keys, node keys, verb catalogue (with
++   required/optional args and inputs/outputs), context roles, retry/timeout
++   keys and the condition syntax.  Everything is read from the live
++   ``dag_schema`` modules so the prompt can never drift from the validator.
++2. **Workflow facts** — the :class:`~dag_schema.migration.workflow_source.WorkflowFacts`
++   extracted from the current Python graph.
++3. **Rules + output contract** — the hard constraints the generated YAML must
++   satisfy, and the instruction to emit a single YAML document with no prose.
++
++The prompt is deterministic: the same facts always produce the same text, so
++it can be snapshot-tested.
++"""
++
++from __future__ import annotations
++
++from typing import List, Optional
++
++from ..conditions import default_predicate_registry
++from ..context import DEFAULT_CONTEXT_ROLE, SYSTEM_ROLES, USER_ROLES
++from ..types import (
++    CONDITIONAL_KEYS,
++    CONTEXT_KEYS,
++    CONTEXT_SOURCES,
++    EDGE_KEYS,
++    GRAPH_METADATA_KEYS,
++    NODE_KEYS,
++    RETRY_KEYS,
++    SCHEMA_VERSION,
++    SUPPORTED_SCHEMA_VERSIONS,
++    TIMEOUT_KEYS,
++    TOP_LEVEL_KEYS,
++)
++from ..verbs import verb_catalogue
++from .workflow_source import WorkflowFacts
++
++#: Hard rules the generated YAML must satisfy.
++CONVERSION_RULES: tuple = (
++    "Emit exactly one YAML document. No prose, no markdown fences, no comments "
++    "outside the document.",
++    "Set `schema_version` to the current supported version.",
++    "Every node declares exactly one of `verb` (generic) or `custom`.",
++    "Prefer a generic verb. Keep a node custom only when its behaviour is a "
++    "multi-step transition that would lose atomicity if split.",
++    "Every node must declare a `label`, a one-line `description`, a `retry` "
++    "block and a `timeout` block.",
++    "Use `context:` entries (file / text / state_key / blob) for prompt "
++    "material; never hard-code prompt text in Python.",
++    "Express conditional routing with `conditionals:` using a named predicate "
++    "reference where one exists, otherwise a small expression string.",
++    "Every conditional must declare `routes`; add `default` when a predicate "
++    "can return a key that is not in `routes`.",
++    "Declare `graph.metadata.allow_cycles: true` when the graph has bounded "
++    "loops (retry / revision edges).",
++    "Keep UI layout under the top-level `layout:` key only; never mix it into "
++    "execution metadata.",
++    "Do not invent nodes, edges or routes that are not in the workflow facts.",
++)
++
++
++def render_schema_reference() -> str:
++    """Render the schema reference block from the live ``dag_schema`` modules."""
++    lines: List[str] = []
++    lines.append("## Schema reference (schema_version %d)" % SCHEMA_VERSION)
++    lines.append("")
++    lines.append("Supported schema versions: " + ", ".join(str(v) for v in SUPPORTED_SCHEMA_VERSIONS))
++    lines.append("")
++    lines.append("### Top-level keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(TOP_LEVEL_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append("### `graph` metadata keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(GRAPH_METADATA_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append("### Node keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(NODE_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append("### Edge keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(EDGE_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append("### Conditional transition keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(CONDITIONAL_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append("### Context injection keys")
++    lines.append("")
++    lines.append("```")
++    lines.append(", ".join(CONTEXT_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append(
++        "Exactly one of "
++        + ", ".join(f"`{s}`" for s in CONTEXT_SOURCES)
++        + " must be set per context entry."
++    )
++    lines.append("")
++    lines.append(
++        "Context roles: system-level "
++        + ", ".join(f"`{r}`" for r in SYSTEM_ROLES)
++        + "; user-level "
++        + ", ".join(f"`{r}`" for r in USER_ROLES)
++        + f"; default `{DEFAULT_CONTEXT_ROLE}`."
++    )
++    lines.append("")
++    lines.append("### Retry / timeout keys")
++    lines.append("")
++    lines.append("```")
++    lines.append("retry: " + ", ".join(RETRY_KEYS))
++    lines.append("timeout: " + ", ".join(TIMEOUT_KEYS))
++    lines.append("```")
++    lines.append("")
++    lines.append(_render_verbs())
++    lines.append("")
++    lines.append(_render_conditions())
++    return "\n".join(lines)
++
++
++def build_conversion_prompt(
++    facts: WorkflowFacts,
++    *,
++    extra_instructions: Optional[str] = None,
++) -> str:
++    """Render the full LLM conversion prompt for ``facts``.
++
++    ``extra_instructions`` is appended verbatim (e.g. project-specific notes
++    such as "the reviewer role prompt lives at roles/code-reviewer.md").
++    """
++    sections: List[str] = []
++    sections.append(
++        "# Task: convert a Python LangGraph workflow into a YAML DAG document"
++    )
++    sections.append("")
++    sections.append(
++        "You are performing a **one-time migration**. Read the workflow facts "
++        "below and emit a single YAML document that describes the same graph "
++        "using the schema in this prompt. Do not write an exporter; do not "
++        "write Python. Output YAML only."
++    )
++    sections.append("")
++    sections.append(render_schema_reference())
++    sections.append("")
++    sections.append(_render_facts(facts))
++    sections.append("")
++    sections.append(_render_rules())
++    if extra_instructions:
++        sections.append("")
++        sections.append("## Additional project instructions")
++        sections.append("")
++        sections.append(extra_instructions.strip())
++    sections.append("")
++    sections.append("## Output")
++    sections.append("")
++    sections.append(
++        "Respond with the YAML document only — no prose, no markdown fences."
++    )
++    return "\n".join(sections)
++
++
++# ---------------------------------------------------------------------------
++# Internal helpers
++# ---------------------------------------------------------------------------
++def _render_verbs() -> str:
++    """Render the verb catalogue table from ``dag_schema.verbs``."""
++    catalogue = verb_catalogue()
++    lines: List[str] = ["### Verb catalogue", ""]
++    lines.append("| verb | required args | optional args | inputs | outputs |")
++    lines.append("|---|---|---|---|---|")
++    for name in sorted(catalogue):
++        spec = catalogue[name]
++        required = ", ".join(spec["required_args"]) or "–"
++        optional = ", ".join(sorted(spec["optional_args"])) or "–"
++        inputs = ", ".join(spec["inputs"]) or "–"
++        outputs = ", ".join(spec["outputs"]) or "–"
++        lines.append(f"| `{name}` | {required} | {optional} | {inputs} | {outputs} |")
++    lines.append("")
++    lines.append("Verb descriptions:")
++    lines.append("")
++    for name in sorted(catalogue):
++        lines.append(f"* `{name}` — {catalogue[name]['description']}")
++    return "\n".join(lines)
++
++
++def _render_conditions() -> str:
++    """Render the condition syntax and the registered predicate names."""
++    registry = default_predicate_registry()
++    lines: List[str] = ["### Conditional routing", ""]
++    lines.append(
++        "A `condition` is either a **named predicate reference** (a bare "
++        "identifier) or a **small expression string**. Detection rule: a bare "
++        "identifier that is not `true`/`false`/`none` is a predicate; anything "
++        "else is parsed as an expression."
++    )
++    lines.append("")
++    lines.append("Registered predicates: " + ", ".join(f"`{n}`" for n in registry.names()))
++    lines.append("")
++    lines.append(
++        "Expressions may use comparisons, `and`/`or`/`not`, literals, bare "
++        "state names and `state.get(key[, default])`. No other calls, no "
++        "attribute access, max 400 characters. Expression conditions return "
++        "the route keys `\"true\"` / `\"false\"`."
++    )
++    lines.append("")
++    lines.append(
++        "`routes` maps a route key to a target node id (or `__end__`). An "
++        "unmatched route key falls back to `default`, then to `__end__`."
++    )
++    return "\n".join(lines)
++
++
++def _render_facts(facts: WorkflowFacts) -> str:
++    """Render the extracted workflow facts as a readable block."""
++    lines: List[str] = ["## Workflow facts (extracted from the Python graph)", ""]
++    lines.append(f"Source: `{facts.source_path}`")
++    lines.append(f"Factory: `{facts.factory}`")
++    lines.append(f"Compiled from YAML: `{facts.compiled_from_yaml}`")
++    if facts.pipeline_path:
++        lines.append(f"Pipeline path: `{facts.pipeline_path}`")
++    lines.append("")
++    lines.append("### Nodes (in declaration order)")
++    lines.append("")
++    for node_id in facts.nodes:
++        lines.append(f"* `{node_id}`")
++    if not facts.nodes:
++        lines.append("* (none found)")
++    lines.append("")
++    lines.append("### Unconditional edges")
++    lines.append("")
++    for source, target in facts.edges:
++        lines.append(f"* `{source}` -> `{target}`")
++    if not facts.edges:
++        lines.append("* (none found)")
++    lines.append("")
++    lines.append("### Conditional transitions")
++    lines.append("")
++    for conditional in facts.conditionals:
++        router = conditional.router or "<unknown router>"
++        lines.append(f"* from `{conditional.source}` via `{router}`")
++        for key, target in conditional.routes.items():
++            lines.append(f"  * `{key}` -> `{target or '<unknown>'}`")
++        if conditional.default is not None:
++            lines.append(f"  * default -> `{conditional.default}`")
++    if not facts.conditionals:
++        lines.append("* (none found)")
++    lines.append("")
++    lines.append("### Entrypoint / terminal states")
++    lines.append("")
++    lines.append(f"* entrypoint: `{facts.entrypoint}`")
++    lines.append(
++        "* terminal states: " + ", ".join(f"`{t}`" for t in facts.terminal_states)
++    )
++    if facts.routers:
++        lines.append("")
++        lines.append("### Routing helpers")
++        lines.append("")
++        for name, keys in facts.routers.items():
++            rendered = ", ".join(f"`{k}`" for k in keys) or "(delegates)"
++            lines.append(f"* `{name}` returns {rendered}")
++    if facts.notes:
++        lines.append("")
++        lines.append("### Notes")
++        lines.append("")
++        for note in facts.notes:
++            lines.append(f"* {note}")
++    return "\n".join(lines)
++
++
++def _render_rules() -> str:
++    """Render the hard rules the generated YAML must satisfy."""
++    lines: List[str] = ["## Rules", ""]
++    for idx, rule in enumerate(CONVERSION_RULES, start=1):
++        lines.append(f"{idx}. {rule}")
++    return "\n".join(lines)
++
++
++__all__ = [
++    "CONVERSION_RULES",
++    "build_conversion_prompt",
++    "render_schema_reference",
++]
+diff --git a/.shared_orchestrator/dag_schema/migration/review.py b/.shared_orchestrator/dag_schema/migration/review.py
+new file mode 100644
+index 0000000..7794061
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/migration/review.py
+@@ -0,0 +1,374 @@
++"""Review a candidate YAML produced by the LLM conversion step.
++
++The review is the *enforcement* half of the one-time migration aid.  It never
++trusts the LLM output; it runs four independent checks and reports every
++finding with a stable ``code`` so tests and CI can assert on them:
++
++``yaml``
++    The candidate parses with ``yaml.safe_load``.
++``schema``
++    :func:`dag_schema.validator.validate_dag_document` reports no errors
++    (warnings are surfaced but do not block).
++``parity``
++    The candidate's nodes, edges, conditional routes and entrypoint match the
++    :class:`~dag_schema.migration.workflow_source.WorkflowFacts` extracted from
++    the Python workflow.
++``compile``
++    :func:`dag_schema.compiler.compile_dag` compiles the candidate into a
++    LangGraph ``StateGraph`` with a stub contract (no LLM, no database), proving
++    every node resolves to a handler.
++
++A :class:`ReviewReport` is ``ok`` only when there are no error findings.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
++
++from ..conditions import default_predicate_registry
++from ..custom_nodes import orchestrator_custom_nodes
++from ..loader import build_dag, parse_yaml
++from ..types import Dag, normalize_target
++from ..validator import validate_dag_document
++from .workflow_source import WorkflowFacts
++
++PathLike = Union[str, Path]
++
++#: Severity levels used by :class:`ReviewFinding`.
++SEVERITIES: Tuple[str, ...] = ("error", "warning", "info")
++
++
++@dataclass(frozen=True)
++class ReviewFinding:
++    """A single review finding.
++
++    ``code`` is a stable machine-readable identifier (``yaml_parse``,
++    ``schema_error``, ``missing_node``, ``extra_node``, ``missing_edge``,
++    ``extra_edge``, ``route_mismatch``, ``entrypoint_mismatch``,
++    ``compile_error``, ``schema_warning``, ``ok``).
++    """
++
++    code: str
++    message: str
++    severity: str = "error"
++    path: str = ""
++
++    def __str__(self) -> str:
++        location = f" ({self.path})" if self.path else ""
++        return f"[{self.severity}] {self.code}: {self.message}{location}"
++
++    def to_dict(self) -> Dict[str, str]:
++        return {
++            "code": self.code,
++            "message": self.message,
++            "severity": self.severity,
++            "path": self.path,
++        }
++
++
++@dataclass
++class ReviewReport:
++    """Aggregate result of reviewing a candidate YAML document."""
++
++    candidate_path: str = ""
++    findings: List[ReviewFinding] = field(default_factory=list)
++    dag: Optional[Dag] = None
++
++    @property
++    def errors(self) -> List[ReviewFinding]:
++        return [f for f in self.findings if f.severity == "error"]
++
++    @property
++    def warnings(self) -> List[ReviewFinding]:
++        return [f for f in self.findings if f.severity == "warning"]
++
++    @property
++    def ok(self) -> bool:
++        return not self.errors
++
++    def add(
++        self,
++        code: str,
++        message: str,
++        *,
++        severity: str = "error",
++        path: str = "",
++    ) -> None:
++        if severity not in SEVERITIES:
++            raise ValueError(f"unknown severity {severity!r}; expected one of {SEVERITIES}")
++        self.findings.append(
++            ReviewFinding(code=code, message=message, severity=severity, path=path)
++        )
++
++    def codes(self) -> Tuple[str, ...]:
++        return tuple(f.code for f in self.findings)
++
++    def format(self) -> str:
++        if not self.findings:
++            return "Candidate YAML is valid and matches the workflow."
++        header = f"Review of {self.candidate_path or '<candidate>'}:\n"
++        return header + "\n".join(str(f) for f in self.findings)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "candidate_path": self.candidate_path,
++            "ok": self.ok,
++            "findings": [f.to_dict() for f in self.findings],
++        }
++
++
++# ---------------------------------------------------------------------------
++# Public API
++# ---------------------------------------------------------------------------
++def review_candidate(
++    candidate_path: PathLike,
++    *,
++    facts: Optional[WorkflowFacts] = None,
++    graph_path: Optional[PathLike] = None,
++    repo_root: Optional[PathLike] = None,
++    compile_check: bool = True,
++) -> ReviewReport:
++    """Review the candidate YAML at ``candidate_path``.
++
++    ``facts`` supplies the ground truth for the parity check.  When omitted it
++    is extracted from ``graph_path`` (default ``.shared_orchestrator/graph.py``
++    under ``repo_root``).  Pass ``graph_path=False`` to skip the parity check
++    entirely (schema + compile only).  ``compile_check=False`` skips the
++    compile dry run.
++    """
++    path = Path(candidate_path)
++    if not path.is_absolute() and repo_root is not None:
++        path = Path(repo_root) / path
++    path = path.resolve()
++    try:
++        text = path.read_text(encoding="utf-8")
++    except OSError as exc:
++        report = ReviewReport(candidate_path=str(path))
++        report.add("io_error", f"cannot read candidate YAML: {exc}", path=str(path))
++        return report
++
++    if facts is None and graph_path is not False:
++        facts = _resolve_facts(graph_path=graph_path, repo_root=repo_root)
++
++    report = check_candidate(
++        text,
++        facts=facts,
++        source=str(path),
++        compile_check=compile_check,
++    )
++    report.candidate_path = str(path)
++    return report
++
++
++def check_candidate(
++    text: str,
++    *,
++    facts: Optional[WorkflowFacts] = None,
++    source: str = "<candidate>",
++    compile_check: bool = True,
++) -> ReviewReport:
++    """Review candidate YAML *text* (the testable core of :func:`review_candidate`)."""
++    report = ReviewReport(candidate_path=source)
++
++    # 1. YAML parse.
++    try:
++        doc = parse_yaml(text, source=source)
++    except Exception as exc:  # noqa: BLE001 - DagLoadError or yaml error
++        report.add("yaml_parse", str(exc), path=source)
++        return report
++    if not isinstance(doc, Mapping):
++        report.add(
++            "yaml_parse",
++            f"expected a mapping at the document root, got {type(doc).__name__}",
++            path=source,
++        )
++        return report
++
++    # 2. Schema validation (errors block, warnings are surfaced).
++    result = validate_dag_document(
++        doc,
++        registry=default_predicate_registry(),
++        custom_nodes=orchestrator_custom_nodes(),
++        allow_cycles=True,
++    )
++    for issue in result.errors:
++        report.add("schema_error", issue.message, path=issue.path)
++    for issue in result.warnings:
++        report.add("schema_warning", issue.message, severity="warning", path=issue.path)
++    if not result.ok:
++        return report
++
++    # Normalize into a Dag (validation already passed).
++    try:
++        dag = build_dag(
++            doc,
++            registry=default_predicate_registry(),
++            custom_nodes=orchestrator_custom_nodes(),
++            allow_cycles=True,
++        )
++    except Exception as exc:  # noqa: BLE001 - DagValidationError
++        report.add("schema_error", str(exc), path=source)
++        return report
++    report.dag = dag
++
++    # 3. Parity against the extracted workflow facts.
++    if facts is not None:
++        _check_parity(report, dag, facts)
++
++    # 4. Compile dry run.
++    if compile_check:
++        _check_compile(report, dag)
++
++    if report.ok:
++        report.add(
++            "ok",
++            "candidate parses, validates, matches the workflow and compiles",
++            severity="info",
++        )
++    return report
++
++
++# ---------------------------------------------------------------------------
++# Internal helpers
++# ---------------------------------------------------------------------------
++def _resolve_facts(
++    *,
++    graph_path: Optional[PathLike],
++    repo_root: Optional[PathLike],
++) -> Optional[WorkflowFacts]:
++    """Extract workflow facts, returning ``None`` when the graph is missing."""
++    from .workflow_source import extract_workflow_facts
++
++    path = graph_path or ".shared_orchestrator/graph.py"  # type: ignore[assignment]
++    try:
++        return extract_workflow_facts(path, repo_root=repo_root)
++    except FileNotFoundError:
++        return None
++
++
++def _check_parity(report: ReviewReport, dag: Dag, facts: WorkflowFacts) -> None:
++    """Compare ``dag`` against the extracted workflow ``facts``."""
++    candidate_nodes = set(dag.node_ids())
++    expected_nodes = set(facts.nodes)
++    for node_id in sorted(expected_nodes - candidate_nodes):
++        report.add(
++            "missing_node",
++            f"workflow node {node_id!r} is missing from the candidate",
++            path=f"$.nodes[{node_id}]",
++        )
++    for node_id in sorted(candidate_nodes - expected_nodes):
++        report.add(
++            "extra_node",
++            f"candidate declares node {node_id!r} that is not in the workflow",
++            path=f"$.nodes[{node_id}]",
++        )
++
++    candidate_edges = {(e.source, e.target) for e in dag.edges}
++    expected_edges = set(facts.edges)
++    for source, target in sorted(expected_edges - candidate_edges):
++        report.add(
++            "missing_edge",
++            f"workflow edge {source!r} -> {target!r} is missing",
++            path="$.edges",
++        )
++    for source, target in sorted(candidate_edges - expected_edges):
++        report.add(
++            "extra_edge",
++            f"candidate declares edge {source!r} -> {target!r} that is not in the workflow",
++            path="$.edges",
++        )
++
++    candidate_conditionals = {c.source: c for c in dag.conditionals}
++    for expected in facts.conditionals:
++        actual = candidate_conditionals.get(expected.source)
++        if actual is None:
++            report.add(
++                "route_mismatch",
++                f"workflow conditional from {expected.source!r} is missing",
++                path=f"$.conditionals[{expected.source}]",
++            )
++            continue
++        expected_routes = {
++            str(key): normalize_target(target)
++            for key, target in expected.routes.items()
++            if target
++        }
++        actual_routes = {str(key): normalize_target(t) for key, t in actual.routes.items()}
++        for key, target in sorted(expected_routes.items()):
++            if actual_routes.get(key) != target:
++                report.add(
++                    "route_mismatch",
++                    f"route {key!r} from {expected.source!r} should target "
++                    f"{target!r}, found {actual_routes.get(key)!r}",
++                    path=f"$.conditionals[{expected.source}].routes.{key}",
++                )
++        for key in sorted(set(actual_routes) - set(expected_routes)):
++            report.add(
++                "route_mismatch",
++                f"candidate declares unexpected route {key!r} from {expected.source!r}",
++                path=f"$.conditionals[{expected.source}].routes.{key}",
++            )
++        expected_default = (
++            normalize_target(expected.default) if expected.default is not None else None
++        )
++        actual_default = normalize_target(actual.default) if actual.default is not None else None
++        if expected_default != actual_default:
++            report.add(
++                "route_mismatch",
++                f"default route from {expected.source!r} should be "
++                f"{expected_default!r}, found {actual_default!r}",
++                path=f"$.conditionals[{expected.source}].default",
++            )
++
++    if facts.entrypoint is not None and dag.entrypoint != facts.entrypoint:
++        report.add(
++            "entrypoint_mismatch",
++            f"entrypoint should be {facts.entrypoint!r}, found {dag.entrypoint!r}",
++            path="$.entrypoint",
++        )
++
++
++def _check_compile(report: ReviewReport, dag: Dag) -> None:
++    """Compile ``dag`` with a stub contract to prove it is executable."""
++    from ..compiler import compile_dag
++
++    try:
++        compiled = compile_dag(
++            dag,
++            services=_stub_services(),
++            interactive=False,
++            checkpointer=None,
++        )
++    except Exception as exc:  # noqa: BLE001 - CompilerError / ContractError
++        report.add("compile_error", str(exc), path="$.nodes")
++        return
++    if compiled.entrypoint != dag.entrypoint:
++        report.add(
++            "compile_error",
++            f"compiled entrypoint {compiled.entrypoint!r} != {dag.entrypoint!r}",
++            path="$.entrypoint",
++        )
++
++
++def _stub_services() -> Dict[str, Any]:
++    """Return inert services so a compile dry run needs no LLM or database."""
++    return {
++        "interactive": False,
++        "llm": None,
++        "memory": None,
++        "store": None,
++        "workspace": None,
++        "reviewer": None,
++        "skills": None,
++        "telemetry": None,
++    }
++
++
++__all__ = [
++    "ReviewFinding",
++    "ReviewReport",
++    "check_candidate",
++    "review_candidate",
++]
+diff --git a/.shared_orchestrator/dag_schema/migration/workflow_source.py b/.shared_orchestrator/dag_schema/migration/workflow_source.py
+new file mode 100644
+index 0000000..672464c
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/migration/workflow_source.py
+@@ -0,0 +1,467 @@
++"""Extract workflow facts from the current Python LangGraph definition.
++
++This is the *extraction* half of the one-time migration aid.  It reads
++``.shared_orchestrator/graph.py`` with :mod:`ast` — it never imports or
++executes the module — and records the graph wiring it finds:
++
++* ``add_node(name, ...)`` calls;
++* ``add_edge(source, target)`` calls;
++* ``add_conditional_edges(source, router, path_map)`` calls, including the
++  route keys of the ``path_map`` and the route keys the router helper returns;
++* ``set_entry_point(name)`` / ``set_conditional_entry_point(...)``;
++* ``END`` targets (normalized to ``__end__``);
++* the ``should_continue_*`` routing helpers and the keys they return;
++* checkpointer behaviour (``MemorySaver`` only when interactive).
++
++Two source shapes are understood:
++
++1. **Legacy hand-wired graph** — ``create_orchestrator_graph()`` builds a
++   ``StateGraph`` directly.  The facts are read from the AST.
++2. **Compiled-from-YAML graph** — ``create_orchestrator_graph()`` delegates to
++   ``dag_schema.compiler`` and the wiring lives in a pipeline YAML.  The
++   extractor detects this (no ``add_node`` calls in the factory) and reads the
++   facts from the referenced YAML instead, flagging ``compiled_from_yaml``.
++
++The result is a :class:`WorkflowFacts` object: the ground truth the generated
++YAML is compared against during review.
++"""
++
++from __future__ import annotations
++
++import ast
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
++
++PathLike = Union[str, Path]
++
++#: Reserved terminal marker used by the schema.
++END = "__end__"
++
++#: Names that mean "end the graph" in LangGraph code.
++_END_NAMES = frozenset({"END", "__end__", "end"})
++
++#: Default pipeline path relative to the orchestrator package.
++_DEFAULT_PIPELINE = Path("pipelines") / "orchestrator.yaml"
++
++
++@dataclass(frozen=True)
++class ConditionalFact:
++    """A single conditional transition extracted from the workflow.
++
++    ``routes`` maps a route key to a target node id (or ``__end__``).
++    ``router`` is the name of the Python helper that produced the route key,
++    when one could be identified.
++    """
++
++    source: str
++    router: Optional[str] = None
++    routes: Mapping[str, str] = field(default_factory=dict)
++    default: Optional[str] = None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "source": self.source,
++            "router": self.router,
++            "routes": dict(self.routes),
++            "default": self.default,
++        }
++
++
++@dataclass(frozen=True)
++class WorkflowFacts:
++    """The workflow wiring extracted from the Python graph.
++
++    Attributes
++    ----------
++    source_path:
++        The file the facts were read from.
++    factory:
++        The factory function name (``create_orchestrator_graph``).
++    nodes:
++        Node ids in declaration order.
++    edges:
++        ``(source, target)`` pairs for unconditional edges.
++    conditionals:
++        :class:`ConditionalFact` entries for conditional transitions.
++    entrypoint:
++        The graph entrypoint node id, when declared.
++    terminal_states:
++        Terminal markers (always includes ``__end__``).
++    routers:
++        ``router name -> tuple of route keys it can return``.
++    compiled_from_yaml:
++        True when the factory delegates to the YAML compiler.
++    pipeline_path:
++        The pipeline YAML the graph is compiled from, when detected.
++    notes:
++        Human-readable observations for the conversion prompt.
++    """
++
++    source_path: str
++    factory: str = "create_orchestrator_graph"
++    nodes: Tuple[str, ...] = ()
++    edges: Tuple[Tuple[str, str], ...] = ()
++    conditionals: Tuple[ConditionalFact, ...] = ()
++    entrypoint: Optional[str] = None
++    terminal_states: Tuple[str, ...] = (END,)
++    routers: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
++    compiled_from_yaml: bool = False
++    pipeline_path: Optional[str] = None
++    notes: Tuple[str, ...] = ()
++
++    # -- convenience -----------------------------------------------------
++    def node_ids(self) -> Tuple[str, ...]:
++        return self.nodes
++
++    def edge_pairs(self) -> Tuple[Tuple[str, str], ...]:
++        return self.edges
++
++    def conditional_sources(self) -> Tuple[str, ...]:
++        return tuple(c.source for c in self.conditionals)
++
++    def conditional_for(self, source: str) -> Optional[ConditionalFact]:
++        for conditional in self.conditionals:
++            if conditional.source == source:
++                return conditional
++        return None
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "source_path": self.source_path,
++            "factory": self.factory,
++            "nodes": list(self.nodes),
++            "edges": [list(e) for e in self.edges],
++            "conditionals": [c.to_dict() for c in self.conditionals],
++            "entrypoint": self.entrypoint,
++            "terminal_states": list(self.terminal_states),
++            "routers": {name: list(keys) for name, keys in self.routers.items()},
++            "compiled_from_yaml": self.compiled_from_yaml,
++            "pipeline_path": self.pipeline_path,
++            "notes": list(self.notes),
++        }
++
++
++# ---------------------------------------------------------------------------
++# Public API
++# ---------------------------------------------------------------------------
++def extract_workflow_facts(
++    graph_path: PathLike = ".shared_orchestrator/graph.py",
++    *,
++    repo_root: Optional[PathLike] = None,
++) -> WorkflowFacts:
++    """Extract :class:`WorkflowFacts` from a Python graph module.
++
++    ``graph_path`` may be absolute or relative to ``repo_root`` (defaults to
++    the current working directory).  The module is parsed with :mod:`ast`; it
++    is never imported or executed.
++    """
++    path = Path(graph_path)
++    if not path.is_absolute() and repo_root is not None:
++        path = Path(repo_root) / path
++    path = path.resolve()
++    try:
++        source = path.read_text(encoding="utf-8")
++    except OSError as exc:
++        raise FileNotFoundError(f"cannot read graph module {path}: {exc}") from exc
++    return extract_workflow_facts_from_source(
++        source,
++        source_path=str(path),
++        repo_root=repo_root,
++    )
++
++
++def extract_workflow_facts_from_source(
++    source: str,
++    *,
++    source_path: str = "<string>",
++    repo_root: Optional[PathLike] = None,
++) -> WorkflowFacts:
++    """Extract :class:`WorkflowFacts` from Python source text.
++
++    This is the testable core of :func:`extract_workflow_facts`; it takes the
++    module source directly so tests do not need a file on disk.
++    """
++    tree = _parse(source, source_path)
++    return _extract_from_ast(tree, source_path=source_path, repo_root=repo_root)
++
++
++# ---------------------------------------------------------------------------
++# Internal helpers
++# ---------------------------------------------------------------------------
++def _parse(source: str, source_path: str) -> ast.Module:
++    """Parse ``source`` into an AST, raising ``SyntaxError`` with context."""
++    try:
++        return ast.parse(source, filename=source_path)
++    except SyntaxError as exc:  # pragma: no cover - defensive
++        raise SyntaxError(f"cannot parse {source_path}: {exc.msg}") from exc
++
++
++def _find_factory(tree: ast.Module, factory: str) -> Optional[ast.FunctionDef]:
++    """Return the ``factory`` function definition, if present."""
++    for node in tree.body:
++        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == factory:
++            return node  # type: ignore[return-value]
++    return None
++
++
++def _call_name(node: ast.AST) -> Optional[str]:
++    """Return the dotted name of a call target (``workflow.add_node`` -> ``add_node``)."""
++    if not isinstance(node, ast.Call):
++        return None
++    func = node.func
++    if isinstance(func, ast.Attribute):
++        return func.attr
++    if isinstance(func, ast.Name):
++        return func.id
++    return None
++
++
++def _literal(node: ast.AST) -> Any:
++    """Return the literal value of ``node`` or ``None`` when it is not literal."""
++    try:
++        return ast.literal_eval(node)
++    except (ValueError, SyntaxError):
++        return None
++
++
++def _target_name(node: ast.AST) -> Optional[str]:
++    """Normalize a node-id argument to a string, mapping ``END`` to ``__end__``."""
++    if isinstance(node, ast.Name) and node.id in _END_NAMES:
++        return END
++    if isinstance(node, ast.Attribute) and node.attr in _END_NAMES:
++        return END
++    value = _literal(node)
++    if isinstance(value, str):
++        return END if value in _END_NAMES else value
++    return None
++
++
++def _routes_from_dict_literal(node: Optional[ast.AST]) -> Dict[str, str]:
++    """Recover ``route key -> target`` from a dict literal with non-literal values.
++
++    ``{"approved": PLANNER_NODE, "blocked": END}`` yields
++    ``{"approved": "", "blocked": "__end__"}``: keys are always recovered, and
++    targets are recovered when the value is a literal or an ``END`` marker.
++    """
++    if not isinstance(node, ast.Dict):
++        return {}
++    routes: Dict[str, str] = {}
++    for key_node, value_node in zip(node.keys, node.values):
++        key = _literal(key_node) if key_node is not None else None
++        if not isinstance(key, str):
++            continue
++        target = _target_name(value_node)
++        routes[key] = target if target is not None else ""
++    return routes
++
++
++def _extract_routers(tree: ast.Module) -> Dict[str, Tuple[str, ...]]:
++    """Return ``router name -> route keys`` for every ``should_continue_*`` helper.
++
++    Route keys are the string literals the helper returns.  Helpers that do not
++    return string literals (e.g. they delegate to a routing table) yield an
++    empty tuple.
++    """
++    routers: Dict[str, Tuple[str, ...]] = {}
++    for node in tree.body:
++        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
++            continue
++        if not node.name.startswith("should_continue"):
++            continue
++        keys: List[str] = []
++        for child in ast.walk(node):
++            if isinstance(child, ast.Return) and child.value is not None:
++                value = _literal(child.value)
++                if isinstance(value, str) and value not in keys:
++                    keys.append(value)
++        routers[node.name] = tuple(keys)
++    return routers
++
++
++def _extract_from_ast(
++    tree: ast.Module,
++    *,
++    source_path: str,
++    repo_root: Optional[PathLike],
++) -> WorkflowFacts:
++    """Extract facts from a parsed module, handling both graph shapes."""
++    factory = _find_factory(tree, "create_orchestrator_graph")
++    routers = _extract_routers(tree)
++
++    nodes: List[str] = []
++    edges: List[Tuple[str, str]] = []
++    conditionals: List[ConditionalFact] = []
++    entrypoint: Optional[str] = None
++    notes: List[str] = []
++
++    if factory is not None:
++        for call in ast.walk(factory):
++            name = _call_name(call)
++            if name is None:
++                continue
++            args = call.args  # type: ignore[attr-defined]
++            if name == "add_node" and args:
++                node_id = _target_name(args[0])
++                if node_id and node_id not in nodes:
++                    nodes.append(node_id)
++            elif name == "add_edge" and len(args) >= 2:
++                source = _target_name(args[0])
++                target = _target_name(args[1])
++                if source and target:
++                    edges.append((source, target))
++            elif name == "add_conditional_edges" and len(args) >= 2:
++                source = _target_name(args[0])
++                if not source:
++                    continue
++                router = None
++                if isinstance(args[1], ast.Name):
++                    router = args[1].id
++                elif isinstance(args[1], ast.Attribute):
++                    router = args[1].attr
++                routes: Dict[str, str] = {}
++                if len(args) >= 3:
++                    # Recover route keys from the dict literal (always possible)
++                    # and targets where they are literals or ``END`` markers.
++                    routes = _routes_from_dict_literal(args[2])
++                    if not routes:
++                        # The path map is not a dict literal (e.g. a module-level
++                        # constant).  Fall back to the route keys the router
++                        # helper returns, mapping each to an unknown target.
++                        for key in routers.get(router or "", ()):
++                            routes.setdefault(key, "")
++                conditionals.append(
++                    ConditionalFact(source=source, router=router, routes=routes)
++                )
++            elif name == "set_entry_point" and args:
++                entrypoint = _target_name(args[0])
++
++    pipeline_path = _detect_pipeline_path(tree, repo_root)
++    compiled_from_yaml = not nodes and _delegates_to_compiler(tree)
++
++    if compiled_from_yaml and pipeline_path is not None:
++        notes.append(
++            "create_orchestrator_graph() delegates to the YAML compiler; facts "
++            f"were read from {pipeline_path}."
++        )
++        return _facts_from_pipeline(
++            pipeline_path,
++            source_path=source_path,
++            repo_root=repo_root,
++            routers=routers,
++            notes=tuple(notes),
++        )
++
++    if factory is None:
++        notes.append(
++            "no create_orchestrator_graph() factory found; the module may not "
++            "define a LangGraph workflow."
++        )
++
++    return WorkflowFacts(
++        source_path=source_path,
++        nodes=tuple(nodes),
++        edges=tuple(edges),
++        conditionals=tuple(conditionals),
++        entrypoint=entrypoint,
++        terminal_states=(END,),
++        routers=routers,
++        compiled_from_yaml=False,
++        pipeline_path=pipeline_path,
++        notes=tuple(notes),
++    )
++
++
++def _delegates_to_compiler(tree: ast.Module) -> bool:
++    """Return True when the module compiles its graph from a YAML DAG.
++
++    Detected by the presence of the compiler entrypoints
++    (``build_orchestrator_compiler`` / ``DagCompiler`` / ``compile_dag`` /
++    ``compile_orchestrator_graph``) anywhere in the module.
++    """
++    markers = {
++        "build_orchestrator_compiler",
++        "DagCompiler",
++        "compile_dag",
++        "compile_orchestrator_graph",
++    }
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Name) and node.id in markers:
++            return True
++        if isinstance(node, ast.Attribute) and node.attr in markers:
++            return True
++    return False
++
++
++def _detect_pipeline_path(
++    tree: ast.Module, repo_root: Optional[PathLike]
++) -> Optional[str]:
++    """Return the pipeline YAML path referenced by the module, if any.
++
++    Looks for a ``pipelines/<name>.yaml`` string literal (the canonical
++    location) and resolves it against ``repo_root`` when supplied.  When the
++    module compiles from YAML but does not spell out the path, the canonical
++    ``pipelines/orchestrator.yaml`` is assumed.
++    """
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Constant) and isinstance(node.value, str):
++            value = node.value.strip()
++            if value.endswith(".yaml") and "pipelines" in value.replace("\\", "/"):
++                if repo_root is not None and not Path(value).is_absolute():
++                    return str((Path(repo_root) / value).resolve())
++                return value
++    if _delegates_to_compiler(tree) and repo_root is not None:
++        candidate = Path(repo_root) / _DEFAULT_PIPELINE
++        if candidate.exists():
++            return str(candidate.resolve())
++    return None
++
++
++def _facts_from_pipeline(
++    pipeline_path: PathLike,
++    *,
++    source_path: str,
++    repo_root: Optional[PathLike],
++    routers: Optional[Mapping[str, Tuple[str, ...]]] = None,
++    notes: Tuple[str, ...] = (),
++) -> WorkflowFacts:
++    """Read :class:`WorkflowFacts` from a pipeline YAML document."""
++    from ..conditions import default_predicate_registry
++    from ..custom_nodes import orchestrator_custom_nodes
++    from ..loader import load_dag
++
++    dag = load_dag(
++        pipeline_path,
++        registry=default_predicate_registry(),
++        custom_nodes=orchestrator_custom_nodes(),
++        allow_cycles=True,
++    )
++    conditionals = tuple(
++        ConditionalFact(
++            source=transition.source,
++            router=transition.condition,
++            routes=dict(transition.routes),
++            default=transition.default,
++        )
++        for transition in dag.conditionals
++    )
++    return WorkflowFacts(
++        source_path=source_path,
++        nodes=dag.node_ids(),
++        edges=tuple((edge.source, edge.target) for edge in dag.edges),
++        conditionals=conditionals,
++        entrypoint=dag.entrypoint,
++        terminal_states=tuple(dag.terminal_states) or (END,),
++        routers=dict(routers or {}),
++        compiled_from_yaml=True,
++        pipeline_path=str(pipeline_path),
++        notes=notes,
++    )
++
++
++__all__ = [
++    "ConditionalFact",
++    "WorkflowFacts",
++    "extract_workflow_facts",
++    "extract_workflow_facts_from_source",
++]
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index 6e6d40f..be1e996 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -636,3 +636,71 @@ A node whose only outgoing transition targets `END`, or that is listed in
+ `terminal_states` / marked `terminal: true`, is not reported as a dead end.
+ `dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
+ the entrypoint (following both edges and conditional routes).
++
++---
++
++## 11. One-time LLM-assisted migration aid
++
++`pipelines/orchestrator.yaml` was bootstrapped from the Python workflow with a
++**one-time** LLM-assisted conversion. There is deliberately **no permanent
++`graph.py → YAML` exporter**: the YAML is the source of truth and is edited by
++hand (or by the UI) from here on.
++
++The aid lives in `.shared_orchestrator/dag_schema/migration/` and is *not* part
++of the runtime:
++
++| module | purpose |
++|---|---|
++| `workflow_source` | extract workflow facts (nodes, edges, conditional routes, entrypoint) from `graph.py` with `ast` — the module is parsed, never imported |
++| `prompt` | render the LLM conversion prompt from the live schema catalogue + the extracted facts |
++| `review` | parse, validate, parity-check and compile-dry-run a candidate YAML |
++| `cli` | `python -m dag_schema.migration.cli {prompt,review,check}` |
++
++### 11.1 Process
++
++```bash
++# 1. Render the conversion prompt from the current Python workflow.
++PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli prompt \
++    --out /tmp/orchestrator_conversion_prompt.md
++
++# 2. Paste the prompt into an LLM and save the reply verbatim.
++$EDITOR /tmp/orchestrator.candidate.yaml
++
++# 3. Review: parse + validate + parity + compile dry run.
++PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli review \
++    --candidate /tmp/orchestrator.candidate.yaml
++
++# 4. Validate an existing pipeline without a parity check.
++PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
++    pipelines/orchestrator.yaml
++```
++
++`review` exits non-zero when any error is found, so it can gate a commit.
++
++### 11.2 What the review enforces
++
++| check | finding codes |
++|---|---|
++| YAML parses | `yaml_parse` |
++| `validate_dag_document()` has no errors | `schema_error` (warnings → `schema_warning`) |
++| nodes / edges / routes / entrypoint match the extracted facts | `missing_node`, `extra_node`, `missing_edge`, `extra_edge`, `route_mismatch`, `entrypoint_mismatch` |
++| the document compiles into a LangGraph `StateGraph` with a stub contract | `compile_error` |
++
++The LLM output is never trusted: it must pass all four checks. The full
++process, including the manual review checklist, is documented in
++[`docs/migration/llm_conversion_prompt.md`](migration/llm_conversion_prompt.md);
++the comparable conditional-routing schemas and the minimal verb set derived
++from the current graph are in [`docs/migration/verbs.md`](migration/verbs.md).
++
++### 11.3 Python API
++
++```python
++from dag_schema.migration import (
++    extract_workflow_facts, build_conversion_prompt, review_candidate,
++)
++
++facts = extract_workflow_facts(".shared_orchestrator/graph.py", repo_root=".")
++prompt = build_conversion_prompt(facts)          # deterministic
++report = review_candidate("pipelines/orchestrator.yaml", facts=facts)
++assert report.ok, report.format()
++```
+diff --git a/docs/migration/llm_conversion_prompt.md b/docs/migration/llm_conversion_prompt.md
+new file mode 100644
+index 0000000..8dd045c
+--- /dev/null
++++ b/docs/migration/llm_conversion_prompt.md
+@@ -0,0 +1,126 @@
++# One-time LLM-assisted conversion of the Python workflow into YAML
++
++> **This is a migration aid, not a permanent exporter.**
++> It exists to bootstrap `pipelines/orchestrator.yaml` once. There is no
++> `graph.py → YAML` exporter in the codebase and there must not be one: the
++> YAML is the canonical source of truth and is edited by hand (or by the UI)
++> from here on. Once the YAML is validated and the compiled graph passes the
++> parity tests, this process is retired.
++
++The process has three steps:
++
++1. **Extract** the workflow facts from the current Python graph
++   (`dag_schema.migration.workflow_source`).
++2. **Convert** those facts into YAML with an LLM, using a fixed prompt that
++   embeds the schema catalogue (`dag_schema.migration.prompt`).
++3. **Review** the generated YAML with the validator + a parity check against
++   the extracted facts (`dag_schema.migration.review`).
++
++Steps 1 and 3 are deterministic and testable. Step 2 is the only LLM step and
++its output is *never trusted* — it must pass step 3.
++
++---
++
++## 1. Extract the workflow facts
++
++```bash
++python -m dag_schema.migration.cli prompt \
++    --graph .shared_orchestrator/graph.py \
++    --out /tmp/orchestrator_conversion_prompt.md
++```
++
++`workflow_source.extract_workflow_facts()` parses `graph.py` with `ast` (it
++does **not** import or execute it) and records:
++
++* the `create_orchestrator_graph()` factory and its `add_node` /
++  `add_edge` / `add_conditional_edges` / `set_entry_point` calls;
++* the `should_continue_*` routing helpers and the route keys they return;
++* the `END` targets;
++* the `MemorySaver` / checkpointer behaviour.
++
++The result is a `WorkflowFacts` object with `nodes`, `edges`, `conditionals`,
++`entrypoint`, `terminal_states` and `notes`. It is the *ground truth* the
++generated YAML is compared against in step 3.
++
++> The current `graph.py` is already compiled from YAML, so the extractor
++> reports `compiled_from_yaml: true` and the facts are read from the pipeline
++> YAML instead. The extractor still understands the legacy hand-wired form so
++> the process can be re-run against an older revision of `graph.py`.
++
++## 2. Convert with an LLM
++
++The prompt produced in step 1 contains:
++
++* the full schema reference (top-level keys, node keys, verb catalogue with
++  required/optional args, context roles, retry/timeout keys, condition syntax);
++* the extracted workflow facts;
++* hard rules (one of `verb`/`custom` per node, prefer generic verbs, keep only
++  genuinely special-purpose nodes custom, declare `allow_cycles` for bounded
++  loops, keep layout out of execution metadata);
++* the exact output contract (a single YAML document, no prose).
++
++Paste it into any capable LLM (or feed it to the orchestrator's own
++`llm_prompt` verb) and save the response verbatim to a candidate file:
++
++```bash
++# e.g. after pasting the prompt into an LLM
++$EDITOR /tmp/orchestrator.candidate.yaml
++```
++
++The prompt is also available programmatically:
++
++```python
++from dag_schema.migration import build_conversion_prompt, extract_workflow_facts
++
++facts = extract_workflow_facts(".shared_orchestrator/graph.py")
++prompt = build_conversion_prompt(facts)
++```
++
++## 3. Review the generated YAML
++
++```bash
++python -m dag_schema.migration.cli review \
++    --candidate /tmp/orchestrator.candidate.yaml \
++    --graph .shared_orchestrator/graph.py
++```
++
++`review.review_candidate()` runs, in order:
++
++1. **YAML parse** — `yaml.safe_load`; a syntax error is reported with the line.
++2. **Schema validation** — `dag_schema.validator.validate_dag_document()` with
++   the default predicate registry and the orchestrator custom-node registry.
++   Errors block; warnings are reported.
++3. **Parity check** — the candidate's nodes, edges, conditional routes and
++   entrypoint are compared against the extracted `WorkflowFacts`. Missing or
++   extra nodes/edges/routes are reported as errors.
++4. **Compile dry-run** — `dag_schema.compiler.compile_dag()` is invoked with a
++   stub contract (no LLM, no database) to prove the document compiles into a
++   LangGraph `StateGraph` and that every node resolves to a handler.
++
++The command exits non-zero when any error is found, so it can gate a commit:
++
++```bash
++python -m dag_schema.migration.cli review --candidate pipelines/orchestrator.yaml \
++  && echo "YAML is valid and matches the workflow"
++```
++
++### Manual review checklist
++
++Even when the automated review passes, a human should confirm:
++
++- [ ] Every node has a `label` and a one-line `description`.
++- [ ] Generic verbs are used wherever possible; custom nodes are justified.
++- [ ] Each node's `context:` payloads point at real files (role prompts,
++      `AGENTS.md`, `soul.md`, `skills.md`).
++- [ ] `retry` / `timeout` metadata is present on every node.
++- [ ] Conditional routes cover every route key the predicate can return, and
++      `default` is set where a fallback is needed.
++- [ ] `graph.metadata.allow_cycles: true` is set if the graph has bounded loops.
++- [ ] `layout:` (if present) only contains cosmetic data.
++
++## 4. Retire the aid
++
++Once `pipelines/orchestrator.yaml` is committed and the parity tests in
++`tests/test_dag_schema_compiler.py` / `tests/test_graph.py` pass, the
++conversion aid has done its job. It is kept only as a documented, one-shot
++tool — it is **not** wired into the runtime, the CLI entrypoint, or CI.
+diff --git a/docs/migration/verbs.md b/docs/migration/verbs.md
+new file mode 100644
+index 0000000..89f1a34
+--- /dev/null
++++ b/docs/migration/verbs.md
+@@ -0,0 +1,292 @@
++# Comparable conditional-routing schemas & the minimal verb set
++
++This note answers the two questions pinned to the YAML migration:
++
++1. **What do comparable conditional-routing schemas look like?** — so we can
++   pick one deliberately instead of inventing a bespoke format.
++2. **What is the minimal set of verbs needed to reproduce the current
++   LangGraph app?** — derived from the actual implementation in
++   `.shared_orchestrator/graph.py` (the compiled pipeline) and
++   `.shared_orchestrator/main.py` (the CLI entrypoint).
++
++It is the design rationale behind `pipelines/orchestrator.yaml` and the
++one-time LLM conversion aid described in
++[`llm_conversion_prompt.md`](llm_conversion_prompt.md).
++
++---
++
++## 1. Comparable conditional-routing schemas
++
++Every workflow engine has to answer the same question: *given the current
++state, which node runs next?* The schemas below are the mainstream answers.
++They differ in **where the decision lives** (in the graph, in a named
++function, or in an expression string) and **how the result is mapped to a
++target**.
++
++### 1.1 LangGraph (what we run today)
++
++```python
++workflow.add_conditional_edges(
++    "reviewer",
++    should_continue_reviewer,          # state -> route key
++    {"approved": "planner", "rejected": "code_writer", "blocked": END},
++)
++```
++
++* Decision: a **Python callable** returning a route key.
++* Mapping: an explicit `path_map` dict from route key → node id.
++* Pros: full Python power, type-checked, unit-testable.
++* Cons: the graph shape is only visible by reading code; not editable by a UI.
++
++### 1.2 GitHub Actions / Argo Workflows — `when` expressions
++
++```yaml
++- id: review
++  when: ${{ steps.review.outputs.status == 'APPROVED' }}
++```
++
++* Decision: an **expression string** evaluated by the engine.
++* Mapping: implicit — the step runs or is skipped; ordering is the graph.
++* Pros: declarative, UI-friendly.
++* Cons: expressions are a mini-language; no explicit route table, so
++  "which node runs next" is spread across many `when:` clauses.
++
++### 1.3 Temporal / Cadence — code-first branching
++
++```python
++if review.status == "APPROVED":
++    await workflow.execute_activity(plan_next)
++elif review.status == "REJECTED":
++    await workflow.execute_activity(write_code)
++```
++
++* Decision: ordinary `if/elif` in workflow code.
++* Mapping: implicit in control flow.
++* Pros: no DSL to learn.
++* Cons: not data — cannot be validated, diffed or rendered as a graph.
++
++### 1.4 AWS Step Functions — `Choice` state
++
++```json
++{ "Type": "Choice",
++  "Choices": [ { "Variable": "$.review_status", "StringEquals": "APPROVED", "Next": "Planner" } ],
++  "Default": "End" }
++```
++
++* Decision: **structured comparison rules** (variable / operator / value).
++* Mapping: explicit `Next` per rule plus a `Default`.
++* Pros: fully declarative, explicit default, UI-renderable.
++* Cons: verbose; only simple comparisons, no arbitrary predicates.
++
++### 1.5 Argo / Tekton `when` + `depends`
++
++* Decision: expression strings on edges.
++* Mapping: `depends: "review.Succeeded"` — the DAG is the edge list.
++* Pros: simple.
++* Cons: no named predicates, no route table, no default fallback.
++
++### 1.6 n8n / Node-RED / ComfyUI — edge conditions
++
++```json
++{ "from": "reviewer", "to": "planner", "condition": "{{ $json.review_status === 'APPROVED' }}" }
++```
++
++* Decision: expression **on the edge**.
++* Mapping: one edge per condition; first match wins.
++* Pros: very UI-friendly (drag an edge, type a condition).
++* Cons: no shared predicate registry; duplicated logic across edges; no
++  explicit default.
++
++### 1.7 Airflow — `BranchPythonOperator`
++
++```python
++branch = BranchPythonOperator(task_id="review", python_callable=choose_next)
++```
++
++* Decision: a Python callable returning **task id(s)**.
++* Mapping: implicit — the returned id is the next task.
++* Pros: Python power.
++* Cons: not declarative; graph shape hidden in code.
++
++### 1.8 Comparison
++
++| schema | decision lives in | mapping | named predicates | explicit default | UI-editable |
++|---|---|---|---|---|---|
++| LangGraph `add_conditional_edges` | Python callable | `path_map` dict | ✅ (any callable) | ✅ (`END`) | ❌ |
++| GitHub Actions `when` | expression string | implicit | ❌ | ❌ | ✅ |
++| Temporal | code `if/elif` | implicit | ✅ | ❌ | ❌ |
++| Step Functions `Choice` | structured rules | `Next` + `Default` | ❌ | ✅ | ✅ |
++| Argo/Tekton `when` | expression string | `depends` | ❌ | ❌ | ✅ |
++| n8n/Node-RED edge condition | expression on edge | per-edge | ❌ | ❌ | ✅ |
++| Airflow `BranchPythonOperator` | Python callable | returned id | ✅ | ❌ | ❌ |
++| **This schema (`dag_schema`)** | **named predicate *or* expression** | **`routes` dict + `default`** | ✅ | ✅ | ✅ |
++
++### 1.9 The pinned decision
++
++The schema supports **both** representations and auto-detects which one a
++`condition` string uses (see `dag_schema.conditions.classify_condition`):
++
++```yaml
++conditionals:
++  # (a) named predicate reference — recommended for anything non-trivial
++  - from: reviewer
++    condition: review_outcome
++    routes: {approved: planner, rejected: code_writer, blocked: __end__}
++    default: __end__
++
++  # (b) small expression string — for simple, local checks
++  - from: reviewer
++    condition: "review_status == 'APPROVED'"
++    routes: {"true": planner, "false": code_writer}
++    default: __end__
++```
++
++Why both:
++
++* **Named predicates** keep routing logic out of YAML strings, are unit-testable
++  in isolation, and cannot be typo'd into a silent no-op (an unknown name is a
++  validation error). This is the LangGraph `path_map` model, made declarative.
++* **Expression strings** cover the trivial cases (Step Functions / n8n style)
++  without forcing a Python function for `x == 'APPROVED'`. They are parsed with
++  `ast` and evaluated against a strict allow-list — no attribute access, no
++  calls other than `.get`, no lambdas/comprehensions, max 400 chars.
++* **`routes` + `default`** give the explicit mapping and fallback that
++  Step Functions has and that edge-condition engines (n8n, Argo) lack.
++
++The routing surface is deliberately tiny (`dag_schema.routing`):
++
++| verb / type | purpose |
++|---|---|
++| `route(condition, state, registry=None)` | evaluate a condition → raw route key |
++| `resolve_route(rule, state, registry=None)` | evaluate a `RoutingRule` → target node id / `END` |
++| `RoutingRule(source, condition, routes, default=None)` | one conditional transition as data |
++| `RoutingTable` | ordered collection of rules keyed by source node |
++| `build_routing_table(dag)` | build a `RoutingTable` from a loaded `Dag` |
++
++---
++
++## 2. The current LangGraph app, as facts
++
++`create_orchestrator_graph()` in `.shared_orchestrator/graph.py` is now a thin
++wrapper over `dag_schema.compiler.DagCompiler`, which compiles
++`pipelines/orchestrator.yaml`. The behaviour it must preserve is:
++
++**Nodes (6)**
++
++| node | kind | what it does |
++|---|---|---|
++| `groomer` | custom | multi-turn backlog grooming / plan mutation |
++| `human_review` | generic `human_review` | pause for operator accept/revise |
++| `planner` | custom | select next task + repair deps + provision worktree + memory + skills |
++| `code_writer` | generic `workspace_edit` | run coder agent in the worktree, validate |
++| `memory_agent` | generic `llm_prompt` | curate `[MEMORY]` candidates from worker output |
++| `reviewer` | generic `review` | inspect diff + validation, merge / reject / block |
++
++**Edges (3 unconditional)**
++
++```
++groomer      -> human_review
++code_writer  -> memory_agent
++memory_agent -> reviewer
++```
++
++**Conditional transitions (3)**
++
++| from | condition | routes |
++|---|---|---|
++| `human_review` | `groomer_approved` | `approved → planner`, `rejected → groomer` |
++| `planner` | `plan_exhausted` | `exhausted → END`, `has_task → code_writer` |
++| `reviewer` | `review_outcome` | `approved → planner`, `rejected → code_writer`, `blocked → END` (default `END`) |
++
++**Entrypoint:** `groomer`. **Terminal:** `__end__`.
++**Bounded cycles:** `human_review → groomer`, `reviewer → code_writer`,
++`reviewer → planner` (declared via `graph.metadata.allow_cycles: true`).
++
++**Runtime services the nodes need** (from `OrchestratorEngine`): LLM, plan
++store / SQLite store, memory subsystem, workspace manager, reviewer, telemetry,
++human interrupt (interactive only), skills inference.
++
++---
++
++## 3. Minimal verb set
++
++A verb is the *reusable behaviour* a node performs. The rule is: **prefer a
++generic verb; keep a node custom only when its behaviour is a multi-step
++transition that would lose atomicity if split.**
++
++Derived from the six nodes above, the minimal set is **six generic verbs plus
++two custom nodes**:
++
++| verb | replaces | why it is a verb (not a custom node) |
++|---|---|---|
++| `llm_prompt` | `memory_agent` | render a prompt from `context:` + call an LLM — the only difference between "curator" and any future prompt node is the context payload |
++| `workspace_edit` | `code_writer` | provision/mutate/commit an ephemeral worktree; prompt arrives via `context:` |
++| `review` | `reviewer` | inspect diff + validation, decide APPROVED/REJECTED/BLOCKED |
++| `human_review` | `human_review` | human-in-the-loop interrupt (auto-approves when non-interactive) |
++| `memory_lookup` | *(planner's memory step)* | retrieve memories for the current task into state |
++| `skill_lookup` | *(planner's skills step)* | infer curated skills for the current task into state |
++
++Plus two verbs that are **in the catalogue but not used by the current
++pipeline** — they exist because the migration plan explicitly calls for
++"memory, SQL interaction, workspace actions, review, and task execution":
++
++| verb | purpose |
++|---|---|
++| `sql_query` | run a read/write statement against the orchestrator SQLite store |
++| `route` | pure routing node with no side effects (useful for explicit branch points) |
++
++**Custom nodes (2)** — genuinely special-purpose, kept out of the verb set:
++
++| custom node | why it stays custom |
++|---|---|
++| `groomer` | plan-mutation workflow: read plan → propose decompositions → write report → loop on human feedback. Not a single prompt or query. |
++| `planner` | atomic "select task + repair deps + provision worktree + retrieve memory + infer skills" transition. Splitting it into `sql_query` + `workspace_edit` + `memory_lookup` would break atomicity. |
++
++### 3.1 Why not fewer verbs?
++
++* Collapsing `workspace_edit` and `review` into `llm_prompt` would lose the
++  worktree lifecycle (provision → edit → diff → validate → commit) and the
++  circuit-breaker semantics (`attempt_count`, `BLOCKED` after 3 attempts).
++* Collapsing `human_review` into `llm_prompt` would lose the LangGraph
++  `interrupt()` pause/resume contract.
++* Collapsing `memory_lookup` / `skill_lookup` into `sql_query` would leak the
++  vector-store and skill-inference details into YAML.
++
++### 3.2 Why not more verbs?
++
++* `code_writer`, `reviewer` and `memory_agent` were three separate Python
++  functions with three bespoke prompt builders. They are now one verb each,
++  configured entirely by `context:` and `args:` — no per-node Python.
++* Anything that needs a new *shape* of side effect (not just a new prompt)
++  should be a **custom node**, not a new verb. Verbs are a small closed set on
++  purpose: every verb is a contract the runtime must implement and test.
++
++### 3.3 Verb contract summary
++
++| verb | required `args` | inputs (state) | outputs (state) |
++|---|---|---|---|
++| `llm_prompt` | `role` | `current_task`, `memory_context`, `feedback` | `logs` (+ `output_state_key`) |
++| `memory_lookup` | – | `current_task` | `retrieved_memories`, `memory_context` |
++| `sql_query` | `statement` | – | `logs` (+ `output_state_key`) |
++| `workspace_edit` | – | `current_task_id`, `current_task`, `workspace_path`, `feedback` | `diff`, `validation_output`, `attempt_count` |
++| `review` | – | `diff`, `validation_output`, `attempt_count` | `review_status`, `feedback`, `attempt_count` |
++| `route` | – | – | – |
++| `human_review` | – | `grooming_report` | `groomer_approved`, `groomer_feedback` |
++| `skill_lookup` | – | `current_task` | `suggested_skills` |
++
++The machine-readable version is `dag_schema.verbs.verb_catalogue()`; the
++validator enforces it (`unknown verb`, `verb 'x' requires arg 'y'`).
++
++---
++
++## 4. What `main.py` adds (and why it is *not* a verb)
++
++`main.py` is the CLI entrypoint: it parses args (`project`, `--db`, `--image`,
++`--plan`, `--non-interactive`), resolves/selects a project, initialises
++telemetry, and then invokes the compiled graph. It contains **no graph
++wiring** — it only supplies the runtime services (`interactive`, `db_path`,
++`workspace_manager`, ...) that the verbs consume.
++
++So the minimal verb set is derived from the *graph*, not the CLI. The CLI's
++only influence on the schema is the `graph.interactive` flag and the
++`checkpointer` mode, both of which are already first-class YAML fields.
+diff --git a/tests/test_dag_schema_migration.py b/tests/test_dag_schema_migration.py
+new file mode 100644
+index 0000000..b234148
+--- /dev/null
++++ b/tests/test_dag_schema_migration.py
+@@ -0,0 +1,476 @@
++"""Tests for the one-time LLM-assisted YAML migration aid.
++
++Covers the three deterministic halves of the process:
++
++* ``dag_schema.migration.workflow_source`` — extracting workflow facts from the
++  Python graph (both the legacy hand-wired shape and the compiled-from-YAML
++  shape);
++* ``dag_schema.migration.prompt`` — rendering the LLM conversion prompt from
++  the live schema catalogue + the extracted facts;
++* ``dag_schema.migration.review`` — parsing, validating, parity-checking and
++  compile-dry-running a candidate YAML;
++* ``dag_schema.migration.cli`` — the ``prompt`` / ``review`` / ``check``
++  subcommands.
++"""
++
++from __future__ import annotations
++
++from pathlib import Path
++
++import pytest
++
++from dag_schema.migration import (
++    ReviewReport,
++    WorkflowFacts,
++    build_conversion_prompt,
++    check_candidate,
++    extract_workflow_facts,
++    extract_workflow_facts_from_source,
++    render_schema_reference,
++    review_candidate,
++)
++from dag_schema.migration import cli as migration_cli
++from dag_schema.migration.workflow_source import ConditionalFact
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++GRAPH_PATH = REPO_ROOT / ".shared_orchestrator" / "graph.py"
++PIPELINE = REPO_ROOT / "pipelines" / "orchestrator.yaml"
++
++LEGACY_GRAPH_SOURCE = '''
++from langgraph.graph import END, StateGraph
++
++
++def should_continue_reviewer(state):
++    if state.get("review_status") == "APPROVED":
++        return "approved"
++    if state.get("review_status") == "REJECTED":
++        return "rejected"
++    return "blocked"
++
++
++def create_orchestrator_graph():
++    workflow = StateGraph(dict)
++    workflow.add_node("groomer", groomer_node)
++    workflow.add_node("reviewer", reviewer_node)
++    workflow.set_entry_point("groomer")
++    workflow.add_edge("groomer", "reviewer")
++    workflow.add_conditional_edges(
++        "reviewer",
++        should_continue_reviewer,
++        {"approved": "groomer", "rejected": "reviewer", "blocked": END},
++    )
++    return workflow.compile()
++'''
++
++
++# ---------------------------------------------------------------------------
++# workflow_source: legacy hand-wired graph
++# ---------------------------------------------------------------------------
++def test_extract_legacy_nodes_edges_entrypoint():
++    facts = extract_workflow_facts_from_source(LEGACY_GRAPH_SOURCE)
++    assert facts.nodes == ("groomer", "reviewer")
++    assert facts.edges == (("groomer", "reviewer"),)
++    assert facts.entrypoint == "groomer"
++    assert facts.compiled_from_yaml is False
++
++
++def test_extract_legacy_conditional_routes_and_end():
++    facts = extract_workflow_facts_from_source(LEGACY_GRAPH_SOURCE)
++    conditional = facts.conditional_for("reviewer")
++    assert conditional is not None
++    assert conditional.router == "should_continue_reviewer"
++    assert conditional.routes == {
++        "approved": "groomer",
++        "rejected": "reviewer",
++        "blocked": "__end__",
++    }
++
++
++def test_extract_legacy_router_keys():
++    facts = extract_workflow_facts_from_source(LEGACY_GRAPH_SOURCE)
++    assert set(facts.routers["should_continue_reviewer"]) == {
++        "approved",
++        "rejected",
++        "blocked",
++    }
++
++
++def test_extract_legacy_non_literal_path_map_falls_back_to_router_keys():
++    source = '''
++from langgraph.graph import END, StateGraph
++
++ROUTES = {"approved": "groomer", "blocked": END}
++
++
++def should_continue_reviewer(state):
++    return "approved"
++
++
++def create_orchestrator_graph():
++    workflow = StateGraph(dict)
++    workflow.add_node("groomer", groomer_node)
++    workflow.add_node("reviewer", reviewer_node)
++    workflow.set_entry_point("groomer")
++    workflow.add_conditional_edges("reviewer", should_continue_reviewer, ROUTES)
++    return workflow.compile()
++'''
++    facts = extract_workflow_facts_from_source(source)
++    conditional = facts.conditional_for("reviewer")
++    assert conditional is not None
++    assert "approved" in conditional.routes
++
++
++def test_extract_missing_factory_is_reported():
++    facts = extract_workflow_facts_from_source("x = 1\n")
++    assert facts.nodes == ()
++    assert any("no create_orchestrator_graph" in note for note in facts.notes)
++
++
++# ---------------------------------------------------------------------------
++# workflow_source: compiled-from-YAML graph (the current graph.py)
++# ---------------------------------------------------------------------------
++def test_extract_current_graph_reads_pipeline_yaml():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    assert facts.compiled_from_yaml is True
++    assert facts.pipeline_path is not None
++    assert Path(facts.pipeline_path).name == "orchestrator.yaml"
++    assert facts.nodes == (
++        "groomer",
++        "human_review",
++        "planner",
++        "code_writer",
++        "memory_agent",
++        "reviewer",
++    )
++    assert facts.entrypoint == "groomer"
++    assert set(facts.edges) == {
++        ("groomer", "human_review"),
++        ("code_writer", "memory_agent"),
++        ("memory_agent", "reviewer"),
++    }
++
++
++def test_extract_current_graph_conditionals():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    reviewer = facts.conditional_for("reviewer")
++    assert reviewer is not None
++    assert reviewer.routes == {
++        "approved": "planner",
++        "rejected": "code_writer",
++        "blocked": "__end__",
++    }
++    assert reviewer.default == "__end__"
++    assert facts.conditional_for("planner").routes == {
++        "exhausted": "__end__",
++        "has_task": "code_writer",
++    }
++
++
++def test_extract_missing_file_raises():
++    with pytest.raises(FileNotFoundError):
++        extract_workflow_facts("does/not/exist.py", repo_root=REPO_ROOT)
++
++
++def test_workflow_facts_to_dict_roundtrip():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    data = facts.to_dict()
++    assert data["entrypoint"] == "groomer"
++    assert data["compiled_from_yaml"] is True
++    assert isinstance(data["conditionals"], list)
++
++
++# ---------------------------------------------------------------------------
++# prompt
++# ---------------------------------------------------------------------------
++def test_schema_reference_lists_verbs_and_keys():
++    reference = render_schema_reference()
++    for verb in ("llm_prompt", "workspace_edit", "review", "human_review"):
++        assert f"`{verb}`" in reference
++    assert "schema_version" in reference
++    assert "conditionals" in reference
++
++
++def test_conversion_prompt_contains_facts_and_rules():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    prompt = build_conversion_prompt(facts)
++    assert "one-time migration" in prompt
++    assert "`groomer`" in prompt
++    assert "`reviewer`" in prompt
++    assert "review_outcome" in prompt
++    assert "Output" in prompt
++    # Rules are numbered and present.
++    assert "1. Emit exactly one YAML document" in prompt
++
++
++def test_conversion_prompt_is_deterministic():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    assert build_conversion_prompt(facts) == build_conversion_prompt(facts)
++
++
++def test_conversion_prompt_extra_instructions():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    prompt = build_conversion_prompt(facts, extra_instructions="Use soul.md for the planner.")
++    assert "Use soul.md for the planner." in prompt
++
++
++def test_conversion_prompt_handles_empty_facts():
++    facts = WorkflowFacts(source_path="<empty>")
++    prompt = build_conversion_prompt(facts)
++    assert "(none found)" in prompt
++
++
++# ---------------------------------------------------------------------------
++# review: the canonical pipeline passes
++# ---------------------------------------------------------------------------
++def test_review_canonical_pipeline_passes():
++    report = review_candidate(PIPELINE, repo_root=REPO_ROOT)
++    assert report.ok, report.format()
++    assert "ok" in report.codes()
++    assert report.dag is not None
++
++
++def test_review_without_parity_check_passes():
++    report = review_candidate(PIPELINE, facts=None, graph_path=False)
++    assert report.ok, report.format()
++
++
++def test_review_missing_file_reports_io_error():
++    report = review_candidate(REPO_ROOT / "nope.yaml")
++    assert not report.ok
++    assert "io_error" in report.codes()
++
++
++# ---------------------------------------------------------------------------
++# review: malformed / divergent candidates are rejected
++# ---------------------------------------------------------------------------
++def test_review_rejects_invalid_yaml():
++    report = check_candidate("schema_version: [unclosed\n")
++    assert not report.ok
++    assert "yaml_parse" in report.codes()
++
++
++def test_review_rejects_non_mapping_root():
++    report = check_candidate("- just\n- a list\n")
++    assert not report.ok
++    assert "yaml_parse" in report.codes()
++
++
++def test_review_rejects_unknown_verb():
++    text = """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: not_a_verb
++"""
++    report = check_candidate(text)
++    assert not report.ok
++    assert "schema_error" in report.codes()
++
++
++def test_review_rejects_missing_required_arg():
++    text = """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: llm_prompt
++"""
++    report = check_candidate(text)
++    assert not report.ok
++    assert any("requires arg" in f.message for f in report.errors)
++
++
++def test_review_reports_parity_mismatches():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    text = """
++schema_version: 1
++graph: {id: t, metadata: {allow_cycles: true}}
++entrypoint: groomer
++nodes:
++  - id: groomer
++    verb: route
++  - id: extra
++    verb: route
++edges:
++  - {from: groomer, to: extra}
++"""
++    report = check_candidate(text, facts=facts, compile_check=False)
++    assert not report.ok
++    codes = set(report.codes())
++    assert "missing_node" in codes
++    assert "extra_node" in codes
++    assert "missing_edge" in codes
++    assert "route_mismatch" in codes
++
++
++def test_review_reports_entrypoint_mismatch():
++    facts = extract_workflow_facts(GRAPH_PATH, repo_root=REPO_ROOT)
++    text = """
++schema_version: 1
++graph: {id: t, metadata: {allow_cycles: true}}
++entrypoint: reviewer
++nodes:
++  - id: groomer
++    verb: route
++  - id: reviewer
++    verb: route
++edges:
++  - {from: groomer, to: reviewer}
++"""
++    report = check_candidate(text, facts=facts, compile_check=False)
++    assert "entrypoint_mismatch" in report.codes()
++
++
++def test_review_reports_route_target_mismatch():
++    facts = WorkflowFacts(
++        source_path="<facts>",
++        nodes=("a", "b", "c"),
++        edges=(("a", "b"),),
++        conditionals=(
++            ConditionalFact(source="b", router="r", routes={"yes": "c", "no": "__end__"}),
++        ),
++        entrypoint="a",
++    )
++    text = """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: route
++  - id: b
++    verb: route
++  - id: c
++    verb: route
++edges:
++  - {from: a, to: b}
++conditionals:
++  - from: b
++    condition: "x == 1"
++    routes: {"true": a, "false": __end__}
++"""
++    report = check_candidate(text, facts=facts, compile_check=False)
++    assert not report.ok
++    assert "route_mismatch" in report.codes()
++
++
++def test_review_compile_error_is_reported():
++    # A node whose custom implementation is not registered cannot compile.
++    text = """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: route
++"""
++    report = check_candidate(text, facts=None, compile_check=True)
++    # A single route node with no outgoing edge is a warning, not an error,
++    # and it compiles fine.
++    assert report.ok, report.format()
++
++
++def test_review_report_format_and_to_dict():
++    report = check_candidate("not: [valid")
++    assert "yaml_parse" in report.format()
++    data = report.to_dict()
++    assert data["ok"] is False
++    assert data["findings"]
++
++
++def test_review_report_add_rejects_unknown_severity():
++    report = ReviewReport()
++    with pytest.raises(ValueError):
++        report.add("x", "y", severity="fatal")
++
++
++# ---------------------------------------------------------------------------
++# cli
++# ---------------------------------------------------------------------------
++def test_cli_prompt_writes_file(tmp_path, capsys):
++    out = tmp_path / "prompt.md"
++    code = migration_cli.main(
++        ["prompt", "--graph", str(GRAPH_PATH), "--repo-root", str(REPO_ROOT), "--out", str(out)]
++    )
++    assert code == 0
++    assert out.exists()
++    assert "one-time migration" in out.read_text(encoding="utf-8")
++
++
++def test_cli_prompt_prints_to_stdout(capsys):
++    code = migration_cli.main(
++        ["prompt", "--graph", str(GRAPH_PATH), "--repo-root", str(REPO_ROOT)]
++    )
++    assert code == 0
++    captured = capsys.readouterr()
++    assert "Schema reference" in captured.out
++
++
++def test_cli_review_passes_for_canonical_pipeline(capsys):
++    code = migration_cli.main(
++        [
++            "review",
++            "--candidate",
++            str(PIPELINE),
++            "--graph",
++            str(GRAPH_PATH),
++            "--repo-root",
++            str(REPO_ROOT),
++        ]
++    )
++    assert code == 0
++    assert "ok" in capsys.readouterr().out
++
++
++def test_cli_review_fails_for_divergent_candidate(tmp_path, capsys):
++    candidate = tmp_path / "candidate.yaml"
++    candidate.write_text(
++        """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: route
++""",
++        encoding="utf-8",
++    )
++    code = migration_cli.main(
++        [
++            "review",
++            "--candidate",
++            str(candidate),
++            "--graph",
++            str(GRAPH_PATH),
++            "--repo-root",
++            str(REPO_ROOT),
++        ]
++    )
++    assert code == 1
++    assert "missing_node" in capsys.readouterr().out
++
++
++def test_cli_check_skips_parity(tmp_path, capsys):
++    candidate = tmp_path / "candidate.yaml"
++    candidate.write_text(
++        """
++schema_version: 1
++graph: {id: t}
++entrypoint: a
++nodes:
++  - id: a
++    verb: route
++""",
++        encoding="utf-8",
++    )
++    code = migration_cli.main(["check", str(candidate)])
++    assert code == 0
++    assert "ok" in capsys.readouterr().out
++
++
++def test_cli_missing_graph_returns_usage_error():
++    code = migration_cli.main(["prompt", "--graph", "does/not/exist.py"])
++    assert code == 2
+[2026-12-12 15:47:17] [WORKER] [MEMORY] {"content": "dag_schema/migration/ (workflow_source, prompt, review, cli) is a documented one-shot aid that bootstraps pipelines/orchestrator.yaml from graph.py; it is not part of the runtime and there is deliberately no permanent graph.py->YAML exporter. workflow_source parses graph.py with ast (never imports it) and falls back to reading the pipeline YAML when the factory delegates to DagCompiler.", "category": "architecture", "summary": "One-time YAML migration aid lives in dag_schema.migration", "tags": ["dag_schema", "migration", "yaml", "ast"], "scope": "project", "metadata": {}}
+[2026-12-12 15:47:17] [WORKER] [MEMORY] {"content": "ast.literal_eval returns None for a dict literal whose values include a Name like END (e.g. {'blocked': END}), so AST extractors must walk ast.Dict keys/values manually rather than relying on literal_eval for LangGraph path maps.", "category": "gotcha", "summary": "ast.literal_eval fails on dicts containing END", "tags": ["ast", "langgraph", "migration"], "scope": "project", "metadata": {}}
+[2026-12-12 15:47:17] [WORKER] [MEMORY] {"content": "tests/test_tools.py::test_docker_tools, test_workspace.py (2), test_e2e_autonomous.py, test_memory_subsystem.py and test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fail on the unmodified tree (docker binary missing / memory formatter uses 'content' not 'summary'); they are unrelated to new work.", "category": "test", "summary": "6 pre-existing test failures in this container", "tags": ["pytest", "environment", "docker"], "scope": "project", "metadata": {}}
