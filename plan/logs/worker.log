@@ -15807,3 +15807,631 @@ index 0000000..07d02df
 +    assert result.update["suggested_skills"] == []
 [2026-12-12 15:16:00] [WORKER] [MEMORY] {"content": "dag_schema.contract defines a uniform handler signature handler(NodeInvocation)->NodeResult for both generic verbs and custom nodes; ExecutionContract resolves a Node to a NodeContract (inputs/outputs/args/context), validates it, and executes it. build_default_contract() wires all built-in verb handlers plus the orchestrator custom nodes (groomer, planner, memory_agent).", "category": "architecture", "summary": "DAG node execution contract", "tags": ["dag_schema", "contract", "handlers", "custom-nodes"], "scope": "project", "metadata": {}}
 [2026-12-12 15:16:00] [WORKER] [MEMORY] {"content": "tests/test_e2e_autonomous.py, tests/test_tools.py::test_docker_tools, and two tests in tests/test_workspace.py fail because the 'docker' binary is not installed in the agentic-pdm container; these are pre-existing environment failures unrelated to code changes.", "category": "gotcha", "summary": "Docker-dependent tests fail in this container", "tags": ["pytest", "docker", "environment"], "scope": "project", "metadata": {}}
+[2026-12-12 15:16:09] [WORKER] Starting work on 'task_3' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_3.
+[2026-12-12 15:16:12] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_3
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:16 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:16 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:16 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:16 .git
+-rw-rw-r--  1 agent agent   349 Dec 1
+[2026-12-12 15:16:12] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 15:16:13] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 15:16:13] [WORKER] [Tool Call 2] list_directory -> dag_schema/
+nodes/
+roles/
+tools/
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+skills.py
+state.py
+store.py
+telemetry.py
+workspace.py
+tools/__init__.py
+tools/bash_tool
+[2026-12-12 15:16:15] [WORKER] [Tool Call 3] execute_command -> STDOUT:
+210 .shared_orchestrator/dag_schema/__init__.py
+   384 .shared_orchestrator/dag_schema/conditions.py
+   267 .shared_orchestrator/dag_schema/context.py
+   470 .shared_orchestrator/dag_schema/contract.py
+   177 .shared_orchestrator/dag_schema/custom_nodes.py
+   347 .shared_orchestrator/dag_sch
+[2026-12-12 15:16:15] [WORKER] [Tool Call 3] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 15:16:16] [WORKER] [Tool Call 4] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 15:16:16] [WORKER] [Tool Call 4] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 15:16:17] [WORKER] [Tool Call 5] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 15:16:17] [WORKER] [Tool Call 5] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 15:16:19] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema_loader.py
+test_dag_schema_validator.py
+test_dag_schem
+[2026-12-12 15:16:20] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+tests/test_dag_schema_verbs.py:7:from dag_schema.verbs import (
+tests/conftest.py:22:from dag_schema import default_predicate_registry  # noqa: E402
+tests/conftest.py:23:from dag_schema.verbs import CustomNodeSpec  # noqa: E402
+tests/test_dag_schema_loader.py:10:from dag_schema import (
+test
+[2026-12-12 15:16:26] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 0.52s
+
+EXIT CODE: 0
+[2026-12-12 15:16:52] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+# Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_
+[2026-12-12 15:16:52] [WORKER] [Tool Call 8] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 15:16:54] [WORKER] [Tool Call 9] read_file -> """Tests for the YAML loader, normalized model, layout separation and sample pipeline."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+import pytest
+
+from dag_schema import (
+    END,
+    SCHEMA_VERSION,
+    Dag,
+    DagLoadError,
+    DagValidationError,
+    build_dag,
+[2026-12-12 15:16:55] [WORKER] [Tool Call 10] read_file -> """Tests for structural validation of raw YAML DAG documents."""
+
+from __future__ import annotations
+
+import copy
+import pytest
+
+from dag_schema.validator import (
+    DagValidationError,
+    ValidationResult,
+    find_cycles,
+    validate_dag_document,
+)
+
+
+def _messages(result: ValidationResult) ->
+[2026-12-12 15:16:57] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+pdm.AGENTS.md
+rust.md
+
+EXIT CODE: 1
+[2026-12-12 15:16:57] [WORKER] [Tool Call 11] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 15:16:58] [WORKER] [Tool Call 12] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 15:17:05] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+............................................                             [100%]
+188 passed in 2.34s
+
+EXIT CODE: 0
+[2026-12-12 15:17:05] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+e0abd82 chore(plan): start task 'task_3'
+5fbd7d6 Merge task/task_2 into main
+9264f8c chore(plan): pre-merge state for 'task_2'
+abfc2d6 feat(dag-schema): define node model and execution contract
+d219314 chore(plan): start task 'task_2'
+fe5fa79 Merge task/task_1 into main
+af7aab7 chore(plan):
+[2026-12-12 15:17:07] [WORKER] [Tool Call 14] read_file ->         )
+        for name in ("groomer", "planner", "memory_agent")
+    }
+
+
+@pytest.fixture
+def minimal_doc():
+    """A tiny valid two-node pipeline document."""
+    return {
+        "schema_version": 1,
+        "graph": {"id": "minimal", "name": "Minimal"},
+        "entrypoint": "start_node",
+[2026-12-12 15:17:10] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+MISSING NODE: [error] $.edges[0].to: unknown target node 'ghost'
+UNKNOWN COND: [error] $.conditionals[0].condition: Unknown predicate 'nope'. Registered predicates: ['groomer_approved', 'has_current_task', 'plan_exhausted', 'review_approved', 'review_blocked', 'review_rejected']
+DUP ID: [err
+[2026-12-12 15:17:13] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+UNREACHABLE: accepted silently (no check)
+DANGLING: accepted silently (no check)
+
+EXIT CODE: 0
+[2026-12-12 15:17:15] [WORKER] [Tool Call 17] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore existing dag_schema loader/validator and tests
+  gap-analysis. [x] (completed) Gap analysis vs Task 3 requirements (loader, validation, normalization, error handling, verbs)
+  impl-reachability. [~] (in_progress) Add reachability + dangling-node
+[2026-12-12 15:17:19] [WORKER] [Tool Call 18] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:17:20] [WORKER] [Tool Call 19] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:17:22] [WORKER] [Tool Call 20] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:17:24] [WORKER] [Tool Call 21] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:17:25] [WORKER] [Tool Call 22] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:17:28] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+sample ok: True warnings: ['[warning] $.edges: execution graph contains a cycle: planner -> code_writer -> memory_agent -> reviewer -> planner', '[warning] $.edges: execution graph contains a cycle: code_writer -> memory_agent -> reviewer -> code_writer', '[warning] $.edges: execution graph
+[2026-12-12 15:17:30] [WORKER] [Tool Call 24] read_file ->     edges = mapping.get("edges")
+    if edges is not None and not isinstance(edges, (list, Mapping)):
+        result.add("$.layout.edges", "expected a list or mapping of edge layout entries")
+
+    groups = mapping.get("groups")
+    if groups is not None:
+        if not isinstance(groups, Mapping):
+[2026-12-12 15:17:32] [WORKER] [Tool Call 25] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:17:34] [WORKER] [Tool Call 26] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/.shared_orchestrator/dag_schema/validator.py'.
+[2026-12-12 15:17:37] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+warnings: ["[warning] $.nodes[orphan]: node 'orphan' is not reachable from entrypoint 'a'", "[warning] $.nodes[orphan]: node 'orphan' has no outgoing edge or route and is not a terminal state (the run would dead-end here)"]
+dangling warnings: ["[warning] $.nodes[a]: node 'a' has no outgoing
+[2026-12-12 15:17:38] [WORKER] [Tool Call 28] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore existing dag_schema loader/validator and tests
+  gap-analysis. [x] (completed) Gap analysis vs Task 3 requirements (loader, validation, normalization, error handling, verbs)
+  impl-reachability. [x] (completed) Add reachability + dangling-node de
+[2026-12-12 15:17:40] [WORKER] [Tool Call 29] read_file -> """Tests for structural validation of raw YAML DAG documents."""
+
+from __future__ import annotations
+
+import copy
+import pytest
+
+from dag_schema.validator import (
+    DagValidationError,
+    ValidationResult,
+    find_cycles,
+    validate_dag_document,
+)
+[2026-12-12 15:17:41] [WORKER] [Tool Call 30] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/tests/test_dag_schema_validator.py'.
+[2026-12-12 15:17:43] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+result = validate_dag_document(doc, registry=registry)
+    assert "Invalid" not in result.format()
+    assert "$.entrypoint" in result.format()
+    with pytest.raises(DagValidationError):
+        raise DagValidationError(result)
+
+EXIT CODE: 0
+[2026-12-12 15:17:47] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+done
+
+EXIT CODE: 0
+[2026-12-12 15:17:50] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+...............................................                          [100%]
+47 passed in 0.14s
+
+EXIT CODE: 0
+[2026-12-12 15:17:57] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+.......................................................                  [100%]
+199 passed in 2.64s
+
+EXIT CODE: 0
+[2026-12-12 15:18:24] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:18:26] [WORKER] [Tool Call 36] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_3/docs/dag_schema.md'.
+[2026-12-12 15:18:27] [WORKER] [Tool Call 37] git_diff -> diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index 9bbce59..eebfdc3 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -112,6 +112,7 @@ from .validator import (
+     ValidationIssue,
+[2026-12-12 15:18:29] [WORKER] [Tool Call 38] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore existing dag_schema loader/validator and tests
+  gap-analysis. [x] (completed) Gap analysis vs Task 3 requirements (loader, validation, normalization, error handling, verbs)
+  impl-reachability. [x] (completed) Add reachability + dangling-node de
+[2026-12-12 15:18:38] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+.......................................................                  [100%]
+199 passed in 2.91s
+reachable_nodes exported: True
+[2026-12-12 15:18:40] [WORKER] [Tool Call 40] git_commit -> Successfully committed: [task/task_3 d87f49d] feat(dag-schema): detect unreachable and dead-end nodes in validator
+ 4 files changed, 226 insertions(+)
+[2026-12-12 15:18:41] [WORKER] [Tool Call 41] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore existing dag_schema loader/validator and tests
+  gap-analysis. [x] (completed) Gap analysis vs Task 3 requirements (loader, validation, normalization, error handling, verbs)
+  impl-reachability. [x] (completed) Add reachability + dangling-node de
+[2026-12-12 15:18:44] [WORKER] Attempt 1 completed for 'task_3'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+There's already a `dag_schema` package. Let me inspect it.
+
+The `dag_schema` package already exists with loader and validator. Let me examine the existing implementation to see what's done and what's missing.
+
+The loader and types
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index 9bbce59..eebfdc3 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -112,6 +112,7 @@ from .validator import (
+     ValidationIssue,
+     ValidationResult,
+     find_cycles,
++    reachable_nodes,
+     validate_dag_document,
+ )
+ from .verbs import (
+@@ -189,6 +190,7 @@ __all__ = [
+     "ValidationIssue",
+     "ValidationResult",
+     "find_cycles",
++    "reachable_nodes",
+     "validate_dag_document",
+     # loader
+     "DagLoadError",
+diff --git a/.shared_orchestrator/dag_schema/validator.py b/.shared_orchestrator/dag_schema/validator.py
+index 39aafba..2c45674 100644
+--- a/.shared_orchestrator/dag_schema/validator.py
++++ b/.shared_orchestrator/dag_schema/validator.py
+@@ -21,6 +21,8 @@ Checks performed
+   existing route targets
+ * the entrypoint exists and is not a terminal state
+ * terminal states exist
++* every node is reachable from the entrypoint (warning)
++* non-terminal nodes have at least one outgoing edge/route (warning)
+ * the execution graph is acyclic (cycles are rejected)
+ * ``layout`` metadata is present but never mixed into execution metadata
+ """
+@@ -516,6 +518,30 @@ def _execution_adjacency(doc: Mapping[str, Any]) -> Dict[str, List[str]]:
+     return adjacency
+ 
+ 
++def _nodes_with_outgoing(doc: Mapping[str, Any]) -> Set[str]:
++    """Return node ids that declare at least one outgoing transition.
++
++    Unlike :func:`_execution_adjacency`, transitions to the terminal marker
++    ``END`` count here: a node whose only edge/route goes to ``END`` is a
++    legitimate terminal, not a dead end.
++    """
++    sources: Set[str] = set()
++    for raw in as_list(doc.get("edges")):
++        if isinstance(raw, Mapping) and isinstance(raw.get("from"), str):
++            sources.add(raw["from"].strip())
++    for raw in as_list(doc.get("conditionals")):
++        if not isinstance(raw, Mapping):
++            continue
++        source = raw.get("from")
++        if not isinstance(source, str):
++            continue
++        routes = raw.get("routes")
++        has_route = isinstance(routes, Mapping) and bool(routes)
++        if has_route or raw.get("default") is not None:
++            sources.add(source.strip())
++    return sources
++
++
+ def find_cycles(doc: Mapping[str, Any]) -> List[List[str]]:
+     """Return a list of cycles (each a list of node ids) in the execution graph."""
+     adjacency = _execution_adjacency(doc)
+@@ -547,6 +573,87 @@ def find_cycles(doc: Mapping[str, Any]) -> List[List[str]]:
+     return cycles
+ 
+ 
++def reachable_nodes(doc: Mapping[str, Any]) -> Set[str]:
++    """Return the set of node ids reachable from ``entrypoint``.
++
++    Traversal follows both unconditional edges and conditional routes (the
++    ``routes`` values and ``default``).  The terminal marker ``END`` is never
++    included.  When ``entrypoint`` is missing or unknown the result is empty.
++    """
++    entrypoint = doc.get("entrypoint")
++    if not isinstance(entrypoint, str) or not entrypoint.strip():
++        return set()
++    entrypoint = entrypoint.strip()
++
++    adjacency = _execution_adjacency(doc)
++    declared = {
++        str(raw.get("id")).strip()
++        for raw in as_list(doc.get("nodes"))
++        if isinstance(raw, Mapping) and raw.get("id") is not None
++    }
++    if entrypoint not in declared:
++        return set()
++
++    seen: Set[str] = set()
++    stack: List[str] = [entrypoint]
++    while stack:
++        node = stack.pop()
++        if node in seen or node == END:
++            continue
++        seen.add(node)
++        for neighbour in adjacency.get(node, []):
++            if neighbour != END and neighbour not in seen:
++                stack.append(neighbour)
++    return seen
++
++
++def _validate_reachability(
++    doc: Mapping[str, Any], node_ids: Set[str], result: ValidationResult
++) -> None:
++    """Warn about unreachable nodes and non-terminal dead-end nodes.
++
++    These are *warnings*, not errors: a pipeline may legitimately contain a
++    node that is only wired up by a later compiler pass, and the sample
++    orchestrator pipeline relies on conditional routes that the compiler
++    resolves.  Surfacing them early still catches the common mistakes of a
++    node that can never run or a node that silently ends the run.
++    """
++    if not node_ids:
++        return
++
++    reachable = reachable_nodes(doc)
++    for node_id in sorted(node_ids - reachable):
++        result.add(
++            f"$.nodes[{node_id}]",
++            f"node {node_id!r} is not reachable from entrypoint "
++            f"{doc.get('entrypoint')!r}",
++            severity="warning",
++        )
++
++    # A node is a dead end when it has no outgoing edge/route (including to
++    # ``END``) and is neither declared terminal nor listed in
++    # ``terminal_states``.
++    with_outgoing = _nodes_with_outgoing(doc)
++    terminals = {
++        normalize_target(t) for t in as_list(doc.get("terminal_states"))
++    }
++    terminal_flags = {
++        str(raw.get("id")).strip()
++        for raw in as_list(doc.get("nodes"))
++        if isinstance(raw, Mapping) and raw.get("terminal") is True
++    }
++    for node_id in sorted(node_ids):
++        if node_id in terminals or node_id in terminal_flags:
++            continue
++        if node_id not in with_outgoing:
++            result.add(
++                f"$.nodes[{node_id}]",
++                f"node {node_id!r} has no outgoing edge or route and is not a "
++                "terminal state (the run would dead-end here)",
++                severity="warning",
++            )
++
++
+ def _validate_acyclic(doc: Mapping[str, Any], result: ValidationResult) -> None:
+     """Reject cycles in the execution graph.
+ 
+@@ -597,6 +704,7 @@ def validate_dag_document(
+     _validate_conditionals(doc, node_ids, result, registry)
+     _validate_entrypoint_and_terminals(doc, node_ids, result)
+     _validate_layout(doc, node_ids, result)
++    _validate_reachability(doc, node_ids, result)
+     if not allow_cycles:
+         _validate_acyclic(doc, result)
+     return result
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index caa476d..a99853b 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -478,3 +478,20 @@ Common errors:
+ | `only '.get(...)' calls are allowed` | unsafe expression |
+ | `execution graph contains a cycle` | cycle without `allow_cycles: true` |
+ | `layout references unknown node 'x'` | stale UI metadata |
++
++### Warnings (do not block loading)
++
++`validate_dag_document()` also emits non-fatal **warnings** for structural
++smells that are usually mistakes but may be intentional during incremental
++edits. `build_dag()` / `load_dag()` only raise on *errors*, so warnings never
++prevent a document from loading.
++
++| warning | cause |
++|---|---|
++| `node 'x' is not reachable from entrypoint 'y'` | a declared node can never run |
++| `node 'x' has no outgoing edge or route and is not a terminal state` | the run would dead-end at `x` |
++
++A node whose only outgoing transition targets `END`, or that is listed in
++`terminal_states` / marked `terminal: true`, is not reported as a dead end.
++`dag_schema.reachable_nodes(doc)` returns the set of node ids reachable from
++the entrypoint (following both edges and conditional routes).
+diff --git a/tests/test_dag_schema_validator.py b/tests/test_dag_schema_validator.py
+index 33c0af6..f6944e4 100644
+--- a/tests/test_dag_schema_validator.py
++++ b/tests/test_dag_schema_validator.py
+@@ -9,6 +9,7 @@ from dag_schema.validator import (
+     DagValidationError,
+     ValidationResult,
+     find_cycles,
++    reachable_nodes,
+     validate_dag_document,
+ )
+ 
+@@ -307,3 +308,101 @@ def test_validation_result_formatting(minimal_doc, registry):
+     assert "$.entrypoint" in result.format()
+     with pytest.raises(DagValidationError):
+         raise DagValidationError(result)
++
++
++# ---------------------------------------------------------------------------
++# Reachability and dead-end detection (warnings)
++# ---------------------------------------------------------------------------
++def test_reachable_nodes_follows_edges_and_routes(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    doc["conditionals"] = [
++        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}}
++    ]
++    assert reachable_nodes(doc) == {"start_node", "finish_node"}
++
++
++def test_reachable_nodes_empty_for_unknown_entrypoint(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    doc["entrypoint"] = "ghost"
++    assert reachable_nodes(doc) == set()
++
++
++def test_reachable_nodes_empty_for_missing_entrypoint(minimal_doc):
++    doc = copy.deepcopy(minimal_doc)
++    del doc["entrypoint"]
++    assert reachable_nodes(doc) == set()
++
++
++def test_unreachable_node_is_a_warning(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "orphan", "verb": "route"})
++    doc["edges"].append({"from": "orphan", "to": "END"})
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    text = _messages(result)
++    assert "node 'orphan' is not reachable from entrypoint 'start_node'" in text
++    assert any("not reachable" in i.message for i in result.warnings)
++
++
++def test_reachable_pipeline_has_no_reachability_warnings(minimal_doc, registry):
++    result = validate_dag_document(minimal_doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert not any("not reachable" in i.message for i in result.warnings)
++
++
++def test_dead_end_node_is_a_warning(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    # finish_node has no outgoing edge and is not declared terminal.
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert any(
++        "has no outgoing edge or route" in i.message and "finish_node" in i.message
++        for i in result.warnings
++    )
++
++
++def test_edge_to_end_is_not_a_dead_end(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"].append({"from": "finish_node", "to": "END"})
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
++
++
++def test_terminal_flag_suppresses_dead_end_warning(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"][1]["terminal"] = True
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
++
++
++def test_terminal_states_suppress_dead_end_warning(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["terminal_states"] = ["__end__", "finish_node"]
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
++
++
++def test_conditional_route_counts_as_outgoing(minimal_doc, registry):
++    doc = copy.deepcopy(minimal_doc)
++    doc["edges"] = []
++    doc["conditionals"] = [
++        {"from": "start_node", "condition": "review_approved", "routes": {"approved": "finish_node"}},
++        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}},
++    ]
++    result = validate_dag_document(doc, registry=registry)
++    assert result.ok, _messages(result)
++    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
++
++
++def test_reachability_warnings_do_not_fail_load(minimal_doc, registry):
++    """Warnings must not block loading: build_dag only raises on errors."""
++    from dag_schema import build_dag
++
++    doc = copy.deepcopy(minimal_doc)
++    doc["nodes"].append({"id": "orphan", "verb": "route"})
++    doc["edges"].append({"from": "orphan", "to": "END"})
++    dag = build_dag(doc, registry=registry)
++    assert "orphan" in dag.node_ids()
+[2026-12-12 15:18:44] [WORKER] [MEMORY] {"content": "dag_schema.validator.validate_dag_document() returns a ValidationResult with both errors and warnings; build_dag()/load_dag() raise DagValidationError only when result.ok is False (errors present), so warnings (cycles when allow_cycles, unreachable nodes, dead-end nodes) never block loading.", "category": "architecture", "summary": "dag_schema validator emits non-fatal warnings", "tags": ["dag_schema", "validator", "warnings"], "scope": "project", "metadata": {}}
+[2026-12-12 15:18:44] [WORKER] [MEMORY] {"content": "dag_schema.reachable_nodes(doc) returns the set of node ids reachable from entrypoint following both unconditional edges and conditional routes/default; END is excluded and an unknown/missing entrypoint yields an empty set.", "category": "convention", "summary": "Reachability helper in dag_schema", "tags": ["dag_schema", "validator", "reachability"], "scope": "project", "metadata": {}}

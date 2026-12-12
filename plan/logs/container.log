@@ -2055,3 +2055,508 @@ STDOUT:
 ......                                                                   [100%]
 78 passed in 2.11s
 import ok 72
+[2026-12-12 15:16:12] [CONTAINER] Image: agentic-pdm:latest
+Command: pwd && ls -la
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_3
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:16 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:16 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:16 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:16 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 20:16 .gitignore
+-rw-rw-r--  1 agent agent  1173 Dec 12 20:16 .roomodes
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:16 .shared_orchestrator
+drwxrwxr-x  5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent  4917 Dec 12 20:16 AGENTS.md
+-rw-rw-r--  1 agent agent  6683 Dec 12 20:16 README.md
+-rw-rw-r--  1 agent agent  8777 Dec 12 20:16 dag_plan.md
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:16 docker
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:16 docs
+-rw-rw-r--  1 agent agent 94482 Dec 12 20:16 pdm.lock
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:16 pipelines
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:16 plan
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:16 projects
+-rw-rw-r--  1 agent agent   783 Dec 12 20:16 pyproject.toml
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:16 tests
+[2026-12-12 15:16:15] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && wc -l .shared_orchestrator/dag_schema/*.py && git log --oneline -10 && git status
+Exit Code: 0
+STDOUT:
+210 .shared_orchestrator/dag_schema/__init__.py
+   384 .shared_orchestrator/dag_schema/conditions.py
+   267 .shared_orchestrator/dag_schema/context.py
+   470 .shared_orchestrator/dag_schema/contract.py
+   177 .shared_orchestrator/dag_schema/custom_nodes.py
+   347 .shared_orchestrator/dag_schema/handlers.py
+   266 .shared_orchestrator/dag_schema/layout.py
+   275 .shared_orchestrator/dag_schema/loader.py
+   368 .shared_orchestrator/dag_schema/types.py
+   602 .shared_orchestrator/dag_schema/validator.py
+   223 .shared_orchestrator/dag_schema/verbs.py
+  3589 total
+e0abd82 chore(plan): start task 'task_3'
+5fbd7d6 Merge task/task_2 into main
+9264f8c chore(plan): pre-merge state for 'task_2'
+abfc2d6 feat(dag-schema): define node model and execution contract
+d219314 chore(plan): start task 'task_2'
+fe5fa79 Merge task/task_1 into main
+af7aab7 chore(plan): pre-merge state for 'task_1'
+6577bb1 feat(dag-schema): define YAML DAG pipeline schema v1
+60c09ae before DAG migration
+8b92b1c chore(plan): start task 'task_1'
+On branch task/task_3
+nothing to commit, working tree clean
+[2026-12-12 15:16:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && ls tests/ && cat tests/conftest.py 2>/dev/null | head -40 && ls pipelines/
+Exit Code: 0
+STDOUT:
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_conditions.py
+test_dag_schema_context.py
+test_dag_schema_contract.py
+test_dag_schema_custom_nodes.py
+test_dag_schema_handlers.py
+test_dag_schema_loader.py
+test_dag_schema_validator.py
+test_dag_schema_verbs.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.py
+test_telemetry.py
+test_tools.py
+test_workspace.py
+import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(autouse=True)
+def disable_external_api_calls_in_tests(request, monkeypatch):
+    """Ensure unit tests do not make unexpected external network API calls."""
+    if "test_config" in str(request.node.fspath) or "test_models" in str(request.node.fspath):
+        return
+    monkeypatch.setattr("config.config.validate_keys", lambda roles: {r: False for r in roles})
+
+
+# ---------------------------------------------------------------------------
+# YAML DAG schema fixtures
+# ---------------------------------------------------------------------------
+from dag_schema import default_predicate_registry  # noqa: E402
+from dag_schema.verbs import CustomNodeSpec  # noqa: E402
+
+
+@pytest.fixture
+def registry():
+    """Default predicate registry (mirrors the orchestrator routing helpers)."""
+    return default_predicate_registry()
+
+
+@pytest.fixture
+def custom_nodes():
+    """Custom node specs used by the sample orchestrator pipeline."""
+    return {
+        name: CustomNodeSpec(
+            name=name,
+            callable_path=f"nodes.{name}:{name}_node_exec",
+            description=f"custom {name} node",
+        )
+orchestrator.yaml
+[2026-12-12 15:16:20] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && grep -rn "dag_schema" tests/ | head -30
+Exit Code: 0
+STDOUT:
+tests/test_dag_schema_verbs.py:7:from dag_schema.verbs import (
+tests/conftest.py:22:from dag_schema import default_predicate_registry  # noqa: E402
+tests/conftest.py:23:from dag_schema.verbs import CustomNodeSpec  # noqa: E402
+tests/test_dag_schema_loader.py:10:from dag_schema import (
+tests/test_dag_schema_loader.py:26:from dag_schema.types import normalize_route_key, normalize_target
+tests/test_dag_schema_loader.py:317:    from dag_schema import evaluate_condition
+tests/test_dag_schema_conditions.py:7:from dag_schema.conditions import (
+tests/test_dag_schema_handlers.py:1:"""Tests for built-in verb handlers (``dag_schema.handlers``)."""
+tests/test_dag_schema_handlers.py:7:from dag_schema.context import resolve_context
+tests/test_dag_schema_handlers.py:8:from dag_schema.contract import NodeInvocation, NodeResult
+tests/test_dag_schema_handlers.py:9:from dag_schema.handlers import (
+tests/test_dag_schema_handlers.py:20:from dag_schema.types import ContextInjection
+tests/test_dag_schema_handlers.py:21:from dag_schema.verbs import list_verbs
+tests/test_dag_schema_contract.py:1:"""Tests for the node model and execution contract (``dag_schema.contract``)."""
+tests/test_dag_schema_contract.py:7:from dag_schema.contract import (
+tests/test_dag_schema_contract.py:17:from dag_schema.types import ContextInjection, Node
+tests/test_dag_schema_contract.py:18:from dag_schema.verbs import CustomNodeSpec, list_verbs
+tests/test_dag_schema_contract.py:292:    from dag_schema.types import Dag, GraphMetadata
+tests/test_dag_schema_validator.py:8:from dag_schema.validator import (
+tests/test_dag_schema_context.py:1:"""Tests for extra-context injection (``dag_schema.context``)."""
+tests/test_dag_schema_context.py:7:from dag_schema.context import (
+tests/test_dag_schema_context.py:13:from dag_schema.types import ContextInjection, Node
+tests/test_dag_schema_custom_nodes.py:1:"""Tests for custom node registration (``dag_schema.custom_nodes``)."""
+tests/test_dag_schema_custom_nodes.py:7:from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
+tests/test_dag_schema_custom_nodes.py:8:from dag_schema.custom_nodes import (
+tests/test_dag_schema_custom_nodes.py:15:from dag_schema.types import Node
+tests/test_dag_schema_custom_nodes.py:16:from dag_schema.verbs import CustomNodeSpec
+tests/test_dag_schema_custom_nodes.py:42:    fn = load_callable("dag_schema.custom_nodes:orchestrator_custom_nodes")
+tests/test_dag_schema_custom_nodes.py:53:        load_callable("dag_schema.custom_nodes:does_not_exist")
+tests/test_dag_schema_custom_nodes.py:77:    from dag_schema import default_predicate_registry, load_dag
+[2026-12-12 15:16:26] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest tests/test_dag_schema_loader.py tests/test_dag_schema_validator.py tests/test_dag_schema_verbs.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 0.52s
+[2026-12-12 15:16:52] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest -q 2>&1 | tail -15
+Exit Code: 0
+STDOUT:
+# Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 254 passed in 21.94s
+[2026-12-12 15:16:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && ls docs/ && grep -rln "conditional routing\|minimal set of verbs\|comparable" docs/ README.md .shared_orchestrator/dag_schema/ 2>/dev/null
+Exit Code: 1
+STDOUT:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+pdm.AGENTS.md
+rust.md
+[2026-12-12 15:17:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest tests/test_dag_schema_*.py -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+............................................                             [100%]
+188 passed in 2.34s
+[2026-12-12 15:17:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && git log --oneline --all | head -20 && echo "---" && git log --oneline -- .shared_orchestrator/dag_schema/loader.py .shared_orchestrator/dag_schema/validator.py | head
+Exit Code: 0
+STDOUT:
+e0abd82 chore(plan): start task 'task_3'
+5fbd7d6 Merge task/task_2 into main
+9264f8c chore(plan): pre-merge state for 'task_2'
+abfc2d6 feat(dag-schema): define node model and execution contract
+d219314 chore(plan): start task 'task_2'
+fe5fa79 Merge task/task_1 into main
+af7aab7 chore(plan): pre-merge state for 'task_1'
+6577bb1 feat(dag-schema): define YAML DAG pipeline schema v1
+60c09ae before DAG migration
+8b92b1c chore(plan): start task 'task_1'
+f9b3c53 added Planning mode to the chart
+c53eef7 fixed mermaid chart
+cd50900 removed references to legacy jq system.  exclude project tests from agentic langgraph pytest
+30426fd migration to sqlite based orchestrator
+f39e19d initial skills
+ad34596 fixed bugs in circuitbreaker loop
+1dc4330 refactor to simplify orchestrator.
+b196da0 working towards agentic pipeline workflow
+6bafc48 added some orchestrator logic
+---
+6577bb1 feat(dag-schema): define YAML DAG pipeline schema v1
+[2026-12-12 15:17:10] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema import build_dag, default_predicate_registry, DagValidationError
+reg = default_predicate_registry()
+
+# 1. edge to missing node
+doc = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'}],'edges':[{'from':'a','to':'ghost'}]}
+try:
+    build_dag(doc, registry=reg)
+except DagValidationError as e:
+    print('MISSING NODE:', str(e).splitlines()[1])
+
+# 2. unknown condition
+doc2 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'b','verb':'route'}],'conditionals':[{'from':'a','condition':'nope','routes':{'x':'b'}}]}
+try:
+    build_dag(doc2, registry=reg)
+except DagValidationError as e:
+    print('UNKNOWN COND:', str(e).splitlines()[1])
+
+# 3. duplicate id
+doc3 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'a','verb':'route'}]}
+try:
+    build_dag(doc3, registry=reg)
+except DagValidationError as e:
+    print('DUP ID:', str(e).splitlines()[1])
+
+# 4. cycle
+doc4 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'b','verb':'route'}],'edges':[{'from':'a','to':'b'},{'from':'b','to':'a'}]}
+try:
+    build_dag(doc4, registry=reg)
+except DagValidationError as e:
+    print('CYCLE:', str(e).splitlines()[1])
+
+# 5. unknown verb
+doc5 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'teleport'}]}
+try:
+    build_dag(doc5, registry=reg)
+except DagValidationError as e:
+    print('UNKNOWN VERB:', str(e).splitlines()[1])
+"
+Exit Code: 0
+STDOUT:
+MISSING NODE: [error] $.edges[0].to: unknown target node 'ghost'
+UNKNOWN COND: [error] $.conditionals[0].condition: Unknown predicate 'nope'. Registered predicates: ['groomer_approved', 'has_current_task', 'plan_exhausted', 'review_approved', 'review_blocked', 'review_rejected']
+DUP ID: [error] $.nodes[1].id: duplicate node id 'a'
+CYCLE: [error] $.edges: execution graph contains a cycle: a -> b -> a
+UNKNOWN VERB: [error] $.nodes[0].verb: unknown verb 'teleport'; supported verbs: ['human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit']
+[2026-12-12 15:17:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema import build_dag, default_predicate_registry, DagValidationError
+reg = default_predicate_registry()
+
+# unreachable node: 'orphan' not reachable from entrypoint 'a'
+doc = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'orphan','verb':'route'}],'edges':[{'from':'a','to':'END'}]}
+try:
+    dag = build_dag(doc, registry=reg)
+    print('UNREACHABLE: accepted silently (no check)')
+except DagValidationError as e:
+    print('UNREACHABLE:', str(e).splitlines()[1])
+
+# dangling node: 'a' has no outgoing edge and is not terminal
+doc2 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'}]}
+try:
+    dag = build_dag(doc2, registry=reg)
+    print('DANGLING: accepted silently (no check)')
+except DagValidationError as e:
+    print('DANGLING:', str(e).splitlines()[1])
+"
+Exit Code: 0
+STDOUT:
+UNREACHABLE: accepted silently (no check)
+DANGLING: accepted silently (no check)
+[2026-12-12 15:17:28] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema import build_dag, default_predicate_registry, DagValidationError, reachable_nodes, validate_dag_document
+from dag_schema.verbs import CustomNodeSpec
+reg = default_predicate_registry()
+custom = {n: CustomNodeSpec(name=n, callable_path='') for n in ('groomer','planner','memory_agent')}
+
+# sample pipeline should still be valid with no warnings
+import yaml
+doc = yaml.safe_load(open('pipelines/orchestrator.yaml'))
+res = validate_dag_document(doc, registry=reg, custom_nodes=custom)
+print('sample ok:', res.ok, 'warnings:', [str(w) for w in res.warnings])
+
+# unreachable
+doc2 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'orphan','verb':'route'}],'edges':[{'from':'a','to':'END'}]}
+res2 = validate_dag_document(doc2, registry=reg)
+print('unreachable warnings:', [str(w) for w in res2.warnings])
+print('reachable:', reachable_nodes(doc2))
+
+# dangling
+doc3 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'}]}
+res3 = validate_dag_document(doc3, registry=reg)
+print('dangling warnings:', [str(w) for w in res3.warnings])
+"
+Exit Code: 0
+STDOUT:
+sample ok: True warnings: ['[warning] $.edges: execution graph contains a cycle: planner -> code_writer -> memory_agent -> reviewer -> planner', '[warning] $.edges: execution graph contains a cycle: code_writer -> memory_agent -> reviewer -> code_writer', '[warning] $.edges: execution graph contains a cycle: groomer -> human_review -> groomer']
+unreachable warnings: ["[warning] $.nodes[orphan]: node 'orphan' is not reachable from entrypoint 'a'", "[warning] $.nodes[a]: node 'a' has no outgoing edge or route and is not a terminal state (the run would dead-end here)", "[warning] $.nodes[orphan]: node 'orphan' has no outgoing edge or route and is not a terminal state (the run would dead-end here)"]
+reachable: {'a'}
+dangling warnings: ["[warning] $.nodes[a]: node 'a' has no outgoing edge or route and is not a terminal state (the run would dead-end here)"]
+[2026-12-12 15:17:37] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+from dag_schema import default_predicate_registry, reachable_nodes, validate_dag_document
+reg = default_predicate_registry()
+
+# node a -> END only: should NOT be a dead-end warning
+doc2 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'},{'id':'orphan','verb':'route'}],'edges':[{'from':'a','to':'END'}]}
+res2 = validate_dag_document(doc2, registry=reg)
+print('warnings:', [str(w) for w in res2.warnings])
+
+# dangling: a has no outgoing at all
+doc3 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route'}]}
+res3 = validate_dag_document(doc3, registry=reg)
+print('dangling warnings:', [str(w) for w in res3.warnings])
+
+# terminal flag suppresses dead-end
+doc4 = {'schema_version':1,'graph':{'id':'x'},'entrypoint':'a','nodes':[{'id':'a','verb':'route','terminal':True}]}
+res4 = validate_dag_document(doc4, registry=reg)
+print('terminal-flag warnings:', [str(w) for w in res4.warnings])
+"
+Exit Code: 0
+STDOUT:
+warnings: ["[warning] $.nodes[orphan]: node 'orphan' is not reachable from entrypoint 'a'", "[warning] $.nodes[orphan]: node 'orphan' has no outgoing edge or route and is not a terminal state (the run would dead-end here)"]
+dangling warnings: ["[warning] $.nodes[a]: node 'a' has no outgoing edge or route and is not a terminal state (the run would dead-end here)"]
+terminal-flag warnings: []
+[2026-12-12 15:17:43] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && tail -5 tests/test_dag_schema_validator.py
+Exit Code: 0
+STDOUT:
+result = validate_dag_document(doc, registry=registry)
+    assert "Invalid" not in result.format()
+    assert "$.entrypoint" in result.format()
+    with pytest.raises(DagValidationError):
+        raise DagValidationError(result)
+[2026-12-12 15:17:47] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && cat >> tests/test_dag_schema_validator.py <<'PYEOF'
+
+
+# ---------------------------------------------------------------------------
+# Reachability and dead-end detection (warnings)
+# ---------------------------------------------------------------------------
+def test_reachable_nodes_follows_edges_and_routes(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    doc["conditionals"] = [
+        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}}
+    ]
+    assert reachable_nodes(doc) == {"start_node", "finish_node"}
+
+
+def test_reachable_nodes_empty_for_unknown_entrypoint(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    doc["entrypoint"] = "ghost"
+    assert reachable_nodes(doc) == set()
+
+
+def test_reachable_nodes_empty_for_missing_entrypoint(minimal_doc):
+    doc = copy.deepcopy(minimal_doc)
+    del doc["entrypoint"]
+    assert reachable_nodes(doc) == set()
+
+
+def test_unreachable_node_is_a_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"].append({"id": "orphan", "verb": "route"})
+    doc["edges"].append({"from": "orphan", "to": "END"})
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    text = _messages(result)
+    assert "node 'orphan' is not reachable from entrypoint 'start_node'" in text
+    assert any("not reachable" in i.message for i in result.warnings)
+
+
+def test_reachable_pipeline_has_no_reachability_warnings(minimal_doc, registry):
+    result = validate_dag_document(minimal_doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("not reachable" in i.message for i in result.warnings)
+
+
+def test_dead_end_node_is_a_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    # finish_node has no outgoing edge and is not declared terminal.
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert any(
+        "has no outgoing edge or route" in i.message and "finish_node" in i.message
+        for i in result.warnings
+    )
+
+
+def test_edge_to_end_is_not_a_dead_end(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["edges"].append({"from": "finish_node", "to": "END"})
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_terminal_flag_suppresses_dead_end_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"][1]["terminal"] = True
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_terminal_states_suppress_dead_end_warning(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["terminal_states"] = ["__end__", "finish_node"]
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_conditional_route_counts_as_outgoing(minimal_doc, registry):
+    doc = copy.deepcopy(minimal_doc)
+    doc["edges"] = []
+    doc["conditionals"] = [
+        {"from": "start_node", "condition": "review_approved", "routes": {"approved": "finish_node"}},
+        {"from": "finish_node", "condition": "review_approved", "routes": {"approved": "__end__"}},
+    ]
+    result = validate_dag_document(doc, registry=registry)
+    assert result.ok, _messages(result)
+    assert not any("has no outgoing edge or route" in i.message for i in result.warnings)
+
+
+def test_reachability_warnings_do_not_fail_load(minimal_doc, registry):
+    """Warnings must not block loading: build_dag only raises on errors."""
+    from dag_schema import build_dag
+
+    doc = copy.deepcopy(minimal_doc)
+    doc["nodes"].append({"id": "orphan", "verb": "route"})
+    doc["edges"].append({"from": "orphan", "to": "END"})
+    dag = build_dag(doc, registry=registry)
+    assert "orphan" in dag.node_ids()
+PYEOF
+echo done
+Exit Code: 0
+STDOUT:
+done
+[2026-12-12 15:17:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest tests/test_dag_schema_validator.py -q 2>&1 | tail -15
+Exit Code: 0
+STDOUT:
+...............................................                          [100%]
+47 passed in 0.14s
+[2026-12-12 15:17:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest tests/test_dag_schema_*.py -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+.......................................................                  [100%]
+199 passed in 2.64s
+[2026-12-12 15:18:24] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 265 passed in 22.25s
+[2026-12-12 15:18:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_3 && .venv/bin/python -m pytest tests/test_dag_schema_*.py -q 2>&1 | tail -4 && .venv/bin/python -c "import sys; sys.path.insert(0,'.shared_orchestrator'); import dag_schema; print('reachable_nodes exported:', 'reachable_nodes' in dag_schema.__all__)"
+Exit Code: 0
+STDOUT:
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+.......................................................                  [100%]
+199 passed in 2.91s
+reachable_nodes exported: True

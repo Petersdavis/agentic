@@ -4535,3 +4535,10 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 15:16:06] [ORCHESTRATOR] [Memory Agent] Processed 2 discovery item(s): CREATE:f0ecbe80-c550-4507-80ed-7c6ad4abe91e(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v2)
 [2026-12-12 15:16:06] [ORCHESTRATOR] Reviewer evaluating 'task_2' (Attempt 1).
 [2026-12-12 15:16:08] [ORCHESTRATOR] Task 'task_2' APPROVED and merged into 'main'.
+[2026-12-12 15:16:09] [ORCHESTRATOR] Retrieved 3 relevant memory item(s) for task 'task_3'.
+[2026-12-12 15:16:09] [ORCHESTRATOR] Assigned task 'task_3' (Build a YAML parser and validator) on branch 'task/task_3'.
+[2026-12-12 15:16:09] [ORCHESTRATOR] [Skill Suggestions] Task 'task_3': none matched from local curated skills.
+[2026-12-12 15:18:44] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_3': {"content": "dag_schema.validator.validate_dag_document() returns a ValidationResult with both errors and warnings; build_dag()/load_dag() raise DagValidationError only when result.ok is False (errors present), so warnings (cycles when allow_cycles, unreachable nodes, dead-end nodes) never block loading.", "category": "architecture", "summary": "dag_schema validator emits non-fatal warnings", "tags": ["dag_schema", "validator", "warnings"], "scope": "project", "metadata": {}}
+[2026-12-12 15:18:44] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_3': {"content": "dag_schema.reachable_nodes(doc) returns the set of node ids reachable from entrypoint following both unconditional edges and conditional routes/default; END is excluded and an unknown/missing entrypoint yields an empty set.", "category": "convention", "summary": "Reachability helper in dag_schema", "tags": ["dag_schema", "validator", "reachability"], "scope": "project", "metadata": {}}
+[2026-12-12 15:18:50] [ORCHESTRATOR] [Memory Agent] Processed 2 discovery item(s): CREATE:a67ee6b1-5a12-4437-9b00-5748adcfd151(v1), CREATE:1238be79-a050-40eb-bfe1-d833c04b42d8(v1)
+[2026-12-12 15:18:50] [ORCHESTRATOR] Reviewer evaluating 'task_3' (Attempt 1).
