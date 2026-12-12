@@ -4570,3 +4570,17 @@ REJECTED: No git diff or code modifications were produced in the workspace.
 [2026-12-12 15:47:26] [ORCHESTRATOR] [Memory Agent] Processed 3 discovery item(s): CREATE:ffbf7617-3e91-4caa-9203-8affcdbf5d9f(v1), CREATE:a102c0b1-d223-4698-997e-d0dfc477f7c8(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v4)
 [2026-12-12 15:47:26] [ORCHESTRATOR] Reviewer evaluating 'task_7' (Attempt 1).
 [2026-12-12 15:47:28] [ORCHESTRATOR] Task 'task_7' APPROVED and merged into 'main'.
+[2026-12-12 15:47:28] [ORCHESTRATOR] Retrieved 5 relevant memory item(s) for task 'task_8'.
+[2026-12-12 15:47:28] [ORCHESTRATOR] Assigned task 'task_8' (Add parity and regression tests) on branch 'task/task_8'.
+[2026-12-12 15:47:28] [ORCHESTRATOR] [Skill Suggestions] Task 'task_8': none matched from local curated skills.
+[2026-12-12 15:51:59] [ORCHESTRATOR] Reviewer evaluating 'task_8' (Attempt 1).
+[2026-12-12 15:51:59] [ORCHESTRATOR] Task 'task_8' REJECTED on attempt 1. Rework feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 15:56:19] [ORCHESTRATOR] Reviewer evaluating 'task_8' (Attempt 2).
+[2026-12-12 15:56:19] [ORCHESTRATOR] Task 'task_8' REJECTED on attempt 2. Rework feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-12 15:59:53] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_8': {"content": "When invoking a compiled dag_schema graph, the AgentState TypedDict filters out update keys not declared in state.py (e.g. memory_curation), so graph.invoke() may return None or omit those keys; regression tests must assert on declared keys like logs/memory_context or on handler side effects.", "category": "gotcha", "summary": "AgentState filters unknown state keys in compiled graphs", "tags": ["dag_schema", "compiler", "AgentState", "testing"], "scope": "project", "metadata": {}}
+[2026-12-12 15:59:53] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_8': {"content": "dag_schema validator only rejects unknown custom node names when build_dag/load_dag is given a custom_nodes mapping; without it, unknown custom names pass validation and only fail later at contract resolution.", "category": "gotcha", "summary": "Custom node names only validated when custom_nodes passed", "tags": ["dag_schema", "validator", "custom-nodes"], "scope": "project", "metadata": {}}
+[2026-12-12 15:59:53] [ORCHESTRATOR] Worker emitted structured memory discovery on 'task_8': {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline because it asserts on a memory 'summary' field while memory.format_memories_for_prompt renders the 'content' field.", "category": "test", "summary": "Pre-existing failing test in test_dag_schema_handlers", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}
+[2026-12-12 16:00:02] [ORCHESTRATOR] [Memory Agent] Processed 3 discovery item(s): CREATE:b74b07f9-5431-4ad7-9b2a-574d60853640(v1), CREATE:623af364-9f56-423e-8fd8-70761ae0b7e8(v1), UPDATE:58f62a0e-ede1-4a9d-b584-24a5a06d08f4(v5)
+[2026-12-12 16:00:02] [ORCHESTRATOR] Reviewer evaluating 'task_8' (Attempt 3).
