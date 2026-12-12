@@ -1,3 +1,6 @@
 [2026-12-12 15:12:06] [MEMORY] [CREATE] Memory 'eee30bca-15ba-4a66-a978-5c3895a1a30d' (v1): This describes a distinct convention for module imports that is not captured in existing memories.
 [2026-12-12 15:12:08] [MEMORY] [CREATE] Memory '58f62a0e-ede1-4a9d-b584-24a5a06d08f4' (v1): This describes a distinct issue related to Docker dependencies in tests, not captured by existing memories.
 [2026-12-12 15:12:11] [MEMORY] [CREATE] Memory 'febe966e-ced1-4297-9a29-fb8ed45263d1' (v1): This describes a distinct architectural detail about the orchestrator graph allowing bounded cycles, not captured in existing memories.
+[2026-12-12 15:12:15] [MEMORY] Injected 2 memory item(s) into task 'task_2'.
+[2026-12-12 15:16:03] [MEMORY] [CREATE] Memory 'f0ecbe80-c550-4507-80ed-7c6ad4abe91e' (v1): This describes a distinct architectural contract for DAG node execution that is not captured in existing memories.
+[2026-12-12 15:16:06] [MEMORY] [UPDATE] Memory '58f62a0e-ede1-4a9d-b584-24a5a06d08f4' -> v2: The candidate provides additional detail about specific tests failing due to the absence of the 'docker' binary, refining the existing memory.

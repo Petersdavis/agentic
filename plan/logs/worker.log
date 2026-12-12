@@ -12986,3 +12986,2824 @@ index 0000000..071a107
 [2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "Modules under .shared_orchestrator/ are imported as top-level modules (e.g. `from graph import ...`) because tests/conftest.py inserts .shared_orchestrator onto sys.path; new subpackages there (like dag_schema) are importable as `dag_schema` in tests.", "category": "convention", "summary": "Orchestrator modules import via sys.path insertion", "tags": ["imports", "pytest", "orchestrator"], "scope": "project", "metadata": {}}
 [2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "tests/test_tools.py::test_docker_tools, tests/test_workspace.py container tests and tests/test_e2e_autonomous.py fail inside the agentic-pdm container because the `docker` CLI is not installed; these 4 failures are pre-existing and unrelated to code changes.", "category": "gotcha", "summary": "Docker-dependent tests fail in the agent container", "tags": ["tests", "docker", "environment"], "scope": "project", "metadata": {}}
 [2026-12-12 15:12:02] [WORKER] [MEMORY] {"content": "create_orchestrator_graph() in .shared_orchestrator/graph.py contains cycles (human_review->groomer, reviewer->code_writer, reviewer->planner); any DAG schema/compiler must allow bounded cycles (dag_schema uses graph.metadata.allow_cycles: true) rather than enforcing strict acyclicity.", "category": "architecture", "summary": "Orchestrator graph has intentional bounded loops", "tags": ["langgraph", "dag", "routing"], "scope": "project", "metadata": {}}
+[2026-12-12 15:12:15] [WORKER] Starting work on 'task_2' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/task_2.
+[2026-12-12 15:12:16] [WORKER] [Tool Call 1] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_2
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:12 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:12 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:12 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:12 .git
+-rw-rw-r--  1 agent agent   349 Dec 1
+[2026-12-12 15:12:16] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-12 15:12:17] [WORKER] [Tool Call 2] read_file -> # YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion step to t
+[2026-12-12 15:12:17] [WORKER] [Tool Call 2] list_directory -> dag_schema/
+nodes/
+roles/
+tools/
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+skills.py
+state.py
+store.py
+telemetry.py
+workspace.py
+tools/__init__.py
+tools/bash_tool
+[2026-12-12 15:12:18] [WORKER] [Tool Call 3] read_file -> """YAML DAG schema for the agentic orchestrator pipeline.
+
+This package defines the *canonical* pipeline format: a YAML document that
+describes graph metadata, a schema version, an entrypoint, nodes (generic
+verbs or custom nodes), edges, conditional transitions, terminal states, node
+arguments / co
+[2026-12-12 15:12:18] [WORKER] [Tool Call 3] read_file -> """Normalized in-memory model for the YAML DAG pipeline schema.
+
+The dataclasses in this module are the canonical Python representation of a
+pipeline definition.  They are intentionally *execution-only*: UI layout data
+lives in :mod:`dag_schema.layout` and is never mixed into these objects.
+
+Schema
+[2026-12-12 15:12:18] [WORKER] [Tool Call 3] read_file -> """Built-in node verbs and the custom-node contract for the YAML DAG schema.
+
+A *verb* is the generic, reusable behaviour a node declares.  The runtime
+understands a small closed set of verbs; anything else must be expressed as a
+*custom* node that names a registered callable.
+
+Verb catalogue (schem
+[2026-12-12 15:12:19] [WORKER] [Tool Call 4] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__).resolve().p
+[2026-12-12 15:12:19] [WORKER] [Tool Call 4] list_directory -> conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dag_schema_conditions.py
+test_dag_schema_loader.py
+test_dag_schema_validator.py
+test_dag_schema_verbs.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_groomer.py
+test_memory_
+[2026-12-12 15:12:20] [WORKER] [Tool Call 5] read_file -> """Tests for the built-in verb catalogue and custom node contract."""
+
+from __future__ import annotations
+
+import pytest
+
+from dag_schema.verbs import (
+    CustomNodeSpec,
+    ENTRYPOINT_SAFE_VERBS,
+    get_verb_spec,
+    is_supported_verb,
+    list_verbs,
+    validate_verb_args,
+    verb_catalogue
+[2026-12-12 15:12:20] [WORKER] [Tool Call 5] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-12 15:12:20] [WORKER] [Tool Call 5] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-12 15:12:22] [WORKER] [Tool Call 6] read_file -> """Structural validation for raw YAML DAG documents.
+
+The validator works on the *raw* mapping produced by ``yaml.safe_load`` and
+returns a list of :class:`ValidationIssue` objects.  It never raises for
+user-facing schema problems; callers decide whether to raise
+:class:`DagValidationError` (see :fu
+[2026-12-12 15:12:22] [WORKER] [Tool Call 6] read_file -> """YAML loader that turns a raw pipeline document into a normalized :class:`Dag`.
+
+The loader is deliberately thin: it validates first (see
+:mod:`dag_schema.validator`) and then performs a *total* normalization pass so
+downstream consumers (compiler, UI serializer) never have to deal with
+``None``/s
+[2026-12-12 15:12:24] [WORKER] [Tool Call 7] read_file -> """Conditional routing: named predicate references *and* small expression strings.
+
+Pinned decision
+---------------
+The YAML schema supports **both** representations and auto-detects which one a
+``condition`` string uses:
+
+1. **Named predicate reference** — a bare identifier such as
+   ``review_appr
+[2026-12-12 15:12:24] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+docs:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+pdm.AGENTS.md
+rust.md
+
+pipelines:
+orchestrator.yaml
+
+plan:
+AGENTS.md
+logs
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersda
+[2026-12-12 15:12:25] [WORKER] [Tool Call 8] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-12 15:12:25] [WORKER] [Tool Call 8] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-12 15:12:27] [WORKER] [Tool Call 9] read_file -> """Planner node execution logic."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+try:
+    from memory import format_memories_for_prompt
+    from plan_manager import (
+        apply_proposed_plan,
+        load_plan_data,
+        read_task
+[2026-12-12 15:12:27] [WORKER] [Tool Call 9] read_file -> """Reviewer node execution logic."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from config import config
+from models import get_model_for_role, load_role_prompt
+from workspace import EphemeralWorkspace, WorkspaceManager
+
+try:
+[2026-12-12 15:12:27] [WORKER] [Tool Call 9] read_file -> """Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+from models
+[2026-12-12 15:12:28] [WORKER] [Tool Call 10] read_file -> """Human-in-the-Loop Backlog Groomer implementation."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from langgraph.types import interrupt
+
+from config import config
+from models import get_model_for
+[2026-12-12 15:12:28] [WORKER] [Tool Call 10] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-12 15:12:28] [WORKER] [Tool Call 10] read_file -> """Model provider harness and role prompt engine for LangGraph agents."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Dict, List, Optional
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import SystemMes
+[2026-12-12 15:12:30] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+83:def groomer_node_exec(
+84-    state: AgentState,
+85-    plan_id: str,
+86-    telemetry: Optional[Any] = None,
+87-    store: Optional[Any] = None,
+88-) -> Dict[str, Any]:
+89-    """Pre-flight backlog groomer node execution."""
+90-    # If looping back with prior proposed plan and human fee
+[2026-12-12 15:12:32] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+        """Synthesize a semantic retrieval query from a task specification."""
+        title = str(task_spec.get("title") or task_spec.get("id") or "").strip()
+        reqs = task_spec.get("requirements") or []
+        req_text =
+[2026-12-12 15:12:34] [WORKER] [Tool Call 13] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [ ] (pending) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [ ] (pending)
+[2026-12-12 15:12:36] [WORKER] [Tool Call 14] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [~] (in_progress) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [ ] (pendi
+[2026-12-12 15:12:41] [WORKER] [Tool Call 15] write_file -> Successfully wrote 4707 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/context.py'.
+[2026-12-12 15:12:48] [WORKER] [Tool Call 16] write_file -> Successfully wrote 9958 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:12:52] [WORKER] [Tool Call 17] write_file -> Successfully wrote 3076 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/handlers.py'.
+[2026-12-12 15:12:56] [WORKER] [Tool Call 18] write_file -> Successfully wrote 3169 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/custom_nodes.py'.
+[2026-12-12 15:12:58] [WORKER] [Tool Call 19] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/context.py'.
+[2026-12-12 15:13:02] [WORKER] [Tool Call 20] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/context.py'.
+[2026-12-12 15:13:04] [WORKER] [Tool Call 21] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:13:07] [WORKER] [Tool Call 22] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:13:12] [WORKER] [Tool Call 23] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:13:14] [WORKER] [Tool Call 24] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:13:16] [WORKER] [Tool Call 25] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:13:19] [WORKER] [Tool Call 26] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [x] (completed) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [x] (complet
+[2026-12-12 15:13:29] [WORKER] [Tool Call 27] write_file -> Successfully wrote 13453 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/handlers.py'.
+[2026-12-12 15:13:34] [WORKER] [Tool Call 28] write_file -> Successfully wrote 6894 characters to '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/custom_nodes.py'.
+[2026-12-12 15:13:36] [WORKER] [Tool Call 29] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:13:37] [WORKER] [Tool Call 30] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:13:39] [WORKER] [Tool Call 31] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/__init__.py'.
+[2026-12-12 15:13:45] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+('human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit')
+('human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit') ()
+['groomer', 'memory_agent', 'planner']
+('groomer', 'human_rev
+[2026-12-12 15:13:47] [WORKER] [Tool Call 33] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [x] (completed) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [x] (complet
+[2026-12-12 15:13:51] [WORKER] [Tool Call 34] write_file -> Successfully wrote 4318 characters to '/home/pdavis/dev/agentic/worktrees/task_2/tests/test_dag_schema_context.py'.
+[2026-12-12 15:13:57] [WORKER] [Tool Call 35] write_file -> Successfully wrote 9797 characters to '/home/pdavis/dev/agentic/worktrees/task_2/tests/test_dag_schema_contract.py'.
+[2026-12-12 15:14:04] [WORKER] [Tool Call 36] write_file -> Successfully wrote 10643 characters to '/home/pdavis/dev/agentic/worktrees/task_2/tests/test_dag_schema_handlers.py'.
+[2026-12-12 15:14:07] [WORKER] [Tool Call 37] write_file -> Successfully wrote 3338 characters to '/home/pdavis/dev/agentic/worktrees/task_2/tests/test_dag_schema_custom_nodes.py'.
+[2026-12-12 15:14:13] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+verb = str(node.verb)
+            if not is_supported_verb(verb):
+                raise ContractError(
+                    f"node {node.id!r} uses unknown verb {verb!r}; "
+                    f"supported verbs: {list(list_verbs())}"
+                )
+            spec = get_verb_spec(verb)
+[2026-12-12 15:14:15] [WORKER] [Tool Call 39] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/tests/test_dag_schema_contract.py'.
+[2026-12-12 15:14:21] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed in 2.04s
+
+EXIT CODE: 0
+[2026-12-12 15:14:49] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+# Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_
+[2026-12-12 15:14:58] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in
+[2026-12-12 15:15:00] [WORKER] [Tool Call 43] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [x] (completed) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [x] (complet
+[2026-12-12 15:15:05] [WORKER] [Tool Call 44] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/docs/dag_schema.md'.
+[2026-12-12 15:15:07] [WORKER] [Tool Call 45] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/docs/dag_schema.md'.
+[2026-12-12 15:15:14] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+---exit 1
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+............................................                             [100%]
+188 passed in 2.59s
+
+EXIT CODE: 0
+[2026-12-12 15:15:16] [WORKER] [Tool Call 47] read_file -> """Node model and execution contract for the YAML DAG runtime.
+
+This module turns the *declarative* node definitions from
+:mod:`dag_schema.types` into an *executable* contract:
+
+* :class:`NodeContract` — the resolved, validated contract for one node: its
+  verb (or custom implementation), arguments,
+[2026-12-12 15:15:43] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED te
+[2026-12-12 15:15:45] [WORKER] [Tool Call 48] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/task_2/.shared_orchestrator/dag_schema/contract.py'.
+[2026-12-12 15:15:51] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed in 2.11s
+import ok 72
+
+EXIT CODE: 0
+[2026-12-12 15:15:53] [WORKER] [Tool Call 50] git_diff -> diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index 6a0394a..9bbce59 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -26,6 +26,10 @@ Modules
+ ``validator``   structural validation o
+[2026-12-12 15:15:55] [WORKER] [Tool Call 51] git_commit -> Successfully committed: [task/task_2 abfc2d6] feat(dag-schema): define node model and execution contract
+ 10 files changed, 2324 insertions(+), 3 deletions(-)
+ create mode 100644 .shared_orchestrator/dag_schema/context.py
+ create mode 100644 .shared_orchestrator/dag_schema/contract.py
+ create mode 1
+[2026-12-12 15:15:57] [WORKER] [Tool Call 52] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore dag_schema package, graph.py, nodes, docs, tests
+  contract-stub. [x] (completed) Stub dag_schema/contract.py: NodeContext, NodeInvocation, NodeResult, NodeHandler, NodeContract, VerbHandlerRegistry, ExecutionContract
+  context-impl. [x] (complet
+[2026-12-12 15:16:00] [WORKER] Attempt 1 completed for 'task_2'. Validation output:
+I'll start by exploring the workspace and understanding the context.
+
+There's already a `dag_schema` package (from Task 1). Let me examine it and the graph.
+
+Task 1 already defined verbs. Task 2 needs the *execution contract*: inputs/outputs, context injection resolution, custom node registration, a
+Diff:
+diff --git a/.shared_orchestrator/dag_schema/__init__.py b/.shared_orchestrator/dag_schema/__init__.py
+index 6a0394a..9bbce59 100644
+--- a/.shared_orchestrator/dag_schema/__init__.py
++++ b/.shared_orchestrator/dag_schema/__init__.py
+@@ -26,6 +26,10 @@ Modules
+ ``validator``   structural validation of raw YAML documents
+ ``loader``      YAML -> normalized ``Dag``
+ ``layout``      UI layout metadata (never mixed into execution metadata)
++``context``     extra-context injection (``soul.md``, ``skills.md``, ...)
++``contract``    node model + execution contract (handlers, registry)
++``handlers``    built-in verb handler implementations
++``custom_nodes`` custom node registry + orchestrator custom node specs
+ """
+ 
+ from __future__ import annotations
+@@ -41,6 +45,35 @@ from .conditions import (
+     evaluate_expression,
+     validate_condition,
+ )
++from .context import (
++    DEFAULT_CONTEXT_ROLE,
++    SYSTEM_ROLES,
++    USER_ROLES,
++    ContextResolutionError,
++    NodeContext,
++    ResolvedContext,
++    resolve_context,
++    resolve_node_context,
++)
++from .contract import (
++    ContractError,
++    ExecutionContract,
++    NodeContract,
++    NodeExecutionError,
++    NodeHandler,
++    NodeInvocation,
++    NodeResult,
++    VerbHandlerRegistry,
++    build_default_contract,
++)
++from .custom_nodes import (
++    ORCHESTRATOR_CUSTOM_NODES,
++    custom_node_rationale,
++    load_callable,
++    orchestrator_custom_nodes,
++    register_custom_node,
++)
++from .handlers import BUILTIN_HANDLERS, builtin_handlers
+ from .layout import (
+     EdgeLayout,
+     GroupLayout,
+@@ -113,6 +146,34 @@ __all__ = [
+     "list_verbs",
+     "validate_verb_args",
+     "verb_catalogue",
++    # context
++    "DEFAULT_CONTEXT_ROLE",
++    "SYSTEM_ROLES",
++    "USER_ROLES",
++    "ContextResolutionError",
++    "NodeContext",
++    "ResolvedContext",
++    "resolve_context",
++    "resolve_node_context",
++    # contract
++    "ContractError",
++    "ExecutionContract",
++    "NodeContract",
++    "NodeExecutionError",
++    "NodeHandler",
++    "NodeInvocation",
++    "NodeResult",
++    "VerbHandlerRegistry",
++    "build_default_contract",
++    # handlers
++    "BUILTIN_HANDLERS",
++    "builtin_handlers",
++    # custom nodes
++    "ORCHESTRATOR_CUSTOM_NODES",
++    "custom_node_rationale",
++    "load_callable",
++    "orchestrator_custom_nodes",
++    "register_custom_node",
+     # conditions
+     "ConditionError",
+     "ConditionKind",
+diff --git a/.shared_orchestrator/dag_schema/context.py b/.shared_orchestrator/dag_schema/context.py
+new file mode 100644
+index 0000000..db0c10e
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/context.py
+@@ -0,0 +1,267 @@
++"""Extra-context injection for DAG nodes.
++
++A node may declare a list of :class:`~dag_schema.types.ContextInjection`
++entries.  Each entry names exactly one *source*:
++
++``file``
++    A path (relative to the repo root) whose contents are inlined, e.g.
++    ``soul.md``, ``skills.md`` or a role prompt such as
++    ``.shared_orchestrator/roles/code-writer.md``.
++``text``
++    A free-form literal context block.
++``state_key``
++    A key read from the runtime state dict.
++
++Every entry also carries a ``role`` label (``system_prompt``, ``instructions``,
++``skill``, ``memory``, ``feedback``, ``context``, ...) so prompt builders can
++group payloads, and an ``optional`` flag: a missing file or absent state key is
++an error unless ``optional: true``.
++
++This module is deliberately *pure*: it never touches the filesystem beyond
++reading the requested files and never mutates the state mapping.  The result is
++a :class:`NodeContext` that the execution contract hands to a node handler.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
++
++from .types import ContextInjection
++
++PathLike = Union[str, Path]
++
++#: Role label used when a context entry does not declare one.
++DEFAULT_CONTEXT_ROLE = "context"
++
++#: Role labels that are rendered as system-level instructions.
++SYSTEM_ROLES: Tuple[str, ...] = ("system_prompt", "instructions", "skill", "soul")
++
++#: Role labels that are rendered as user-level context.
++USER_ROLES: Tuple[str, ...] = ("context", "memory", "feedback", "diff", "validation")
++
++
++class ContextResolutionError(ValueError):
++    """Raised when a required context payload cannot be resolved."""
++
++
++@dataclass(frozen=True)
++class ResolvedContext:
++    """A single resolved context payload."""
++
++    role: str
++    source: str  # "file" | "text" | "state_key"
++    value: str
++    label: Optional[str] = None
++    origin: Optional[str] = None  # file path or state key, for diagnostics
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "role": self.role,
++            "source": self.source,
++            "value": self.value,
++            "label": self.label,
++            "origin": self.origin,
++        }
++
++
++@dataclass(frozen=True)
++class NodeContext:
++    """The fully resolved extra-context bundle for one node invocation."""
++
++    entries: Tuple[ResolvedContext, ...] = ()
++
++    def by_role(self, role: str) -> Tuple[ResolvedContext, ...]:
++        """Return every entry whose ``role`` equals ``role``."""
++        return tuple(e for e in self.entries if e.role == role)
++
++    def roles(self) -> Tuple[str, ...]:
++        """Return the distinct roles present, in first-seen order."""
++        seen: List[str] = []
++        for entry in self.entries:
++            if entry.role not in seen:
++                seen.append(entry.role)
++        return tuple(seen)
++
++    def get(self, label: str) -> Optional[ResolvedContext]:
++        """Return the first entry whose ``label`` equals ``label``."""
++        for entry in self.entries:
++            if entry.label == label:
++                return entry
++        return None
++
++    def system_blocks(self) -> Tuple[str, ...]:
++        """Return the values of every system-level entry, in order."""
++        return tuple(e.value for e in self.entries if e.role in SYSTEM_ROLES)
++
++    def user_blocks(self) -> Tuple[str, ...]:
++        """Return the values of every user-level entry, in order."""
++        return tuple(e.value for e in self.entries if e.role in USER_ROLES)
++
++    def render(self) -> str:
++        """Render the whole bundle as a labelled prompt block.
++
++        Each entry becomes a ``## <role>[: <label>]`` section followed by its
++        value.  Empty bundles render to an empty string.
++        """
++        if not self.entries:
++            return ""
++        sections: List[str] = []
++        for entry in self.entries:
++            heading = entry.role
++            if entry.label:
++                heading = f"{heading}: {entry.label}"
++            sections.append(f"## {heading}\n{entry.value}")
++        return "\n\n".join(sections)
++
++    def is_empty(self) -> bool:
++        return not self.entries
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"entries": [e.to_dict() for e in self.entries]}
++
++
++def _resolve_file(
++    injection: ContextInjection,
++    repo_root: Optional[PathLike],
++) -> ResolvedContext:
++    raw_path = str(injection.file or "").strip()
++    if not raw_path:
++        raise ContextResolutionError("context entry has an empty 'file' path")
++    path = Path(raw_path)
++    if not path.is_absolute():
++        base = Path(repo_root) if repo_root is not None else Path.cwd()
++        path = base / path
++    try:
++        value = path.read_text(encoding="utf-8")
++    except OSError as exc:
++        if injection.optional:
++            return ResolvedContext(
++                role=injection.role or DEFAULT_CONTEXT_ROLE,
++                source="file",
++                value="",
++                label=injection.label,
++                origin=raw_path,
++            )
++        raise ContextResolutionError(
++            f"cannot read context file {raw_path!r}: {exc}"
++        ) from exc
++    return ResolvedContext(
++        role=injection.role or DEFAULT_CONTEXT_ROLE,
++        source="file",
++        value=value,
++        label=injection.label,
++        origin=raw_path,
++    )
++
++
++def _resolve_text(injection: ContextInjection) -> ResolvedContext:
++    return ResolvedContext(
++        role=injection.role or DEFAULT_CONTEXT_ROLE,
++        source="text",
++        value=str(injection.text or ""),
++        label=injection.label,
++        origin=None,
++    )
++
++
++def _resolve_state_key(
++    injection: ContextInjection,
++    state: Optional[Mapping[str, Any]],
++) -> ResolvedContext:
++    key = str(injection.state_key or "").strip()
++    if not key:
++        raise ContextResolutionError("context entry has an empty 'state_key'")
++    mapping = state or {}
++    if key not in mapping or mapping[key] is None:
++        if injection.optional:
++            return ResolvedContext(
++                role=injection.role or DEFAULT_CONTEXT_ROLE,
++                source="state_key",
++                value="",
++                label=injection.label,
++                origin=key,
++            )
++        raise ContextResolutionError(
++            f"required context state key {key!r} is missing or empty"
++        )
++    raw_value = mapping[key]
++    if isinstance(raw_value, str):
++        value = raw_value
++    elif isinstance(raw_value, (list, tuple)):
++        value = "\n".join(str(item) for item in raw_value)
++    else:
++        value = str(raw_value)
++    return ResolvedContext(
++        role=injection.role or DEFAULT_CONTEXT_ROLE,
++        source="state_key",
++        value=value,
++        label=injection.label,
++        origin=key,
++    )
++
++
++def resolve_context(
++    injections: Sequence[ContextInjection],
++    state: Optional[Mapping[str, Any]] = None,
++    *,
++    repo_root: Optional[PathLike] = None,
++) -> NodeContext:
++    """Resolve ``injections`` against ``state`` and the filesystem.
++
++    Raises :class:`ContextResolutionError` when a non-optional payload cannot
++    be resolved.  Optional payloads that are missing resolve to an empty value
++    so prompt builders can skip them.
++    """
++    resolved: List[ResolvedContext] = []
++    for injection in injections or ():
++        if not isinstance(injection, ContextInjection):
++            raise ContextResolutionError(
++                f"expected a ContextInjection, got {type(injection).__name__}"
++            )
++        sources = [
++            name
++            for name, value in (
++                ("file", injection.file),
++                ("text", injection.text),
++                ("state_key", injection.state_key),
++            )
++            if value is not None
++        ]
++        if len(sources) != 1:
++            raise ContextResolutionError(
++                "context entry must set exactly one of 'file', 'text' or "
++                f"'state_key' (found: {sources or 'none'})"
++            )
++        source = sources[0]
++        if source == "file":
++            resolved.append(_resolve_file(injection, repo_root))
++        elif source == "text":
++            resolved.append(_resolve_text(injection))
++        else:
++            resolved.append(_resolve_state_key(injection, state))
++    return NodeContext(entries=tuple(resolved))
++
++
++def resolve_node_context(
++    node: Any,
++    state: Optional[Mapping[str, Any]] = None,
++    *,
++    repo_root: Optional[PathLike] = None,
++) -> NodeContext:
++    """Convenience wrapper resolving ``node.context`` for a :class:`Node`."""
++    injections = getattr(node, "context", ()) or ()
++    return resolve_context(injections, state, repo_root=repo_root)
++
++
++__all__ = [
++    "DEFAULT_CONTEXT_ROLE",
++    "SYSTEM_ROLES",
++    "USER_ROLES",
++    "ContextResolutionError",
++    "NodeContext",
++    "ResolvedContext",
++    "resolve_context",
++    "resolve_node_context",
++]
+diff --git a/.shared_orchestrator/dag_schema/contract.py b/.shared_orchestrator/dag_schema/contract.py
+new file mode 100644
+index 0000000..c8e5a49
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/contract.py
+@@ -0,0 +1,470 @@
++"""Node model and execution contract for the YAML DAG runtime.
++
++This module turns the *declarative* node definitions from
++:mod:`dag_schema.types` into an *executable* contract:
++
++* :class:`NodeContract` — the resolved, validated contract for one node: its
++  verb (or custom implementation), arguments, declared inputs/outputs and
++  resolved extra-context bundle.
++* :class:`NodeInvocation` — everything a handler receives at call time
++  (node id, verb, args, state, resolved context, services).
++* :class:`NodeResult` — the normalized return value of a handler: a state
++  update mapping plus optional route key / logs.
++* :class:`VerbHandlerRegistry` — maps a built-in verb name to a handler.
++* :class:`ExecutionContract` — the runtime registry that resolves a
++  :class:`~dag_schema.types.Node` to a handler, validates its contract and
++  executes it.
++
++Design rules
++------------
++1. **Handlers are uniform.**  Every handler — generic verb or custom node —
++   has the signature ``handler(invocation: NodeInvocation) -> NodeResult``.
++   That is the whole execution contract.
++2. **Verbs are a small closed set.**  The runtime understands the verbs in
++   :mod:`dag_schema.verbs`; anything else must be registered as a custom node.
++3. **Context is injected, not hard-coded.**  ``soul.md``, ``skills.md``, role
++   prompts, free-form text blocks and state slices all arrive through
++   :class:`~dag_schema.context.NodeContext`.
++4. **Contracts are testable.**  :meth:`NodeContract.validate` reports missing
++   required args and unknown args without executing anything.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
++
++from .context import NodeContext, resolve_context
++from .types import Dag, Node
++from .verbs import (
++    CustomNodeSpec,
++    get_verb_spec,
++    is_supported_verb,
++    list_verbs,
++    validate_verb_args,
++)
++
++PathLike = Union[str, Path]
++
++#: Signature every node handler must implement.
++NodeHandler = Callable[["NodeInvocation"], "NodeResult"]
++
++
++class ContractError(ValueError):
++    """Raised when a node cannot be resolved to a valid execution contract."""
++
++
++class NodeExecutionError(RuntimeError):
++    """Raised when a node handler fails during execution."""
++
++
++@dataclass(frozen=True)
++class NodeResult:
++    """Normalized result of executing a node handler.
++
++    ``update`` is merged into the runtime state (LangGraph semantics: only the
++    returned keys are written).  ``route`` is an optional route key used by
++    conditional transitions.  ``logs`` are appended to ``state["logs"]``.
++    """
++
++    update: Dict[str, Any] = field(default_factory=dict)
++    route: Optional[str] = None
++    logs: Tuple[str, ...] = ()
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"update": dict(self.update), "route": self.route, "logs": list(self.logs)}
++
++
++@dataclass(frozen=True)
++class NodeInvocation:
++    """Everything a node handler receives at call time."""
++
++    node_id: str
++    verb: Optional[str]
++    args: Mapping[str, Any]
++    state: Mapping[str, Any]
++    context: NodeContext
++    services: Mapping[str, Any] = field(default_factory=dict)
++    custom: Optional[str] = None
++
++    def arg(self, name: str, default: Any = None) -> Any:
++        """Return an argument value with a default."""
++        return self.args.get(name, default)
++
++    def state_value(self, key: str, default: Any = None) -> Any:
++        """Return a state value with a default."""
++        return self.state.get(key, default)
++
++    def service(self, name: str, default: Any = None) -> Any:
++        """Return an injected runtime service (memory, store, telemetry, ...)."""
++        return self.services.get(name, default)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "node_id": self.node_id,
++            "verb": self.verb,
++            "custom": self.custom,
++            "args": dict(self.args),
++            "context": self.context.to_dict(),
++            "services": sorted(self.services),
++        }
++
++
++@dataclass(frozen=True)
++class NodeContract:
++    """The resolved execution contract for a single node."""
++
++    node_id: str
++    kind: str  # "generic" | "custom"
++    verb: Optional[str] = None
++    custom: Optional[str] = None
++    args: Mapping[str, Any] = field(default_factory=dict)
++    inputs: Tuple[str, ...] = ()
++    outputs: Tuple[str, ...] = ()
++    required_args: Tuple[str, ...] = ()
++    optional_args: Mapping[str, Any] = field(default_factory=dict)
++    context_roles: Tuple[str, ...] = ()
++    handler: Optional[NodeHandler] = None
++
++    def validate(self) -> Tuple[str, ...]:
++        """Return human-readable contract problems (empty tuple == valid).
++
++        Checks performed:
++
++        * a handler is attached;
++        * generic nodes name a supported verb and their ``args`` match the
++          verb contract (required present, no unknown keys);
++        * custom nodes name a registered custom implementation;
++        * every declared ``context_roles`` label is a non-empty string.
++        """
++        problems: List[str] = []
++        if self.handler is None:
++            problems.append(f"node {self.node_id!r} has no handler attached")
++        if self.kind == "generic":
++            if not self.verb:
++                problems.append(f"node {self.node_id!r} is generic but declares no verb")
++            elif not is_supported_verb(self.verb):
++                problems.append(
++                    f"node {self.node_id!r} uses unknown verb {self.verb!r}; "
++                    f"supported verbs: {list(list_verbs())}"
++                )
++            else:
++                problems.extend(
++                    f"node {self.node_id!r}: {problem}"
++                    for problem in validate_verb_args(self.verb, self.args)
++                )
++        elif self.kind == "custom":
++            if not self.custom:
++                problems.append(f"node {self.node_id!r} is custom but declares no name")
++        else:
++            problems.append(f"node {self.node_id!r} has unknown kind {self.kind!r}")
++        for role in self.context_roles:
++            if not isinstance(role, str) or not role.strip():
++                problems.append(f"node {self.node_id!r} has an empty context role")
++        return tuple(problems)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {
++            "node_id": self.node_id,
++            "kind": self.kind,
++            "verb": self.verb,
++            "custom": self.custom,
++            "args": dict(self.args),
++            "inputs": list(self.inputs),
++            "outputs": list(self.outputs),
++            "required_args": list(self.required_args),
++            "optional_args": dict(self.optional_args),
++            "context_roles": list(self.context_roles),
++        }
++
++
++class VerbHandlerRegistry:
++    """Maps built-in verb names to their handlers."""
++
++    def __init__(self, handlers: Optional[Mapping[str, NodeHandler]] = None) -> None:
++        self._handlers: Dict[str, NodeHandler] = dict(handlers or {})
++
++    def register(self, verb: str, handler: NodeHandler) -> None:
++        """Register ``handler`` for ``verb`` (must be a supported verb)."""
++        if not is_supported_verb(verb):
++            raise ContractError(
++                f"cannot register handler for unknown verb {verb!r}; "
++                f"supported verbs: {list(list_verbs())}"
++            )
++        if not callable(handler):
++            raise ContractError(f"handler for verb {verb!r} is not callable")
++        self._handlers[verb] = handler
++
++    def has(self, verb: str) -> bool:
++        return verb in self._handlers
++
++    def get(self, verb: str) -> NodeHandler:
++        """Return the handler for ``verb`` or raise :class:`ContractError`."""
++        try:
++            return self._handlers[verb]
++        except KeyError:
++            raise ContractError(
++                f"no handler registered for verb {verb!r}; "
++                f"registered verbs: {list(self.verbs())}"
++            ) from None
++
++    def verbs(self) -> Tuple[str, ...]:
++        return tuple(sorted(self._handlers))
++
++    def missing_verbs(self) -> Tuple[str, ...]:
++        """Return supported verbs that have no registered handler."""
++        return tuple(v for v in list_verbs() if v not in self._handlers)
++
++
++class ExecutionContract:
++    """Runtime registry resolving nodes to handlers and executing them."""
++
++    def __init__(
++        self,
++        *,
++        verb_handlers: Optional[VerbHandlerRegistry] = None,
++        custom_nodes: Optional[Mapping[str, CustomNodeSpec]] = None,
++        services: Optional[Mapping[str, Any]] = None,
++        repo_root: Optional[PathLike] = None,
++    ) -> None:
++        self.verb_handlers = verb_handlers or VerbHandlerRegistry()
++        self.custom_nodes: Dict[str, CustomNodeSpec] = dict(custom_nodes or {})
++        self._custom_handlers: Dict[str, NodeHandler] = {}
++        self.services: Dict[str, Any] = dict(services or {})
++        self.repo_root = Path(repo_root).resolve() if repo_root else None
++
++    # -- registration ----------------------------------------------------
++    def register_custom_node(
++        self,
++        spec: CustomNodeSpec,
++        handler: Optional[NodeHandler] = None,
++    ) -> None:
++        """Register a custom node implementation.
++
++        ``handler`` may be omitted when ``spec.callable_path`` is a dotted
++        ``module:attr`` path; it is then imported lazily on first execution.
++        """
++        if not isinstance(spec, CustomNodeSpec):
++            raise ContractError(
++                f"expected a CustomNodeSpec, got {type(spec).__name__}"
++            )
++        if not spec.name:
++            raise ContractError("custom node spec must have a name")
++        if handler is not None and not callable(handler):
++            raise ContractError(f"handler for custom node {spec.name!r} is not callable")
++        self.custom_nodes[spec.name] = spec
++        if handler is not None:
++            self._custom_handlers[spec.name] = handler
++
++    def register_custom_handler(self, name: str, handler: NodeHandler) -> None:
++        """Register a handler for an already-declared custom node name."""
++        if name not in self.custom_nodes:
++            raise ContractError(
++                f"cannot register handler for undeclared custom node {name!r}; "
++                f"declared: {sorted(self.custom_nodes)}"
++            )
++        if not callable(handler):
++            raise ContractError(f"handler for custom node {name!r} is not callable")
++        self._custom_handlers[name] = handler
++
++    def register_service(self, name: str, value: Any) -> None:
++        """Inject a runtime service available to every handler."""
++        self.services[name] = value
++
++    # -- resolution ------------------------------------------------------
++    def _custom_handler(self, name: str) -> NodeHandler:
++        handler = self._custom_handlers.get(name)
++        if handler is not None:
++            return handler
++        spec = self.custom_nodes.get(name)
++        if spec is None:
++            raise ContractError(
++                f"unknown custom node {name!r}; registered: {sorted(self.custom_nodes)}"
++            )
++        if not spec.callable_path:
++            raise ContractError(
++                f"custom node {name!r} has no handler and no callable_path"
++            )
++        from .custom_nodes import load_callable
++
++        handler = load_callable(spec.callable_path)
++        self._custom_handlers[name] = handler
++        return handler
++
++    def contract_for(self, node: Node) -> NodeContract:
++        """Resolve ``node`` to a :class:`NodeContract` (raises on problems)."""
++        context_roles = tuple(
++            (entry.role or "context") for entry in (node.context or ())
++        )
++        if node.is_custom:
++            name = str(node.custom)
++            spec = self.custom_nodes.get(name)
++            if spec is None:
++                raise ContractError(
++                    f"node {node.id!r} references unknown custom node {name!r}; "
++                    f"registered: {sorted(self.custom_nodes)}"
++                )
++            contract = NodeContract(
++                node_id=node.id,
++                kind="custom",
++                custom=name,
++                args=dict(node.args),
++                inputs=tuple(spec.inputs),
++                outputs=tuple(spec.outputs),
++                required_args=tuple(spec.required_args),
++                optional_args={},
++                context_roles=context_roles,
++                handler=self._custom_handler(name),
++            )
++        else:
++            verb = str(node.verb)
++            if not is_supported_verb(verb):
++                raise ContractError(
++                    f"node {node.id!r} uses unknown verb {verb!r}; "
++                    f"supported verbs: {list(list_verbs())}"
++                )
++            spec = get_verb_spec(verb)
++            contract = NodeContract(
++                node_id=node.id,
++                kind="generic",
++                verb=verb,
++                args=dict(node.args),
++                inputs=tuple(spec.inputs),
++                outputs=tuple(spec.outputs),
++                required_args=tuple(spec.required_args),
++                optional_args=dict(spec.optional_args),
++                context_roles=context_roles,
++                handler=self.verb_handlers.get(verb),
++            )
++        problems = contract.validate()
++        if problems:
++            raise ContractError(
++                f"invalid contract for node {node.id!r}: " + "; ".join(problems)
++            )
++        return contract
++
++    def contracts_for(self, dag: Dag) -> Tuple[NodeContract, ...]:
++        """Resolve every node in ``dag``."""
++        return tuple(self.contract_for(node) for node in dag.nodes)
++
++    def validate_dag(self, dag: Dag) -> Tuple[str, ...]:
++        """Return contract problems for every node in ``dag``."""
++        problems: List[str] = []
++        for node in dag.nodes:
++            try:
++                self.contract_for(node)
++            except ContractError as exc:
++                problems.append(str(exc))
++        return tuple(problems)
++
++    # -- execution -------------------------------------------------------
++    def execute(
++        self,
++        node: Node,
++        state: Mapping[str, Any],
++        *,
++        services: Optional[Mapping[str, Any]] = None,
++    ) -> NodeResult:
++        """Resolve, validate and execute ``node`` against ``state``."""
++        contract = self.contract_for(node)
++        merged_services: Dict[str, Any] = dict(self.services)
++        if services:
++            merged_services.update(services)
++        context = resolve_context(
++            node.context or (),
++            state,
++            repo_root=self.repo_root,
++        )
++        invocation = NodeInvocation(
++            node_id=node.id,
++            verb=contract.verb,
++            custom=contract.custom,
++            args=dict(node.args),
++            state=state,
++            context=context,
++            services=merged_services,
++        )
++        assert contract.handler is not None  # guaranteed by contract_for
++        try:
++            result = contract.handler(invocation)
++        except Exception as exc:  # noqa: BLE001 - wrap for actionable context
++            raise NodeExecutionError(
++                f"node {node.id!r} ({contract.kind} {contract.verb or contract.custom!r}) "
++                f"failed: {exc}"
++            ) from exc
++        return _coerce_result(node.id, result)
++
++    def as_node_function(
++        self,
++        node: Node,
++        *,
++        services: Optional[Mapping[str, Any]] = None,
++    ) -> Callable[[Mapping[str, Any]], Dict[str, Any]]:
++        """Adapt ``node`` to a LangGraph-compatible ``state -> update`` callable."""
++
++        def _node_fn(state: Mapping[str, Any]) -> Dict[str, Any]:
++            result = self.execute(node, state, services=services)
++            update = dict(result.update)
++            if result.logs:
++                existing = list(state.get("logs") or [])
++                update["logs"] = existing + list(result.logs)
++            return update
++
++        _node_fn.__name__ = f"node_{node.id}"
++        return _node_fn
++
++
++def _coerce_result(node_id: str, result: Any) -> NodeResult:
++    """Normalize a handler return value into a :class:`NodeResult`.
++
++    Handlers may return a :class:`NodeResult`, a plain state-update mapping, or
++    ``None`` (treated as an empty update).
++    """
++    if isinstance(result, NodeResult):
++        return result
++    if result is None:
++        return NodeResult()
++    if isinstance(result, Mapping):
++        return NodeResult(update=dict(result))
++    raise NodeExecutionError(
++        f"node {node_id!r} handler returned {type(result).__name__}; "
++        "expected NodeResult, a mapping, or None"
++    )
++
++
++def build_default_contract(
++    *,
++    services: Optional[Mapping[str, Any]] = None,
++    repo_root: Optional[PathLike] = None,
++    custom_nodes: Optional[Mapping[str, CustomNodeSpec]] = None,
++) -> ExecutionContract:
++    """Build an :class:`ExecutionContract` with all built-in verb handlers.
++
++    ``custom_nodes`` defaults to the orchestrator's custom node specs (see
++    :mod:`dag_schema.custom_nodes`).  Pass an explicit mapping to override.
++    """
++    from .custom_nodes import orchestrator_custom_nodes
++    from .handlers import builtin_handlers
++
++    registry = VerbHandlerRegistry(builtin_handlers())
++    specs = dict(custom_nodes) if custom_nodes is not None else orchestrator_custom_nodes()
++    return ExecutionContract(
++        verb_handlers=registry,
++        custom_nodes=specs,
++        services=services,
++        repo_root=repo_root,
++    )
++
++
++__all__ = [
++    "ContractError",
++    "ExecutionContract",
++    "NodeContract",
++    "NodeExecutionError",
++    "NodeHandler",
++    "NodeInvocation",
++    "NodeResult",
++    "VerbHandlerRegistry",
++    "build_default_contract",
++]
+diff --git a/.shared_orchestrator/dag_schema/custom_nodes.py b/.shared_orchestrator/dag_schema/custom_nodes.py
+new file mode 100644
+index 0000000..ec276c7
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/custom_nodes.py
+@@ -0,0 +1,177 @@
++"""Custom node registry and the orchestrator's built-in custom nodes.
++
++When no generic verb fits, a node names a *custom* implementation.  Custom
++nodes are registered as :class:`~dag_schema.verbs.CustomNodeSpec` objects that
++map a YAML name (``custom: planner``) to a callable.
++
++Two registration styles are supported:
++
++1. **Dotted import path** — ``callable_path="nodes.planner:planner_node_exec"``.
++   The callable is imported lazily on first use.
++2. **Direct handler** — pass ``handler=`` to
++   :meth:`~dag_schema.contract.ExecutionContract.register_custom_node` (or use
++   :func:`register_custom_node` here) when the callable is already in scope.
++
++Which current nodes stay custom?
++--------------------------------
++The orchestrator has three nodes whose behaviour is genuinely special-purpose
++and would be awkward or lossy to express as a generic verb:
++
++``groomer``
++    Multi-turn backlog grooming: reads the whole plan, proposes decompositions,
++    flags missing credentials, writes a report and loops back on human
++    feedback.  It is a *plan mutation* workflow, not a single prompt.
++``planner``
++    Task selection + dependency repair + ephemeral worktree provisioning +
++    memory retrieval + skill inference, all in one atomic state transition.
++    Splitting it into ``sql_query`` + ``workspace_edit`` + ``memory_lookup``
++    would break the atomicity of "select task and provision its workspace".
++``memory_agent``
++    Minimal-context memory curation: parses ``[MEMORY]`` candidates from worker
++    logs and reconciles them against the vector store (CREATE/UPDATE/NOOP).
++    This is a bespoke reconciliation algorithm, not a retrieval lookup.
++
++Everything else (``human_review``, ``code_writer``, ``reviewer``) is expressed
++with generic verbs (``human_review``, ``workspace_edit``, ``review``).
++"""
++
++from __future__ import annotations
++
++import importlib
++from typing import Any, Dict, Mapping, Optional, Tuple
++
++from .contract import ContractError, NodeHandler
++from .verbs import CustomNodeSpec
++
++#: Custom node name -> spec for the current orchestrator pipeline.
++ORCHESTRATOR_CUSTOM_NODES: Dict[str, CustomNodeSpec] = {
++    "groomer": CustomNodeSpec(
++        name="groomer",
++        callable_path="groomer:groomer_node_exec",
++        description=(
++            "Multi-turn backlog grooming: proposes decompositions, flags missing "
++            "credentials, writes a grooming report and loops on human feedback."
++        ),
++        inputs=("tasks", "target_task_ids", "proposed_plan", "groomer_feedback"),
++        outputs=("grooming_report", "proposed_plan", "grooming_summary"),
++        required_args=("plan_id",),
++    ),
++    "planner": CustomNodeSpec(
++        name="planner",
++        callable_path="nodes.planner:planner_node_exec",
++        description=(
++            "Select the next pending unblocked task, repair dependencies, "
++            "provision an ephemeral worktree, retrieve memories and infer skills."
++        ),
++        inputs=("tasks", "target_task_ids", "proposed_plan"),
++        outputs=(
++            "current_task_id",
++            "current_task",
++            "workspace_path",
++            "workspace_branch",
++            "base_branch",
++            "attempt_count",
++            "review_status",
++            "memory_context",
++            "suggested_skills",
++        ),
++        required_args=("plan_id",),
++    ),
++    "memory_agent": CustomNodeSpec(
++        name="memory_agent",
++        callable_path="memory_agent:memory_agent_node_exec",
++        description=(
++            "Minimal-context memory curation: parse [MEMORY] candidates from "
++            "worker logs and reconcile them against the vector store."
++        ),
++        inputs=("validation_output", "current_task_id"),
++        outputs=("logs",),
++        required_args=(),
++    ),
++}
++
++#: Why each custom node is *not* expressed as a generic verb.
++_CUSTOM_NODE_RATIONALE: Dict[str, str] = {
++    "groomer": (
++        "Plan-mutation workflow (read plan -> propose decompositions -> write "
++        "report -> loop on human feedback); not a single prompt or query."
++    ),
++    "planner": (
++        "Atomic 'select task + repair deps + provision worktree + retrieve "
++        "memory + infer skills' transition; splitting it would break atomicity."
++    ),
++    "memory_agent": (
++        "Bespoke CREATE/UPDATE/NOOP reconciliation of [MEMORY] candidates "
++        "against the vector store; not a retrieval lookup."
++    ),
++}
++
++
++def orchestrator_custom_nodes() -> Dict[str, CustomNodeSpec]:
++    """Return a fresh mapping of the orchestrator's custom node specs."""
++    return dict(ORCHESTRATOR_CUSTOM_NODES)
++
++
++def custom_node_rationale() -> Dict[str, str]:
++    """Return ``name -> reason`` explaining why each node stays custom."""
++    return dict(_CUSTOM_NODE_RATIONALE)
++
++
++def load_callable(callable_path: str) -> NodeHandler:
++    """Import and return the callable named by a dotted ``module:attr`` path.
++
++    ``callable_path`` must be ``"module:attr"`` (or ``"module.attr"``).  The
++    module is imported with the standard import machinery, so modules under
++    ``.shared_orchestrator`` resolve as top-level modules (the orchestrator
++    puts that directory on ``sys.path``).
++    """
++    if not isinstance(callable_path, str) or not callable_path.strip():
++        raise ContractError("callable_path must be a non-empty string")
++    path = callable_path.strip()
++    if ":" in path:
++        module_name, _, attr_path = path.partition(":")
++    else:
++        module_name, _, attr_path = path.rpartition(".")
++    if not module_name or not attr_path:
++        raise ContractError(
++            f"callable_path {callable_path!r} must be 'module:attr' or 'module.attr'"
++        )
++    try:
++        module = importlib.import_module(module_name)
++    except ImportError as exc:
++        raise ContractError(
++            f"cannot import module {module_name!r} for callable {callable_path!r}: {exc}"
++        ) from exc
++    target: Any = module
++    for part in attr_path.split("."):
++        try:
++            target = getattr(target, part)
++        except AttributeError as exc:
++            raise ContractError(
++                f"module {module_name!r} has no attribute {attr_path!r}"
++            ) from exc
++    if not callable(target):
++        raise ContractError(f"callable_path {callable_path!r} does not resolve to a callable")
++    return target
++
++
++def register_custom_node(
++    registry: Any,
++    spec: CustomNodeSpec,
++    handler: Optional[NodeHandler] = None,
++) -> None:
++    """Register ``spec`` (and optional ``handler``) on an ``ExecutionContract``."""
++    if not hasattr(registry, "register_custom_node"):
++        raise ContractError(
++            f"{type(registry).__name__} is not an ExecutionContract-like registry"
++        )
++    registry.register_custom_node(spec, handler)
++
++
++__all__ = [
++    "ORCHESTRATOR_CUSTOM_NODES",
++    "custom_node_rationale",
++    "load_callable",
++    "orchestrator_custom_nodes",
++    "register_custom_node",
++]
+diff --git a/.shared_orchestrator/dag_schema/handlers.py b/.shared_orchestrator/dag_schema/handlers.py
+new file mode 100644
+index 0000000..e4a30af
+--- /dev/null
++++ b/.shared_orchestrator/dag_schema/handlers.py
+@@ -0,0 +1,347 @@
++"""Built-in verb handlers for the YAML DAG runtime.
++
++Each function in this module implements one of the verbs declared in
++:mod:`dag_schema.verbs`.  They all share the uniform handler signature
++``handler(invocation: NodeInvocation) -> NodeResult``.
++
++Handlers are intentionally *thin adapters*: they read their arguments and the
++resolved :class:`~dag_schema.context.NodeContext`, call into the orchestrator
++services injected via ``invocation.services`` (memory subsystem, plan store,
++workspace manager, telemetry, ...) and return a :class:`NodeResult`.
++
++When a required service is not injected the handler degrades gracefully and
++records a log line instead of raising, so a pipeline can be validated and
++dry-run without a live LLM or database.
++
++Service keys understood by the handlers
++---------------------------------------
++``llm``            callable ``(messages, role, args) -> str`` used by ``llm_prompt``
++``memory``         object with ``retrieve_for_task(task_spec, project=..., top_k=..., min_similarity=...)``
++``memory_formatter`` callable ``(memories) -> str`` (defaults to a simple renderer)
++``store``          object with ``execute(statement, params)`` / ``query(...)``
++``workspace``      object with ``provision``/``commit``/``merge`` helpers
++``reviewer``       callable ``(invocation) -> NodeResult`` for the ``review`` verb
++``interrupt``      callable ``(payload) -> Any`` used by ``human_review``
++``skills``         callable ``(task_spec, skills_dir=...) -> list`` for ``skill_lookup``
++``telemetry``      object with ``log_orchestrator``/``log_worker``
++"""
++
++from __future__ import annotations
++
++from typing import Any, Dict, List, Mapping, Optional, Tuple
++
++from .contract import NodeInvocation, NodeResult
++
++#: Verb name -> handler function.
++BUILTIN_HANDLERS: Dict[str, Any] = {}
++
++
++def _log(invocation: NodeInvocation, message: str) -> None:
++    """Emit a log line to telemetry when available (best effort)."""
++    telemetry = invocation.service("telemetry")
++    if telemetry is not None and hasattr(telemetry, "log_orchestrator"):
++        try:
++            telemetry.log_orchestrator(message)
++        except Exception:  # noqa: BLE001 - telemetry must never break execution
++            pass
++
++
++def _format_memories(memories: List[Dict[str, Any]]) -> str:
++    """Render retrieved memories into a prompt block."""
++    if not memories:
++        return ""
++    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
++    for idx, mem in enumerate(memories, start=1):
++        category = str(mem.get("category", "discovery")).upper()
++        summary = str(mem.get("summary") or mem.get("content") or "").strip()
++        lines.append(f"{idx}. [{category}] {summary}")
++    return "\n".join(lines)
++
++
++def _render_prompt(invocation: NodeInvocation) -> str:
++    """Build the prompt text from the node's context bundle and args."""
++    template = invocation.arg("prompt_template")
++    context = invocation.context
++    parts: List[str] = []
++    system_blocks = context.system_blocks()
++    if system_blocks:
++        parts.append("\n\n".join(system_blocks))
++    if template:
++        parts.append(str(template))
++    user_blocks = context.user_blocks()
++    if user_blocks:
++        parts.append("\n\n".join(user_blocks))
++    return "\n\n".join(part for part in parts if part)
++
++
++def handle_llm_prompt(invocation: NodeInvocation) -> NodeResult:
++    """Render a prompt (role + injected context) and call an LLM.
++
++    Inputs: ``current_task``, ``memory_context``, ``feedback`` (via context).
++    Outputs: ``logs`` plus ``args.output_state_key`` when set.
++    """
++    role = invocation.arg("role")
++    prompt = _render_prompt(invocation)
++    llm = invocation.service("llm")
++    logs: List[str] = [f"[llm_prompt:{invocation.node_id}] role={role!r}"]
++
++    if llm is None:
++        logs.append(
++            f"[llm_prompt:{invocation.node_id}] no 'llm' service injected; "
++            "prompt rendered but not sent"
++        )
++        response = ""
++    else:
++        messages = [("system", prompt)] if prompt else []
++        response = str(
++            llm(
++                messages,
++                role=role,
++                args=dict(invocation.args),
++            )
++        )
++        logs.append(f"[llm_prompt:{invocation.node_id}] response: {response[:200]}")
++
++    update: Dict[str, Any] = {}
++    output_key = invocation.arg("output_state_key")
++    if output_key:
++        update[str(output_key)] = response
++    _log(invocation, logs[-1])
++    return NodeResult(update=update, logs=tuple(logs))
++
++
++def handle_memory_lookup(invocation: NodeInvocation) -> NodeResult:
++    """Retrieve relevant memories for the current task into state.
++
++    Inputs: ``current_task``.
++    Outputs: ``retrieved_memories`` and ``args.output_state_key`` (default
++    ``memory_context``).
++    """
++    task_spec = invocation.state_value("current_task") or {}
++    output_key = str(invocation.arg("output_state_key", "memory_context"))
++    memory = invocation.service("memory")
++    logs: List[str] = [f"[memory_lookup:{invocation.node_id}]"]
++
++    if memory is None:
++        logs.append("no 'memory' service injected; skipping retrieval")
++        return NodeResult(update={"retrieved_memories": [], output_key: ""}, logs=tuple(logs))
++
++    project = invocation.arg("project") or invocation.state_value("project") or "default"
++    memories = memory.retrieve_for_task(
++        task_spec,
++        project=str(project),
++        top_k=int(invocation.arg("top_k", 5)),
++        min_similarity=float(invocation.arg("min_similarity", 0.75)),
++    )
++    formatter = invocation.service("memory_formatter") or _format_memories
++    rendered = formatter(memories)
++    logs.append(f"retrieved {len(memories)} memory item(s)")
++    _log(invocation, logs[-1])
++    return NodeResult(
++        update={"retrieved_memories": list(memories), output_key: rendered},
++        logs=tuple(logs),
++    )
++
++
++def handle_sql_query(invocation: NodeInvocation) -> NodeResult:
++    """Execute a SQL statement against the orchestrator SQLite store.
++
++    Inputs: none (statement + params come from ``args``).
++    Outputs: ``logs`` plus ``args.output_state_key`` when set.
++    """
++    statement = str(invocation.arg("statement", ""))
++    params = tuple(invocation.arg("params", ()) or ())
++    mode = str(invocation.arg("mode", "read"))
++    store = invocation.service("store")
++    logs: List[str] = [f"[sql_query:{invocation.node_id}] mode={mode}"]
++
++    if store is None:
++        logs.append("no 'store' service injected; statement not executed")
++        return NodeResult(logs=tuple(logs))
++
++    if mode == "write":
++        result = store.execute(statement, params)
++    else:
++        result = store.query(statement, params)
++
++    update: Dict[str, Any] = {}
++    output_key = invocation.arg("output_state_key")
++    if output_key:
++        update[str(output_key)] = result
++    logs.append(f"statement executed ({mode})")
++    _log(invocation, logs[-1])
++    return NodeResult(update=update, logs=tuple(logs))
++
++
++def handle_workspace_edit(invocation: NodeInvocation) -> NodeResult:
++    """Provision/mutate/commit an ephemeral git worktree.
++
++    Inputs: ``current_task_id``, ``current_task``, ``workspace_path``,
++    ``feedback``.
++    Outputs: ``diff``, ``validation_output``, ``attempt_count``.
++    """
++    task_id = invocation.state_value("current_task_id", "")
++    logs: List[str] = [f"[workspace_edit:{invocation.node_id}] task={task_id!r}"]
++    if not task_id:
++        logs.append("no active task; nothing to edit")
++        return NodeResult(logs=tuple(logs))
++
++    workspace = invocation.service("workspace")
++    if workspace is None:
++        logs.append("no 'workspace' service injected; skipping edit")
++        return NodeResult(logs=tuple(logs))
++
++    attempts = int(invocation.state_value("attempt_count", 0)) + 1
++    validation_runner = invocation.arg("validation_runner")
++    if validation_runner is not None:
++        validation_output = str(validation_runner(invocation))
++    else:
++        validation_output = str(workspace.edit(invocation) or "")
++
++    diff = str(workspace.diff(invocation) or "")
++    logs.append(f"attempt {attempts} complete; diff length={len(diff)}")
++    _log(invocation, logs[-1])
++    return NodeResult(
++        update={
++            "attempt_count": attempts,
++            "diff": diff,
++            "validation_output": validation_output,
++        },
++        logs=tuple(logs),
++    )
++
++
++def handle_review(invocation: NodeInvocation) -> NodeResult:
++    """Inspect diff + validation output and decide APPROVED/REJECTED/BLOCKED.
++
++    Inputs: ``diff``, ``validation_output``, ``attempt_count``.
++    Outputs: ``review_status``, ``feedback``, ``attempt_count``.
++    """
++    reviewer = invocation.service("reviewer")
++    if reviewer is not None:
++        result = reviewer(invocation)
++        if isinstance(result, NodeResult):
++            return result
++        if isinstance(result, Mapping):
++            return NodeResult(update=dict(result))
++        raise TypeError(
++            f"reviewer service returned {type(result).__name__}; expected NodeResult or mapping"
++        )
++
++    # Deterministic fallback: no diff or failing validation output => REJECTED.
++    diff = str(invocation.state_value("diff", "") or "")
++    validation_output = str(invocation.state_value("validation_output", "") or "")
++    attempts = int(invocation.state_value("attempt_count", 1) or 1)
++    max_attempts = int(invocation.arg("max_attempts", 3))
++    logs: List[str] = [f"[review:{invocation.node_id}] attempt {attempts}/{max_attempts}"]
++
++    if not diff:
++        status, feedback = "REJECTED", "No git diff or code modifications were produced."
++    elif "FAILED" in validation_output.upper() or "ERROR" in validation_output.upper():
++        status, feedback = "REJECTED", validation_output.strip()
++    else:
++        status, feedback = "APPROVED", ""
++
++    if status == "REJECTED" and attempts >= max_attempts:
++        status = "BLOCKED"
++        feedback = f"Circuit breaker tripped after {attempts} attempts.\n{feedback}"
++
++    logs.append(f"decision={status}")
++    _log(invocation, logs[-1])
++    return NodeResult(
++        update={"review_status": status, "feedback": feedback},
++        logs=tuple(logs),
++    )
++
++
++def handle_route(invocation: NodeInvocation) -> NodeResult:
++    """Pure routing node: no side effects.
++
++    Inputs: none.  Outputs: none.  Routing is performed by the conditional
++    transitions attached to this node.
++    """
++    return NodeResult(logs=(f"[route:{invocation.node_id}]",))
++
++
++def handle_human_review(invocation: NodeInvocation) -> NodeResult:
++    """Human-in-the-loop interrupt that pauses for a decision.
++
++    Inputs: ``args.report_state_key`` (default ``grooming_report``).
++    Outputs: ``args.approve_state_key`` (default ``groomer_approved``) and
++    ``groomer_feedback``.
++    """
++    report_key = str(invocation.arg("report_state_key", "grooming_report"))
++    approve_key = str(invocation.arg("approve_state_key", "groomer_approved"))
++    report = invocation.state_value(report_key, "Backlog grooming complete.")
++    interrupt = invocation.service("interrupt")
++
++    if interrupt is None:
++        # Non-interactive default: auto-approve so the pipeline can run headless.
++        return NodeResult(
++            update={approve_key: True, "groomer_feedback": ""},
++            logs=(f"[human_review:{invocation.node_id}] auto-approved (non-interactive)",),
++        )
++
++    response = interrupt(report)
++    text = str(response).strip()
++    approved = text.lower() in ("", "accept", "yes", "y", "ok", "proceed", "1")
++    return NodeResult(
++        update={approve_key: approved, "groomer_feedback": "" if approved else text},
++        logs=(f"[human_review:{invocation.node_id}] approved={approved}",),
++    )
++
++
++def handle_skill_lookup(invocation: NodeInvocation) -> NodeResult:
++    """Infer curated skills for the current task into state.
++
++    Inputs: ``current_task``.
++    Outputs: ``args.output_state_key`` (default ``suggested_skills``).
++    """
++    task_spec = invocation.state_value("current_task") or {}
++    output_key = str(invocation.arg("output_state_key", "suggested_skills"))
++    skills_fn = invocation.service("skills")
++    logs: List[str] = [f"[skill_lookup:{invocation.node_id}]"]
++
++    if skills_fn is None:
++        logs.append("no 'skills' service injected; skipping inference")
++        return NodeResult(update={output_key: []}, logs=tuple(logs))
++
++    suggestions = skills_fn(task_spec, skills_dir=invocation.arg("skills_dir"))
++    skill_ids = [
++        getattr(s, "skill_id", None) or (s.get("skill_id") if isinstance(s, Mapping) else str(s))
++        for s in suggestions
++    ]
++    logs.append(f"inferred {len(skill_ids)} skill(s)")
++    _log(invocation, logs[-1])
++    return NodeResult(update={output_key: skill_ids}, logs=tuple(logs))
++
++
++def builtin_handlers() -> Dict[str, Any]:
++    """Return a fresh mapping of verb name -> built-in handler."""
++    return {
++        "llm_prompt": handle_llm_prompt,
++        "memory_lookup": handle_memory_lookup,
++        "sql_query": handle_sql_query,
++        "workspace_edit": handle_workspace_edit,
++        "review": handle_review,
++        "route": handle_route,
++        "human_review": handle_human_review,
++        "skill_lookup": handle_skill_lookup,
++    }
++
++
++BUILTIN_HANDLERS = builtin_handlers()
++
++
++__all__ = [
++    "BUILTIN_HANDLERS",
++    "builtin_handlers",
++    "handle_human_review",
++    "handle_llm_prompt",
++    "handle_memory_lookup",
++    "handle_review",
++    "handle_route",
++    "handle_skill_lookup",
++    "handle_sql_query",
++    "handle_workspace_edit",
++]
+diff --git a/docs/dag_schema.md b/docs/dag_schema.md
+index 84b8a2a..caa476d 100644
+--- a/docs/dag_schema.md
++++ b/docs/dag_schema.md
+@@ -324,6 +324,116 @@ if not result.ok:
+ 
+ ---
+ 
++## 8a. Node model and execution contract
++
++The declarative schema above is turned into an *executable* contract by
++`dag_schema.contract`. This is the layer that makes nodes generic: a node is
++described entirely in YAML and resolved to a handler at runtime — no dedicated
++Python function is required per use case.
++
++### 8a.1 The uniform handler signature
++
++Every node — generic verb or custom — executes through one signature:
++
++```python
++def handler(invocation: NodeInvocation) -> NodeResult: ...
++```
++
++* `NodeInvocation` carries `node_id`, `verb`/`custom`, `args`, the runtime
++  `state`, the resolved `context` (`NodeContext`) and injected `services`.
++* `NodeResult` carries a `state` `update` mapping, an optional `route` key and
++  `logs`. A handler may also return a plain mapping (treated as `update`) or
++  `None` (empty update).
++
++### 8a.2 Verb inputs and outputs
++
++Each verb declares the state keys it reads (`inputs`) and writes (`outputs`).
++These are exposed by `dag_schema.verbs.verb_catalogue()` and surfaced on every
++resolved `NodeContract`:
++
++| verb             | inputs | outputs |
++|------------------|--------|---------|
++| `llm_prompt`     | `current_task`, `memory_context`, `feedback` | `logs` (+ `args.output_state_key`) |
++| `memory_lookup`  | `current_task` | `retrieved_memories`, `memory_context` (or `args.output_state_key`) |
++| `sql_query`      | – | `logs` (+ `args.output_state_key`) |
++| `workspace_edit` | `current_task_id`, `current_task`, `workspace_path`, `feedback` | `diff`, `validation_output`, `attempt_count` |
++| `review`         | `diff`, `validation_output`, `attempt_count` | `review_status`, `feedback`, `attempt_count` |
++| `route`          | – | – |
++| `human_review`   | `grooming_report` | `groomer_approved`, `groomer_feedback` |
++| `skill_lookup`   | `current_task` | `suggested_skills` (or `args.output_state_key`) |
++
++The built-in handlers live in `dag_schema.handlers` and are thin adapters over
++injected services (`llm`, `memory`, `store`, `workspace`, `reviewer`,
++`interrupt`, `skills`, `telemetry`). When a service is absent they degrade
++gracefully (log + empty update) so a pipeline can be validated and dry-run
++without a live LLM or database.
++
++### 8a.3 Extra context injection
++
++`dag_schema.context.resolve_context()` turns a node's `context:` entries into a
++`NodeContext` bundle. Each entry resolves exactly one source:
++
++* `file:` — inlined relative to the repo root (`soul.md`, `skills.md`, role
++  prompts, `AGENTS.md`, ...);
++* `text:` — a free-form literal block;
++* `state_key:` — read from runtime state (lists are newline-joined).
++
++`role:` labels the payload (`system_prompt`, `instructions`, `skill`, `soul`,
++`memory`, `feedback`, `diff`, `validation`, `context`); `optional: true` makes a
++missing file/state key resolve to an empty value instead of raising. The bundle
++exposes `by_role()`, `system_blocks()`, `user_blocks()`, `get(label)` and
++`render()` for prompt builders.
++
++### 8a.4 Registering custom nodes
++
++When no generic verb fits, register a `CustomNodeSpec` and reference it from
++YAML with `custom: <name>`:
++
++```python
++from dag_schema import build_default_contract, CustomNodeSpec, NodeResult
++
++contract = build_default_contract(repo_root=".")
++contract.register_custom_node(
++    CustomNodeSpec(name="my_node", callable_path="", inputs=("a",), outputs=("b",)),
++    handler=lambda inv: NodeResult(update={"b": inv.state_value("a")}),
++)
++```
++
++`callable_path` may be a dotted `module:attr` path (imported lazily) or empty
++when a handler is supplied directly. `build_default_contract()` pre-registers
++the orchestrator's custom nodes (`groomer`, `planner`, `memory_agent`).
++
++### 8a.5 Which nodes stay custom
++
++| node | why it stays custom |
++|------|---------------------|
++| `groomer` | Plan-mutation workflow (read plan → propose decompositions → report → loop on human feedback); not a single prompt. |
++| `planner` | Atomic "select task + repair deps + provision worktree + retrieve memory + infer skills" transition; splitting it would break atomicity. |
++| `memory_agent` | Bespoke CREATE/UPDATE/NOOP reconciliation of `[MEMORY]` candidates against the vector store; not a retrieval lookup. |
++
++`human_review`, `code_writer` and `reviewer` are expressed with the generic
++verbs `human_review`, `workspace_edit` and `review`.
++
++### 8a.6 Executing a node
++
++```python
++from dag_schema import build_default_contract, load_dag, default_predicate_registry
++
++contract = build_default_contract(repo_root=".")
++dag = load_dag("pipelines/orchestrator.yaml",
++               registry=default_predicate_registry(),
++               custom_nodes=contract.custom_nodes, allow_cycles=True)
++
++contract.validate_dag(dag)          # () when every node resolves
++node = dag.node("reviewer")
++result = contract.execute(node, state)   # -> NodeResult(update=..., logs=...)
++
++# LangGraph adapter: state -> update mapping
++fn = contract.as_node_function(node)
++```
++
++---
++
+ ## 9. How to add a new generic verb or custom node
+ 
+ **New generic verb** (only when it is genuinely reusable):
+@@ -332,12 +442,16 @@ if not result.ok:
+    `.shared_orchestrator/dag_schema/verbs.py`.
+ 2. Declare `VERB_REQUIRED_ARGS`, `VERB_OPTIONAL_ARGS`, `VERB_INPUTS` and
+    `VERB_OUTPUTS` for it.
+-3. Implement the runtime handler in the compiler/executor (Task 4).
+-4. Add a test in `tests/test_dag_schema_verbs.py`.
++3. Implement `handle_<verb>(invocation) -> NodeResult` in
++   `.shared_orchestrator/dag_schema/handlers.py` and add it to
++   `builtin_handlers()`.
++4. Add tests in `tests/test_dag_schema_verbs.py` and
++   `tests/test_dag_schema_handlers.py`.
+ 
+ **New custom node** (for special-purpose logic):
+ 
+-1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime.
++1. Register a `CustomNodeSpec(name=..., callable_path=...)` with the runtime
++   (`ExecutionContract.register_custom_node`, optionally with a `handler=`).
+ 2. Reference it from YAML with `custom: <name>`.
+ 3. Pass the registry to `load_dag(..., custom_nodes=...)` so unknown names are
+    rejected early.
+diff --git a/tests/test_dag_schema_context.py b/tests/test_dag_schema_context.py
+new file mode 100644
+index 0000000..97caf2c
+--- /dev/null
++++ b/tests/test_dag_schema_context.py
+@@ -0,0 +1,145 @@
++"""Tests for extra-context injection (``dag_schema.context``)."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.context import (
++    ContextResolutionError,
++    NodeContext,
++    resolve_context,
++    resolve_node_context,
++)
++from dag_schema.types import ContextInjection, Node
++
++
++def test_resolve_text_block():
++    ctx = resolve_context([ContextInjection(text="hello", role="context")])
++    assert len(ctx.entries) == 1
++    entry = ctx.entries[0]
++    assert entry.source == "text"
++    assert entry.value == "hello"
++    assert entry.role == "context"
++
++
++def test_resolve_state_key_string_and_list():
++    state = {"memory_context": "mem block", "suggested_skills": ["a", "b"]}
++    ctx = resolve_context(
++        [
++            ContextInjection(state_key="memory_context", role="memory"),
++            ContextInjection(state_key="suggested_skills", role="skill"),
++        ],
++        state,
++    )
++    assert ctx.entries[0].value == "mem block"
++    assert ctx.entries[1].value == "a\nb"
++
++
++def test_resolve_file_relative_to_repo_root(tmp_path):
++    (tmp_path / "soul.md").write_text("SOUL CONTENT", encoding="utf-8")
++    ctx = resolve_context(
++        [ContextInjection(file="soul.md", role="soul")],
++        repo_root=tmp_path,
++    )
++    assert ctx.entries[0].value == "SOUL CONTENT"
++    assert ctx.entries[0].origin == "soul.md"
++
++
++def test_missing_required_file_raises(tmp_path):
++    with pytest.raises(ContextResolutionError):
++        resolve_context(
++            [ContextInjection(file="missing.md", role="soul")],
++            repo_root=tmp_path,
++        )
++
++
++def test_missing_optional_file_is_empty(tmp_path):
++    ctx = resolve_context(
++        [ContextInjection(file="missing.md", role="soul", optional=True)],
++        repo_root=tmp_path,
++    )
++    assert ctx.entries[0].value == ""
++
++
++def test_missing_required_state_key_raises():
++    with pytest.raises(ContextResolutionError):
++        resolve_context([ContextInjection(state_key="nope")], {})
++
++
++def test_missing_optional_state_key_is_empty():
++    ctx = resolve_context([ContextInjection(state_key="nope", optional=True)], {})
++    assert ctx.entries[0].value == ""
++
++
++def test_entry_with_no_source_raises():
++    with pytest.raises(ContextResolutionError):
++        resolve_context([ContextInjection()])
++
++
++def test_entry_with_two_sources_raises():
++    with pytest.raises(ContextResolutionError):
++        resolve_context([ContextInjection(text="x", state_key="y")])
++
++
++def test_default_role_is_context():
++    ctx = resolve_context([ContextInjection(text="x")])
++    assert ctx.entries[0].role == "context"
++
++
++def test_by_role_and_roles():
++    ctx = resolve_context(
++        [
++            ContextInjection(text="sys", role="system_prompt"),
++            ContextInjection(text="mem", role="memory"),
++            ContextInjection(text="sys2", role="system_prompt"),
++        ]
++    )
++    assert len(ctx.by_role("system_prompt")) == 2
++    assert ctx.roles() == ("system_prompt", "memory")
++
++
++def test_system_and_user_blocks():
++    ctx = resolve_context(
++        [
++            ContextInjection(text="sys", role="system_prompt"),
++            ContextInjection(text="mem", role="memory"),
++        ]
++    )
++    assert ctx.system_blocks() == ("sys",)
++    assert ctx.user_blocks() == ("mem",)
++
++
++def test_get_by_label():
++    ctx = resolve_context([ContextInjection(text="x", label="soul")])
++    assert ctx.get("soul") is not None
++    assert ctx.get("missing") is None
++
++
++def test_render_contains_roles_and_values():
++    ctx = resolve_context(
++        [
++            ContextInjection(text="SYS", role="system_prompt"),
++            ContextInjection(text="MEM", role="memory", label="recall"),
++        ]
++    )
++    rendered = ctx.render()
++    assert "## system_prompt" in rendered
++    assert "## memory: recall" in rendered
++    assert "SYS" in rendered and "MEM" in rendered
++
++
++def test_empty_context_renders_empty():
++    assert NodeContext().render() == ""
++    assert NodeContext().is_empty()
++
++
++def test_resolve_node_context_uses_node_context():
++    node = Node(id="n", verb="route", context=(ContextInjection(text="hi"),))
++    ctx = resolve_node_context(node)
++    assert ctx.entries[0].value == "hi"
++
++
++def test_to_dict_roundtrip():
++    ctx = resolve_context([ContextInjection(text="x", role="context")])
++    payload = ctx.to_dict()
++    assert payload["entries"][0]["value"] == "x"
+diff --git a/tests/test_dag_schema_contract.py b/tests/test_dag_schema_contract.py
+new file mode 100644
+index 0000000..a4527e1
+--- /dev/null
++++ b/tests/test_dag_schema_contract.py
+@@ -0,0 +1,309 @@
++"""Tests for the node model and execution contract (``dag_schema.contract``)."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.contract import (
++    ContractError,
++    ExecutionContract,
++    NodeContract,
++    NodeExecutionError,
++    NodeInvocation,
++    NodeResult,
++    VerbHandlerRegistry,
++    build_default_contract,
++)
++from dag_schema.types import ContextInjection, Node
++from dag_schema.verbs import CustomNodeSpec, list_verbs
++
++
++# ---------------------------------------------------------------------------
++# NodeResult / NodeInvocation
++# ---------------------------------------------------------------------------
++def test_node_result_defaults():
++    result = NodeResult()
++    assert result.update == {}
++    assert result.route is None
++    assert result.logs == ()
++    assert result.to_dict() == {"update": {}, "route": None, "logs": []}
++
++
++def test_node_invocation_accessors():
++    inv = NodeInvocation(
++        node_id="n",
++        verb="route",
++        args={"a": 1},
++        state={"k": "v"},
++        context=None,  # type: ignore[arg-type]
++        services={"svc": 42},
++    )
++    assert inv.arg("a") == 1
++    assert inv.arg("missing", "d") == "d"
++    assert inv.state_value("k") == "v"
++    assert inv.service("svc") == 42
++    assert inv.service("nope", "d") == "d"
++
++
++# ---------------------------------------------------------------------------
++# VerbHandlerRegistry
++# ---------------------------------------------------------------------------
++def test_verb_registry_register_and_get():
++    reg = VerbHandlerRegistry()
++    handler = lambda inv: NodeResult()  # noqa: E731
++    reg.register("route", handler)
++    assert reg.has("route")
++    assert reg.get("route") is handler
++    assert "route" in reg.verbs()
++
++
++def test_verb_registry_rejects_unknown_verb():
++    reg = VerbHandlerRegistry()
++    with pytest.raises(ContractError):
++        reg.register("teleport", lambda inv: NodeResult())
++
++
++def test_verb_registry_get_missing_raises():
++    reg = VerbHandlerRegistry()
++    with pytest.raises(ContractError):
++        reg.get("route")
++
++
++def test_verb_registry_missing_verbs():
++    reg = VerbHandlerRegistry()
++    reg.register("route", lambda inv: NodeResult())
++    missing = reg.missing_verbs()
++    assert "route" not in missing
++    assert set(missing) == set(list_verbs()) - {"route"}
++
++
++# ---------------------------------------------------------------------------
++# NodeContract.validate
++# ---------------------------------------------------------------------------
++def test_contract_validate_ok():
++    contract = NodeContract(
++        node_id="n",
++        kind="generic",
++        verb="llm_prompt",
++        args={"role": "coder"},
++        handler=lambda inv: NodeResult(),
++    )
++    assert contract.validate() == ()
++
++
++def test_contract_validate_missing_handler():
++    contract = NodeContract(node_id="n", kind="generic", verb="route")
++    assert any("no handler" in p for p in contract.validate())
++
++
++def test_contract_validate_missing_required_arg():
++    contract = NodeContract(
++        node_id="n",
++        kind="generic",
++        verb="llm_prompt",
++        args={},
++        handler=lambda inv: NodeResult(),
++    )
++    assert any("requires arg 'role'" in p for p in contract.validate())
++
++
++def test_contract_validate_unknown_arg():
++    contract = NodeContract(
++        node_id="n",
++        kind="generic",
++        verb="review",
++        args={"bogus": 1},
++        handler=lambda inv: NodeResult(),
++    )
++    assert any("does not accept arg 'bogus'" in p for p in contract.validate())
++
++
++def test_contract_validate_unknown_verb():
++    contract = NodeContract(
++        node_id="n",
++        kind="generic",
++        verb="teleport",
++        handler=lambda inv: NodeResult(),
++    )
++    assert any("unknown verb" in p for p in contract.validate())
++
++
++def test_contract_validate_custom_without_name():
++    contract = NodeContract(
++        node_id="n",
++        kind="custom",
++        handler=lambda inv: NodeResult(),
++    )
++    assert any("declares no name" in p for p in contract.validate())
++
++
++# ---------------------------------------------------------------------------
++# ExecutionContract resolution
++# ---------------------------------------------------------------------------
++def test_contract_for_generic_node():
++    contract = build_default_contract()
++    node = Node(id="r", verb="route")
++    resolved = contract.contract_for(node)
++    assert resolved.kind == "generic"
++    assert resolved.verb == "route"
++    assert resolved.handler is not None
++    assert resolved.inputs == ()
++    assert resolved.outputs == ()
++
++
++def test_contract_for_unknown_verb_raises():
++    contract = build_default_contract()
++    with pytest.raises(ContractError):
++        contract.contract_for(Node(id="x", verb="teleport"))
++
++
++def test_contract_for_unknown_custom_raises():
++    contract = build_default_contract(custom_nodes={})
++    with pytest.raises(ContractError):
++        contract.contract_for(Node(id="x", custom="nope"))
++
++
++def test_contract_for_custom_node_with_handler():
++    contract = ExecutionContract()
++    spec = CustomNodeSpec(
++        name="my_node",
++        callable_path="",
++        inputs=("a",),
++        outputs=("b",),
++    )
++    contract.register_custom_node(spec, handler=lambda inv: NodeResult(update={"b": 1}))
++    resolved = contract.contract_for(Node(id="n", custom="my_node"))
++    assert resolved.kind == "custom"
++    assert resolved.custom == "my_node"
++    assert resolved.inputs == ("a",)
++    assert resolved.outputs == ("b",)
++
++
++def test_contract_for_custom_node_without_handler_or_path_raises():
++    contract = ExecutionContract()
++    contract.register_custom_node(CustomNodeSpec(name="my_node", callable_path=""))
++    with pytest.raises(ContractError):
++        contract.contract_for(Node(id="n", custom="my_node"))
++
++
++def test_register_custom_handler_requires_declared_node():
++    contract = ExecutionContract()
++    with pytest.raises(ContractError):
++        contract.register_custom_handler("ghost", lambda inv: NodeResult())
++
++
++def test_contract_context_roles_captured():
++    contract = build_default_contract()
++    node = Node(
++        id="n",
++        verb="route",
++        context=(
++            ContextInjection(text="a", role="system_prompt"),
++            ContextInjection(text="b", role="memory"),
++        ),
++    )
++    resolved = contract.contract_for(node)
++    assert resolved.context_roles == ("system_prompt", "memory")
++
++
++# ---------------------------------------------------------------------------
++# ExecutionContract.execute
++# ---------------------------------------------------------------------------
++def test_execute_route_node():
++    contract = build_default_contract()
++    result = contract.execute(Node(id="r", verb="route"), {})
++    assert isinstance(result, NodeResult)
++    assert result.update == {}
++
++
++def test_execute_passes_resolved_context_to_handler():
++    captured = {}
++
++    def handler(inv: NodeInvocation) -> NodeResult:
++        captured["context"] = inv.context
++        captured["args"] = dict(inv.args)
++        return NodeResult(update={"ok": True})
++
++    contract = ExecutionContract()
++    contract.verb_handlers.register("memory_lookup", handler)
++    node = Node(
++        id="n",
++        verb="memory_lookup",
++        args={"top_k": 3},
++        context=(ContextInjection(text="hello", role="context"),),
++    )
++    result = contract.execute(node, {})
++    assert result.update == {"ok": True}
++    assert captured["args"] == {"top_k": 3}
++    assert captured["context"].entries[0].value == "hello"
++
++
++def test_execute_merges_services():
++    seen = {}
++
++    def handler(inv: NodeInvocation) -> NodeResult:
++        seen["base"] = inv.service("base")
++        seen["override"] = inv.service("override")
++        return NodeResult()
++
++    contract = ExecutionContract(services={"base": 1, "override": 1})
++    contract.verb_handlers.register("route", handler)
++    contract.execute(Node(id="n", verb="route"), {}, services={"override": 2})
++    assert seen == {"base": 1, "override": 2}
++
++
++def test_execute_wraps_handler_errors():
++    def boom(inv: NodeInvocation) -> NodeResult:
++        raise RuntimeError("kaboom")
++
++    contract = ExecutionContract()
++    contract.verb_handlers.register("route", boom)
++    with pytest.raises(NodeExecutionError) as exc:
++        contract.execute(Node(id="n", verb="route"), {})
++    assert "kaboom" in str(exc.value)
++
++
++def test_execute_coerces_mapping_return():
++    contract = ExecutionContract()
++    contract.verb_handlers.register("route", lambda inv: {"a": 1})
++    result = contract.execute(Node(id="n", verb="route"), {})
++    assert result.update == {"a": 1}
++
++
++def test_execute_rejects_bad_return_type():
++    contract = ExecutionContract()
++    contract.verb_handlers.register("route", lambda inv: 42)
++    with pytest.raises(NodeExecutionError):
++        contract.execute(Node(id="n", verb="route"), {})
++
++
++def test_as_node_function_appends_logs():
++    contract = ExecutionContract()
++    contract.verb_handlers.register(
++        "route", lambda inv: NodeResult(update={"x": 1}, logs=("line",))
++    )
++    fn = contract.as_node_function(Node(id="n", verb="route"))
++    update = fn({"logs": ["existing"]})
++    assert update["x"] == 1
++    assert update["logs"] == ["existing", "line"]
++
++
++def test_validate_dag_reports_problems():
++    from dag_schema.types import Dag, GraphMetadata
++
++    contract = build_default_contract(custom_nodes={})
++    dag = Dag(
++        schema_version=1,
++        graph=GraphMetadata(id="g"),
++        entrypoint="a",
++        nodes=(Node(id="a", verb="route"), Node(id="b", custom="ghost")),
++    )
++    problems = contract.validate_dag(dag)
++    assert len(problems) == 1
++    assert "ghost" in problems[0]
++
++
++def test_build_default_contract_has_all_verb_handlers():
++    contract = build_default_contract()
++    assert contract.verb_handlers.missing_verbs() == ()
++    assert set(contract.verb_handlers.verbs()) == set(list_verbs())
+diff --git a/tests/test_dag_schema_custom_nodes.py b/tests/test_dag_schema_custom_nodes.py
+new file mode 100644
+index 0000000..e4efb7e
+--- /dev/null
++++ b/tests/test_dag_schema_custom_nodes.py
+@@ -0,0 +1,94 @@
++"""Tests for custom node registration (``dag_schema.custom_nodes``)."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.contract import ContractError, ExecutionContract, NodeResult, build_default_contract
++from dag_schema.custom_nodes import (
++    ORCHESTRATOR_CUSTOM_NODES,
++    custom_node_rationale,
++    load_callable,
++    orchestrator_custom_nodes,
++    register_custom_node,
++)
++from dag_schema.types import Node
++from dag_schema.verbs import CustomNodeSpec
++
++
++def test_orchestrator_custom_nodes_are_the_expected_three():
++    specs = orchestrator_custom_nodes()
++    assert set(specs) == {"groomer", "planner", "memory_agent"}
++    for name, spec in specs.items():
++        assert spec.name == name
++        assert spec.callable_path
++        assert spec.description
++
++
++def test_orchestrator_custom_nodes_returns_copy():
++    specs = orchestrator_custom_nodes()
++    specs.pop("groomer")
++    assert "groomer" in ORCHESTRATOR_CUSTOM_NODES
++
++
++def test_custom_node_rationale_covers_all_custom_nodes():
++    rationale = custom_node_rationale()
++    assert set(rationale) == set(orchestrator_custom_nodes())
++    for reason in rationale.values():
++        assert reason.strip()
++
++
++def test_load_callable_resolves_dotted_path():
++    fn = load_callable("dag_schema.custom_nodes:orchestrator_custom_nodes")
++    assert callable(fn)
++    assert fn() is not None
++
++
++def test_load_callable_rejects_bad_path():
++    with pytest.raises(ContractError):
++        load_callable("")
++    with pytest.raises(ContractError):
++        load_callable("no_such_module_xyz:fn")
++    with pytest.raises(ContractError):
++        load_callable("dag_schema.custom_nodes:does_not_exist")
++
++
++def test_register_custom_node_with_handler():
++    contract = ExecutionContract()
++    spec = CustomNodeSpec(name="echo", callable_path="", outputs=("echoed",))
++    register_custom_node(contract, spec, handler=lambda inv: NodeResult(update={"echoed": 1}))
++    resolved = contract.contract_for(Node(id="e", custom="echo"))
++    assert resolved.outputs == ("echoed",)
++    result = contract.execute(Node(id="e", custom="echo"), {})
++    assert result.update == {"echoed": 1}
++
++
++def test_register_custom_node_rejects_non_contract():
++    with pytest.raises(ContractError):
++        register_custom_node(object(), CustomNodeSpec(name="x", callable_path=""))
++
++
++def test_build_default_contract_includes_orchestrator_custom_nodes():
++    contract = build_default_contract()
++    assert set(contract.custom_nodes) == {"groomer", "planner", "memory_agent"}
++
++
++def test_custom_node_contracts_resolve_for_orchestrator_pipeline():
++    from dag_schema import default_predicate_registry, load_dag
++
++    contract = build_default_contract()
++    dag = load_dag(
++        "pipelines/orchestrator.yaml",
++        registry=default_predicate_registry(),
++        custom_nodes=contract.custom_nodes,
++        allow_cycles=True,
++    )
++    contracts = {c.node_id: c for c in contract.contracts_for(dag)}
++    assert contracts["groomer"].kind == "custom"
++    assert contracts["planner"].kind == "custom"
++    assert contracts["memory_agent"].kind == "custom"
++    assert contracts["code_writer"].kind == "generic"
++    assert contracts["reviewer"].kind == "generic"
++    assert contracts["human_review"].kind == "generic"
++    # Every node resolves to a handler.
++    assert all(c.handler is not None for c in contracts.values())
+diff --git a/tests/test_dag_schema_handlers.py b/tests/test_dag_schema_handlers.py
+new file mode 100644
+index 0000000..07d02df
+--- /dev/null
++++ b/tests/test_dag_schema_handlers.py
+@@ -0,0 +1,337 @@
++"""Tests for built-in verb handlers (``dag_schema.handlers``)."""
++
++from __future__ import annotations
++
++import pytest
++
++from dag_schema.context import resolve_context
++from dag_schema.contract import NodeInvocation, NodeResult
++from dag_schema.handlers import (
++    builtin_handlers,
++    handle_human_review,
++    handle_llm_prompt,
++    handle_memory_lookup,
++    handle_review,
++    handle_route,
++    handle_skill_lookup,
++    handle_sql_query,
++    handle_workspace_edit,
++)
++from dag_schema.types import ContextInjection
++from dag_schema.verbs import list_verbs
++
++
++def make_invocation(
++    node_id="n",
++    verb="route",
++    args=None,
++    state=None,
++    context=(),
++    services=None,
++):
++    return NodeInvocation(
++        node_id=node_id,
++        verb=verb,
++        args=args or {},
++        state=state or {},
++        context=resolve_context(context),
++        services=services or {},
++    )
++
++
++def test_builtin_handlers_cover_all_verbs():
++    handlers = builtin_handlers()
++    assert set(handlers) == set(list_verbs())
++    for handler in handlers.values():
++        assert callable(handler)
++
++
++# ---------------------------------------------------------------------------
++# llm_prompt
++# ---------------------------------------------------------------------------
++def test_llm_prompt_renders_context_and_calls_llm():
++    captured = {}
++
++    def fake_llm(messages, role, args):
++        captured["messages"] = messages
++        captured["role"] = role
++        return "the answer"
++
++    inv = make_invocation(
++        verb="llm_prompt",
++        args={"role": "coder", "output_state_key": "answer"},
++        context=(
++            ContextInjection(text="SYSTEM", role="system_prompt"),
++            ContextInjection(text="USER", role="context"),
++        ),
++        services={"llm": fake_llm},
++    )
++    result = handle_llm_prompt(inv)
++    assert isinstance(result, NodeResult)
++    assert result.update["answer"] == "the answer"
++    assert captured["role"] == "coder"
++    assert "SYSTEM" in captured["messages"][0][1]
++    assert "USER" in captured["messages"][0][1]
++
++
++def test_llm_prompt_without_llm_service_degrades():
++    inv = make_invocation(verb="llm_prompt", args={"role": "coder"})
++    result = handle_llm_prompt(inv)
++    assert result.update == {}
++    assert any("no 'llm' service" in line for line in result.logs)
++
++
++def test_llm_prompt_uses_prompt_template():
++    captured = {}
++
++    def fake_llm(messages, role, args):
++        captured["text"] = messages[0][1]
++        return "ok"
++
++    inv = make_invocation(
++        verb="llm_prompt",
++        args={"role": "coder", "prompt_template": "TEMPLATE BODY"},
++        services={"llm": fake_llm},
++    )
++    handle_llm_prompt(inv)
++    assert "TEMPLATE BODY" in captured["text"]
++
++
++# ---------------------------------------------------------------------------
++# memory_lookup
++# ---------------------------------------------------------------------------
++class FakeMemory:
++    def __init__(self, memories):
++        self.memories = memories
++        self.calls = []
++
++    def retrieve_for_task(self, task_spec, *, project, top_k, min_similarity):
++        self.calls.append((task_spec, project, top_k, min_similarity))
++        return self.memories
++
++
++def test_memory_lookup_retrieves_and_formats():
++    memory = FakeMemory([{"category": "convention", "summary": "use pytest"}])
++    inv = make_invocation(
++        verb="memory_lookup",
++        args={"top_k": 3},
++        state={"current_task": {"id": "t1"}},
++        services={"memory": memory},
++    )
++    result = handle_memory_lookup(inv)
++    assert result.update["retrieved_memories"] == memory.memories
++    assert "use pytest" in result.update["memory_context"]
++    assert memory.calls[0][2] == 3
++
++
++def test_memory_lookup_without_service():
++    inv = make_invocation(verb="memory_lookup", state={"current_task": {}})
++    result = handle_memory_lookup(inv)
++    assert result.update["retrieved_memories"] == []
++    assert result.update["memory_context"] == ""
++
++
++def test_memory_lookup_custom_output_key():
++    memory = FakeMemory([])
++    inv = make_invocation(
++        verb="memory_lookup",
++        args={"output_state_key": "recall"},
++        services={"memory": memory},
++    )
++    result = handle_memory_lookup(inv)
++    assert "recall" in result.update
++
++
++# ---------------------------------------------------------------------------
++# sql_query
++# ---------------------------------------------------------------------------
++class FakeStore:
++    def __init__(self):
++        self.executed = []
++        self.queried = []
++
++    def execute(self, statement, params):
++        self.executed.append((statement, params))
++        return 1
++
++    def query(self, statement, params):
++        self.queried.append((statement, params))
++        return [{"id": "t1"}]
++
++
++def test_sql_query_read_mode():
++    store = FakeStore()
++    inv = make_invocation(
++        verb="sql_query",
++        args={"statement": "SELECT 1", "output_state_key": "rows"},
++        services={"store": store},
++    )
++    result = handle_sql_query(inv)
++    assert result.update["rows"] == [{"id": "t1"}]
++    assert store.queried and not store.executed
++
++
++def test_sql_query_write_mode():
++    store = FakeStore()
++    inv = make_invocation(
++        verb="sql_query",
++        args={"statement": "UPDATE x", "mode": "write"},
++        services={"store": store},
++    )
++    handle_sql_query(inv)
++    assert store.executed and not store.queried
++
++
++def test_sql_query_without_store():
++    inv = make_invocation(verb="sql_query", args={"statement": "SELECT 1"})
++    result = handle_sql_query(inv)
++    assert result.update == {}
++    assert any("no 'store' service" in line for line in result.logs)
++
++
++# ---------------------------------------------------------------------------
++# workspace_edit
++# ---------------------------------------------------------------------------
++class FakeWorkspace:
++    def edit(self, invocation):
++        return "edited"
++
++    def diff(self, invocation):
++        return "diff --git a b"
++
++
++def test_workspace_edit_requires_task():
++    inv = make_invocation(verb="workspace_edit", state={})
++    result = handle_workspace_edit(inv)
++    assert result.update == {}
++    assert any("no active task" in line for line in result.logs)
++
++
++def test_workspace_edit_runs_and_returns_diff():
++    inv = make_invocation(
++        verb="workspace_edit",
++        state={"current_task_id": "t1", "attempt_count": 1},
++        services={"workspace": FakeWorkspace()},
++    )
++    result = handle_workspace_edit(inv)
++    assert result.update["attempt_count"] == 2
++    assert result.update["diff"] == "diff --git a b"
++    assert result.update["validation_output"] == "edited"
++
++
++def test_workspace_edit_uses_validation_runner():
++    inv = make_invocation(
++        verb="workspace_edit",
++        args={"validation_runner": lambda invocation: "VALIDATION OK"},
++        state={"current_task_id": "t1"},
++        services={"workspace": FakeWorkspace()},
++    )
++    result = handle_workspace_edit(inv)
++    assert result.update["validation_output"] == "VALIDATION OK"
++
++
++def test_workspace_edit_without_service():
++    inv = make_invocation(verb="workspace_edit", state={"current_task_id": "t1"})
++    result = handle_workspace_edit(inv)
++    assert result.update == {}
++
++
++# ---------------------------------------------------------------------------
++# review
++# ---------------------------------------------------------------------------
++def test_review_fallback_rejects_empty_diff():
++    inv = make_invocation(verb="review", state={"diff": "", "attempt_count": 1})
++    result = handle_review(inv)
++    assert result.update["review_status"] == "REJECTED"
++
++
++def test_review_fallback_approves_clean_diff():
++    inv = make_invocation(
++        verb="review",
++        state={"diff": "diff --git", "validation_output": "all good", "attempt_count": 1},
++    )
++    result = handle_review(inv)
++    assert result.update["review_status"] == "APPROVED"
++
++
++def test_review_fallback_blocks_after_max_attempts():
++    inv = make_invocation(
++        verb="review",
++        args={"max_attempts": 3},
++        state={"diff": "", "attempt_count": 3},
++    )
++    result = handle_review(inv)
++    assert result.update["review_status"] == "BLOCKED"
++
++
++def test_review_uses_reviewer_service():
++    inv = make_invocation(
++        verb="review",
++        services={"reviewer": lambda invocation: NodeResult(update={"review_status": "APPROVED"})},
++    )
++    result = handle_review(inv)
++    assert result.update["review_status"] == "APPROVED"
++
++
++# ---------------------------------------------------------------------------
++# route
++# ---------------------------------------------------------------------------
++def test_route_has_no_side_effects():
++    result = handle_route(make_invocation(verb="route"))
++    assert result.update == {}
++    assert result.route is None
++
++
++# ---------------------------------------------------------------------------
++# human_review
++# ---------------------------------------------------------------------------
++def test_human_review_auto_approves_without_interrupt():
++    inv = make_invocation(verb="human_review", state={"grooming_report": "report"})
++    result = handle_human_review(inv)
++    assert result.update["groomer_approved"] is True
++
++
++def test_human_review_uses_interrupt_service():
++    inv = make_invocation(
++        verb="human_review",
++        state={"grooming_report": "report"},
++        services={"interrupt": lambda payload: "reject please"},
++    )
++    result = handle_human_review(inv)
++    assert result.update["groomer_approved"] is False
++    assert result.update["groomer_feedback"] == "reject please"
++
++
++def test_human_review_custom_state_keys():
++    inv = make_invocation(
++        verb="human_review",
++        args={"report_state_key": "r", "approve_state_key": "ok"},
++        state={"r": "x"},
++        services={"interrupt": lambda payload: "accept"},
++    )
++    result = handle_human_review(inv)
++    assert result.update["ok"] is True
++
++
++# ---------------------------------------------------------------------------
++# skill_lookup
++# ---------------------------------------------------------------------------
++class FakeSkill:
++    def __init__(self, skill_id):
++        self.skill_id = skill_id
++
++
++def test_skill_lookup_infers_skills():
++    inv = make_invocation(
++        verb="skill_lookup",
++        state={"current_task": {"id": "t1"}},
++        services={"skills": lambda task_spec, skills_dir=None: [FakeSkill("sqlite")]},
++    )
++    result = handle_skill_lookup(inv)
++    assert result.update["suggested_skills"] == ["sqlite"]
++
++
++def test_skill_lookup_without_service():
++    inv = make_invocation(verb="skill_lookup", state={"current_task": {}})
++    result = handle_skill_lookup(inv)
++    assert result.update["suggested_skills"] == []
+[2026-12-12 15:16:00] [WORKER] [MEMORY] {"content": "dag_schema.contract defines a uniform handler signature handler(NodeInvocation)->NodeResult for both generic verbs and custom nodes; ExecutionContract resolves a Node to a NodeContract (inputs/outputs/args/context), validates it, and executes it. build_default_contract() wires all built-in verb handlers plus the orchestrator custom nodes (groomer, planner, memory_agent).", "category": "architecture", "summary": "DAG node execution contract", "tags": ["dag_schema", "contract", "handlers", "custom-nodes"], "scope": "project", "metadata": {}}
+[2026-12-12 15:16:00] [WORKER] [MEMORY] {"content": "tests/test_e2e_autonomous.py, tests/test_tools.py::test_docker_tools, and two tests in tests/test_workspace.py fail because the 'docker' binary is not installed in the agentic-pdm container; these are pre-existing environment failures unrelated to code changes.", "category": "gotcha", "summary": "Docker-dependent tests fail in this container", "tags": ["pytest", "docker", "environment"], "scope": "project", "metadata": {}}

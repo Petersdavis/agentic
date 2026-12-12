@@ -1688,3 +1688,370 @@ STDOUT:
 8b92b1c chore(plan): start task 'task_1'
 ......................................                                   [100%]
 110 passed in 0.27s
+[2026-12-12 15:12:16] [CONTAINER] Image: agentic-pdm:latest
+Command: pwd && ls -la
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/task_2
+total 184
+drwxrwxr-x 10 agent agent  4096 Dec 12 20:12 .
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:12 ..
+-rw-rw-r--  1 agent agent  1039 Dec 12 20:12 .env.example
+-rw-rw-r--  1 agent agent    55 Dec 12 20:12 .git
+-rw-rw-r--  1 agent agent   349 Dec 12 20:12 .gitignore
+-rw-rw-r--  1 agent agent  1173 Dec 12 20:12 .roomodes
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:12 .shared_orchestrator
+drwxrwxr-x  5 agent agent  4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent  4917 Dec 12 20:12 AGENTS.md
+-rw-rw-r--  1 agent agent  6683 Dec 12 20:12 README.md
+-rw-rw-r--  1 agent agent  8777 Dec 12 20:12 dag_plan.md
+drwxrwxr-x  6 agent agent  4096 Dec 12 20:12 docker
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:12 docs
+-rw-rw-r--  1 agent agent 94482 Dec 12 20:12 pdm.lock
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:12 pipelines
+drwxrwxr-x  3 agent agent  4096 Dec 12 20:12 plan
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:12 projects
+-rw-rw-r--  1 agent agent   783 Dec 12 20:12 pyproject.toml
+drwxrwxr-x  2 agent agent  4096 Dec 12 20:12 tests
+[2026-12-12 15:12:24] [CONTAINER] Image: agentic-pdm:latest
+Command: ls pipelines docs plan; cat pyproject.toml; git log --oneline -8
+Exit Code: 0
+STDOUT:
+docs:
+android.AGENTS.md
+dag_schema.md
+firebase.AGENTS.md
+frontend.md
+pdm.AGENTS.md
+rust.md
+
+pipelines:
+orchestrator.yaml
+
+plan:
+AGENTS.md
+logs
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-openai>=1.7.2", "sqlite-vec>=0.1.9", "numpy>=2.5.5", "onnxruntime>=1.32.0", "tokenizers>=0.23.3", "huggingface-hub>=2.5.0"]
+requires-python = "==3.14.*"
+readme = "README.md"
+license = {text = "MIT"}
+
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+
+d219314 chore(plan): start task 'task_2'
+fe5fa79 Merge task/task_1 into main
+af7aab7 chore(plan): pre-merge state for 'task_1'
+6577bb1 feat(dag-schema): define YAML DAG pipeline schema v1
+60c09ae before DAG migration
+8b92b1c chore(plan): start task 'task_1'
+f9b3c53 added Planning mode to the chart
+c53eef7 fixed mermaid chart
+[2026-12-12 15:12:30] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && grep -n "def groomer_node_exec\|def human_review_node_exec" -A 12 .shared_orchestrator/groomer.py | head -60; echo ---; grep -n "def memory_agent_node_exec" -A 12 .shared_orchestrator/memory_agent.py; echo ---; grep -n "def retrieve_for_task\|def format_memories_for_prompt" -A 6 .shared_orchestrator/memory.py; echo ---; grep -n "def suggest_skills_for_task" -A 6 .shared_orchestrator/skills.py
+Exit Code: 0
+STDOUT:
+83:def groomer_node_exec(
+84-    state: AgentState,
+85-    plan_id: str,
+86-    telemetry: Optional[Any] = None,
+87-    store: Optional[Any] = None,
+88-) -> Dict[str, Any]:
+89-    """Pre-flight backlog groomer node execution."""
+90-    # If looping back with prior proposed plan and human feedback, apply approved plan updates first
+91-    proposed_plan = state.get("proposed_plan")
+92-    human_feedback = state.get("groomer_feedback", "").strip()
+93-    target_ids = list(state.get("target_task_ids") or [])
+94-    if proposed_plan and not proposed_plan.get("applied") and human_feedback:
+95-        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
+--
+381:def human_review_node_exec(
+382-    state: AgentState,
+383-    interactive: bool = False,
+384-) -> Dict[str, Any]:
+385-    """Human-in-the-loop review interrupt node execution."""
+386-    report = state.get("grooming_report", "Backlog grooming complete.")
+387-
+388-    if interactive:
+389-        user_response = interrupt(report)
+390-        user_clean = str(user_response).strip().lower()
+391-        if user_clean in ("", "accept", "yes", "y", "ok", "proceed", "1"):
+392-            return {
+393-                "groomer_approved": True,
+---
+428:def memory_agent_node_exec(
+429-    state: AgentState,
+430-    repo_root: Path,
+431-    memory_agent: MinimalContextMemoryAgent,
+432-    telemetry: Optional[Any] = None,
+433-) -> Dict[str, Any]:
+434-    """LangGraph node executing minimal-context memory curation over worker output."""
+435-    val_output = state.get("validation_output", "")
+436-    if not val_output:
+437-        return {}
+438-
+439-    project_name = repo_root.name or "default"
+440-    task_id = state.get("current_task_id") or None
+---
+699:    def retrieve_for_task(
+700-        self,
+701-        task_spec: Dict[str, Any],
+702-        *,
+703-        project: str = "default",
+704-        top_k: int = 5,
+705-        min_similarity: float = 0.75,
+--
+720:def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
+721-    """Format orchestrator-retrieved memories into a clean prompt block for worker injection."""
+722-    if not memories:
+723-        return ""
+724-    lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
+725-    for idx, mem in enumerate(memories, start=1):
+726-        cat = str(mem.get("category", "discovery")).upper()
+---
+184:def suggest_skills_for_task(
+185-    task_spec: Dict[str, Any],
+186-    *,
+187-    skills_dir: Optional[str | Path] = None,
+188-) -> List[SkillSuggestion]:
+189-    """Infer which local curated skills are likely useful for a task prior to execution."""
+190-    catalog = load_curated_skills(skills_dir=skills_dir)
+[2026-12-12 15:12:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && sed -n 690,720p .shared_orchestrator/memory.py; echo ---; sed -n 180,215p .shared_orchestrator/skills.py; echo ---; grep -n "class SkillSuggestion" -A 12 .shared_orchestrator/skills.py
+Exit Code: 0
+STDOUT:
+def build_task_memory_query(task_spec: Dict[str, Any]) -> str:
+        """Synthesize a semantic retrieval query from a task specification."""
+        title = str(task_spec.get("title") or task_spec.get("id") or "").strip()
+        reqs = task_spec.get("requirements") or []
+        req_text = " ".join(str(r) for r in reqs[:5])
+        ctx = task_spec.get("context") or []
+        ctx_text = " ".join(str(c) for c in ctx[:5])
+        return " ".join(part for part in (title, req_text, ctx_text) if part).strip()
+
+    def retrieve_for_task(
+        self,
+        task_spec: Dict[str, Any],
+        *,
+        project: str = "default",
+        top_k: int = 5,
+        min_similarity: float = 0.75,
+    ) -> List[Dict[str, Any]]:
+        """Orchestrator-level retrieval of relevant project/global memories for a task."""
+        query_str = self.build_task_memory_query(task_spec)
+        if not query_str:
+            return []
+        return self.search_similar(
+            query_str,
+            project=project,
+            include_global=True,
+            top_k=top_k,
+            min_similarity=min_similarity,
+        )
+
+
+def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
+---
+    pattern = r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])"
+    return re.search(pattern, haystack_lower) is not None
+
+
+def suggest_skills_for_task(
+    task_spec: Dict[str, Any],
+    *,
+    skills_dir: Optional[str | Path] = None,
+) -> List[SkillSuggestion]:
+    """Infer which local curated skills are likely useful for a task prior to execution."""
+    catalog = load_curated_skills(skills_dir=skills_dir)
+    if not catalog:
+        return []
+
+    task_id = str(task_spec.get("id") or "")
+    title = str(task_spec.get("title") or "")
+    reqs = [str(r) for r in (task_spec.get("requirements") or [])]
+    context_items = [str(c) for c in (task_spec.get("context") or [])]
+
+    combined_text = " \n ".join([task_id.replace("-", " "), title] + reqs + context_items).lower()
+
+    suggestions: List[SkillSuggestion] = []
+    for spec in catalog:
+        score = 0
+        signals: List[str] = []
+
+        for kw in spec.keywords:
+            if _contains_keyword(combined_text, kw):
+                score += 2
+                signals.append(f"keyword:{kw}")
+
+        for ctx in context_items:
+            ctx_clean = ctx.strip()
+            ctx_base = Path(ctx_clean).name
+            for pat in spec.glob_patterns:
+                if fnmatch.fnmatch(ctx_clean.lower(), pat.lower()) or fnmatch.fnmatch(
+---
+33:class SkillSuggestion:
+34-    """Orchestrator-inferred skill recommendation for an upcoming worker task."""
+35-
+36-    skill_id: str
+37-    title: str
+38-    file_path: str
+39-    score: int
+40-    matched_signals: List[str] = field(default_factory=list)
+41-
+42-    def to_dict(self) -> Dict[str, Any]:
+43-        return dataclasses.asdict(self)
+44-
+45-
+[2026-12-12 15:13:45] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -c "
+import sys; sys.path.insert(0,'.shared_orchestrator')
+import dag_schema as d
+print(d.list_verbs())
+c = d.build_default_contract(repo_root='.')
+print(c.verb_handlers.verbs(), c.verb_handlers.missing_verbs())
+print(sorted(c.custom_nodes))
+dag = d.load_dag('pipelines/orchestrator.yaml', registry=d.default_predicate_registry(), custom_nodes=c.custom_nodes, allow_cycles=True)
+print(dag.node_ids())
+print(c.validate_dag(dag))
+for ct in c.contracts_for(dag):
+    print(ct.node_id, ct.kind, ct.verb or ct.custom, ct.inputs, ct.outputs, ct.context_roles)
+"
+Exit Code: 0
+STDOUT:
+('human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit')
+('human_review', 'llm_prompt', 'memory_lookup', 'review', 'route', 'skill_lookup', 'sql_query', 'workspace_edit') ()
+['groomer', 'memory_agent', 'planner']
+('groomer', 'human_review', 'planner', 'code_writer', 'memory_agent', 'reviewer')
+()
+groomer custom groomer ('tasks', 'target_task_ids', 'proposed_plan', 'groomer_feedback') ('grooming_report', 'proposed_plan', 'grooming_summary') ('system_prompt', 'context')
+human_review generic human_review ('grooming_report',) ('groomer_approved', 'groomer_feedback') ()
+planner custom planner ('tasks', 'target_task_ids', 'proposed_plan') ('current_task_id', 'current_task', 'workspace_path', 'workspace_branch', 'base_branch', 'attempt_count', 'review_status', 'memory_context', 'suggested_skills') ('system_prompt', 'skill')
+code_writer generic workspace_edit ('current_task_id', 'current_task', 'workspace_path', 'feedback') ('diff', 'validation_output', 'attempt_count') ('system_prompt', 'instructions', 'memory', 'feedback')
+memory_agent custom memory_agent ('validation_output', 'current_task_id') ('logs',) ('system_prompt',)
+reviewer generic review ('diff', 'validation_output', 'attempt_count') ('review_status', 'feedback', 'attempt_count') ('system_prompt', 'diff', 'validation')
+[2026-12-12 15:14:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -m pytest tests/test_dag_schema_context.py tests/test_dag_schema_contract.py tests/test_dag_schema_handlers.py tests/test_dag_schema_custom_nodes.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+verb = str(node.verb)
+            if not is_supported_verb(verb):
+                raise ContractError(
+                    f"node {node.id!r} uses unknown verb {verb!r}; "
+                    f"supported verbs: {list(list_verbs())}"
+                )
+            spec = get_verb_spec(verb)
+            contract = NodeContract(
+                node_id=node.id,
+                kind="generic",
+                verb=verb,
+                args=dict(node.args),
+                inputs=tuple(spec.inputs),
+                outputs=tuple(spec.outputs),
+                required_args=tuple(spec.required_args),
+                optional_args=dict(spec.optional_args),
+                context_roles=context_roles,
+                handler=self.verb_handlers.get(verb),
+            )
+        problems = contract.validate()
+        if problems:
+>           raise ContractError(
+                f"invalid contract for node {node.id!r}: " + "; ".join(problems)
+            )
+E           dag_schema.contract.ContractError: invalid contract for node 'n': node 'n': verb 'route' does not accept arg 'x' (allowed: none)
+
+.shared_orchestrator/dag_schema/contract.py:343: ContractError
+=========================== short test summary info ============================
+FAILED tests/test_dag_schema_contract.py::test_execute_passes_resolved_context_to_handler
+1 failed, 77 passed in 2.25s
+[2026-12-12 15:14:21] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -m pytest tests/test_dag_schema_context.py tests/test_dag_schema_contract.py tests/test_dag_schema_handlers.py tests/test_dag_schema_custom_nodes.py -q 2>&1 | tail -8
+Exit Code: 0
+STDOUT:
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed in 2.04s
+[2026-12-12 15:14:49] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -m pytest -q 2>&1 | tail -15
+Exit Code: 0
+STDOUT:
+# Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 254 passed in 23.13s
+[2026-12-12 15:14:58] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && git stash -u -q && .venv/bin/python -m pytest tests/test_e2e_autonomous.py tests/test_tools.py tests/test_workspace.py -q 2>&1 | tail -6; git stash pop -q && git status --short
+Exit Code: 0
+STDOUT:
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 10 passed in 4.45s
+ M .shared_orchestrator/dag_schema/__init__.py
+?? .shared_orchestrator/dag_schema/context.py
+?? .shared_orchestrator/dag_schema/contract.py
+?? .shared_orchestrator/dag_schema/custom_nodes.py
+?? .shared_orchestrator/dag_schema/handlers.py
+?? tests/test_dag_schema_context.py
+?? tests/test_dag_schema_contract.py
+?? tests/test_dag_schema_custom_nodes.py
+?? tests/test_dag_schema_handlers.py
+[2026-12-12 15:15:14] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && grep -rn "NotImplementedError" .shared_orchestrator/dag_schema/ ; echo "---exit $?"; .venv/bin/python -m pytest tests/test_dag_schema_context.py tests/test_dag_schema_contract.py tests/test_dag_schema_handlers.py tests/test_dag_schema_custom_nodes.py tests/test_dag_schema_verbs.py tests/test_dag_schema_loader.py tests/test_dag_schema_validator.py tests/test_dag_schema_conditions.py -q 2>&1 | tail -4
+Exit Code: 0
+STDOUT:
+---exit 1
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+............................................                             [100%]
+188 passed in 2.59s
+[2026-12-12 15:15:43] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -m pytest -q 2>&1 | tail -7
+Exit Code: 0
+STDOUT:
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 254 passed in 24.04s
+[2026-12-12 15:15:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/task_2 && .venv/bin/python -m pytest tests/test_dag_schema_context.py tests/test_dag_schema_contract.py tests/test_dag_schema_handlers.py tests/test_dag_schema_custom_nodes.py -q 2>&1 | tail -3 && .venv/bin/python -c "import sys; sys.path.insert(0,'.shared_orchestrator'); import dag_schema; print('import ok', len(dag_schema.__all__))"
+Exit Code: 0
+STDOUT:
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed in 2.11s
+import ok 72
