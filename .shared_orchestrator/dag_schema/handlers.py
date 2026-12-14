@@ -50,6 +50,54 @@ def _log(invocation: NodeInvocation, message: str) -> None:
             pass
 
 
+def _resolve_plan_project(invocation: NodeInvocation) -> str:
+    """Resolve the active plan's project name from the injected plan store.
+
+    Memory curation and retrieval must agree on the project scope even when the
+    graph state does not carry an explicit ``project`` key.  The plan record is
+    the authoritative source of the project name.
+    """
+    plan_store = invocation.service("plan_store")
+    if plan_store is None:
+        return ""
+    plan_id = invocation.arg("plan_id") or invocation.state_value("plan_id")
+    if not plan_id:
+        return ""
+    try:
+        plan = plan_store.get_plan(str(plan_id))
+    except Exception:  # noqa: BLE001 - project resolution is best effort
+        return ""
+    if not plan:
+        return ""
+    return str(plan.get("project") or "").strip()
+
+
+def _resolve_project(invocation: NodeInvocation) -> str:
+    """Resolve the project scope for memory curation and retrieval.
+
+    Prefer an explicit argument/state value, then the active plan's project,
+    and finally the workspace repository name.  Keeping this resolution in one
+    helper ensures curation and retrieval always use the same scope.
+    """
+    explicit = (
+        invocation.arg("project")
+        or invocation.state_value("project")
+        or invocation.state_value("selected_project")
+    )
+    if explicit:
+        return str(explicit)
+    plan_project = _resolve_plan_project(invocation)
+    if plan_project:
+        return plan_project
+    workspace_manager = invocation.service("workspace_manager")
+    repo_root = getattr(workspace_manager, "repo_root", None)
+    if repo_root is not None:
+        name = getattr(repo_root, "name", "")
+        if name:
+            return str(name)
+    return "default"
+
+
 def _format_memories(memories: List[Dict[str, Any]]) -> str:
     """Render retrieved memories into a prompt block.
 
@@ -175,12 +223,7 @@ def _curate_memories(invocation: NodeInvocation, llm_response: str) -> List[str]
     if not log_text:
         return []
 
-    project = str(
-        invocation.arg("project")
-        or invocation.state_value("project")
-        or invocation.state_value("selected_project")
-        or "default"
-    )
+    project = _resolve_project(invocation)
     task_id = invocation.state_value("current_task_id") or None
     attempt = invocation.state_value("attempt_count")
 
@@ -226,7 +269,7 @@ def handle_memory_lookup(invocation: NodeInvocation) -> NodeResult:
         logs.append("no 'memory' service injected; skipping retrieval")
         return NodeResult(update={"retrieved_memories": [], output_key: ""}, logs=tuple(logs))
 
-    project = invocation.arg("project") or invocation.state_value("project") or "default"
+    project = _resolve_project(invocation)
     memories = memory.retrieve_for_task(
         task_spec,
         project=str(project),

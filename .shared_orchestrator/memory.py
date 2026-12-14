@@ -724,7 +724,7 @@ def format_memories_for_prompt(memories: Sequence[Dict[str, Any]]) -> str:
     lines = ["ORCHESTRATOR-INJECTED PROJECT MEMORIES (Read-Only Context):"]
     for idx, mem in enumerate(memories, start=1):
         cat = str(mem.get("category", "discovery")).upper()
-        content = str(mem.get("content", "")).strip()
+        content = str(mem.get("content") or mem.get("summary") or "").strip()
         tags = mem.get("tags") or []
         tag_suffix = f" [tags: {', '.join(str(t) for t in tags)}]" if tags else ""
         lines.append(f"{idx}. [{cat}] {content}{tag_suffix}")

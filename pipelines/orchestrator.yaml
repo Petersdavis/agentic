@@ -237,3 +237,59 @@ conditionals:
       rejected: code_writer
       blocked: __end__
     default: __end__
+
+# -------------------------------------------------------------------------
+# UI layout metadata — cosmetic only, never read by the runtime.
+# -------------------------------------------------------------------------
+layout:
+  viewport:
+    x: 0
+    y: 0
+    zoom: 1.0
+  groups:
+    grooming:
+      label: Backlog grooming
+      color: "#f5c542"
+    execution:
+      label: Task execution
+      color: "#4c9aff"
+  nodes:
+    groomer:
+      x: 80
+      y: 120
+      group: grooming
+    human_review:
+      x: 320
+      y: 120
+      group: grooming
+    planner:
+      x: 560
+      y: 120
+      group: execution
+    code_writer:
+      x: 800
+      y: 120
+      group: execution
+    memory_agent:
+      x: 1040
+      y: 120
+      group: execution
+    reviewer:
+      x: 1280
+      y: 120
+      group: execution
+  edges:
+    - from: groomer
+      to: human_review
+      style: solid
+    - from: human_review
+      to: groomer
+      style: dashed
+      color: "#d9534f"
+    - from: reviewer
+      to: code_writer
+      style: dashed
+      color: "#d9534f"
+  metadata:
+    editor: dag-editor
+    revision: 2
