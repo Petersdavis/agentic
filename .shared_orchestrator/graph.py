@@ -256,6 +256,31 @@ def _llm_service(messages: Any, role: Optional[str] = None, args: Optional[Dict[
     options = dict(args or {})
     temperature = float(options.get("temperature", 0.0) or 0.0)
     model = get_model_for_role(role_name, temperature=temperature)
+
+    # Observability: each LLM request gets its own span with token usage and
+    # model name attached.
+    try:
+        from observability import record_token_usage, resolve_model_name, start_span
+    except Exception:  # noqa: BLE001
+        start_span = None  # type: ignore[assignment]
+        record_token_usage = None  # type: ignore[assignment]
+        resolve_model_name = None  # type: ignore[assignment]
+
+    model_name = resolve_model_name(role_name, model) if resolve_model_name else None
+    if start_span is not None:
+        with start_span(
+            "llm.request",
+            kind="client",
+            attributes={
+                "llm.role": role_name,
+                "llm.model": model_name,
+                "llm.request.temperature": temperature,
+            },
+        ) as span:
+            response = model.invoke(list(messages or []))
+            if record_token_usage is not None:
+                record_token_usage(span, response, model=model_name)
+            return str(getattr(response, "content", response))
     response = model.invoke(list(messages or []))
     return str(getattr(response, "content", response))
 

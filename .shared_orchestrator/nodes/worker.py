@@ -212,6 +212,9 @@ def code_writer_node_exec(
     if not task_id:
         return {"logs": state.get("logs", []) + ["No active task for code_writer."]}
 
+    import time as _time
+
+    _worker_started_at = _time.perf_counter()
     attempts = state.get("attempt_count", 0) + 1
     task_spec = state.get("current_task", {})
     ws_path = Path(state["workspace_path"])
@@ -284,6 +287,16 @@ def code_writer_node_exec(
             collected_outputs: List[str] = []
             effective_project_dir = ws.worktree_path.resolve()
 
+            # Observability accumulators for this worker agent execution.
+            worker_command_count = 0
+            worker_input_tokens = 0
+            worker_output_tokens = 0
+            worker_total_tokens = 0
+            try:
+                from observability import extract_token_usage as _extract_usage
+            except Exception:  # noqa: BLE001
+                _extract_usage = None  # type: ignore[assignment]
+
             for step in range(max_iterations):
                 try:
                     resp = agent.invoke(messages)
@@ -292,6 +305,12 @@ def code_writer_node_exec(
                     logs.append(f"[Worker Agent] {err_msg}")
                     collected_outputs.append(err_msg)
                     break
+
+                if _extract_usage is not None:
+                    _usage = _extract_usage(resp)
+                    worker_input_tokens += _usage.get("input_tokens", 0)
+                    worker_output_tokens += _usage.get("output_tokens", 0)
+                    worker_total_tokens += _usage.get("total_tokens", 0)
 
                 resp_text = str(resp.content).strip() if resp.content else ""
                 if resp_text:
@@ -343,6 +362,9 @@ def code_writer_node_exec(
                     tc_name = tc.get("name", "")
                     tc_args = dict(tc.get("args", {}))
                     tc_id = tc.get("id", f"call_{step}_{tc_name}")
+
+                    if tc_name in ("execute_command", "run_command", "bash"):
+                        worker_command_count += 1
 
                     tool_result = execute_worker_tool(
                         tool_name=tc_name,
@@ -404,11 +426,40 @@ def code_writer_node_exec(
     )
     current_diff = diff_res.stdout.strip()
 
+    diff_line_count = len(current_diff.splitlines()) if current_diff else 0
+    worker_duration_ms = (_time.perf_counter() - _worker_started_at) * 1000.0
+
     if telemetry:
         telemetry.log_worker(
             f"Attempt {attempts} completed for '{task_id}'. Validation output:\n{val_output[:300]}"
             + (f"\nDiff:\n{current_diff}" if current_diff else "\nNo git diff produced.")
         )
+        # Structured observability event: tokens, model, command count, diff
+        # lines and span duration for this worker agent execution.
+        try:
+            from observability import resolve_model_name as _resolve_model_name
+
+            _worker_model = _resolve_model_name("coder")
+        except Exception:  # noqa: BLE001
+            _worker_model = None
+        try:
+            telemetry.log_agent_event(
+                agent="code_writer",
+                stream="worker",
+                thread_id=state.get("thread_id"),
+                span_id=state.get("span_id"),
+                conversation_id=state.get("conversation_id"),
+                model=_worker_model,
+                input_tokens=worker_input_tokens or None,
+                output_tokens=worker_output_tokens or None,
+                total_tokens=worker_total_tokens or None,
+                command_count=worker_command_count,
+                diff_lines=diff_line_count,
+                duration_ms=worker_duration_ms,
+                extra={"task_id": task_id, "attempt": attempts},
+            )
+        except Exception:  # noqa: BLE001
+            pass
         emitted_discoveries = parse_structured_memories_from_logs(val_output)
         for disc in emitted_discoveries:
             payload = disc.to_dict()

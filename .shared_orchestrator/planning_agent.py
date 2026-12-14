@@ -980,6 +980,8 @@ class PlanningAgent:
         tools: List[Any],
         tool_map: Dict[str, Any],
         output_fn: Callable[[str], None],
+        *,
+        conversation_id: Optional[str] = None,
     ) -> str:
         model = self.agent_model or get_model_for_role("planner", temperature=0.0)
         bound = model.bind_tools(tools) if hasattr(model, "bind_tools") else model
@@ -989,9 +991,38 @@ class PlanningAgent:
         except ValueError:
             max_steps = 25
 
+        try:
+            from observability import (
+                record_token_usage as _record_usage,
+                resolve_model_name as _resolve_model_name,
+                start_span as _start_span,
+            )
+        except Exception:  # noqa: BLE001
+            _start_span = None  # type: ignore[assignment]
+            _record_usage = None  # type: ignore[assignment]
+            _resolve_model_name = None  # type: ignore[assignment]
+
+        _planner_model = _resolve_model_name("planner", model) if _resolve_model_name else None
+
         final_texts: List[str] = []
         for step in range(max_steps):
-            resp = bound.invoke(messages)
+            # Each LLM request gets its own span under the conversation.
+            if _start_span is not None:
+                with _start_span(
+                    "llm.request",
+                    kind="client",
+                    attributes={
+                        "llm.role": "planner",
+                        "llm.model": _planner_model,
+                        "agent.conversation_id": conversation_id,
+                        "llm.request.step": step,
+                    },
+                ) as _span:
+                    resp = bound.invoke(messages)
+                    if _record_usage is not None:
+                        _record_usage(_span, resp, model=_planner_model)
+            else:
+                resp = bound.invoke(messages)
             if not isinstance(resp, AIMessage):
                 resp = AIMessage(content=str(getattr(resp, "content", resp)))
 
@@ -1077,16 +1108,96 @@ class PlanningAgent:
 
         queued_first = (initial_intent or "").strip()
 
+        # Observability: one conversation_id for the whole human<->agent
+        # interaction, with child spans for each LLM request and each segment
+        # waiting for human input.
+        try:
+            from observability import new_conversation_id as _new_conversation_id, start_span as _start_span
+        except Exception:  # noqa: BLE001
+            _new_conversation_id = None  # type: ignore[assignment]
+            _start_span = None  # type: ignore[assignment]
+
+        conversation_id = (
+            _new_conversation_id(f"planning-{proj_id}") if _new_conversation_id else None
+        )
+
+        import contextlib as _contextlib
+
+        _conv_ctx = (
+            _start_span(
+                "conversation.planning",
+                attributes={
+                    "agent.conversation_id": conversation_id,
+                    "conversation.project_id": proj_id,
+                    "conversation.plan_id": plan_id,
+                },
+            )
+            if _start_span is not None
+            else _contextlib.nullcontext(None)
+        )
+
+        with _conv_ctx:
+            return self._run_interactive_planning_loop(
+                project=project,
+                plan_id=plan_id,
+                proj_id=proj_id,
+                session=session,
+                tools=tools,
+                tool_map=tool_map,
+                messages=messages,
+                queued_first=queued_first,
+                input_fn=input_fn,
+                output_fn=output_fn,
+                conversation_id=conversation_id,
+            )
+
+    def _run_interactive_planning_loop(
+        self,
+        *,
+        project: Dict[str, Any],
+        plan_id: str,
+        proj_id: str,
+        session: PlanningSessionResult,
+        tools: List[Any],
+        tool_map: Dict[str, Any],
+        messages: List[Any],
+        queued_first: str,
+        input_fn: Callable[[str], str],
+        output_fn: Callable[[str], None],
+        conversation_id: Optional[str],
+    ) -> PlanningSessionResult:
+        """Inner planning loop, separated so the conversation span wraps it."""
+        try:
+            from observability import start_span as _start_span
+        except Exception:  # noqa: BLE001
+            _start_span = None  # type: ignore[assignment]
+
+        import contextlib as _contextlib
+
         while True:
             if queued_first:
                 user_input = queued_first
                 queued_first = ""
             else:
-                try:
-                    user_input = input_fn(f"\nPlanning [{project['name']}] > ").strip()
-                except (EOFError, KeyboardInterrupt):
-                    output_fn("\nLeaving interactive planning.")
-                    break
+                # Human-wait segment span: captures how long the agent blocked
+                # waiting for the next human message in this conversation.
+                _wait_ctx = (
+                    _start_span(
+                        "human.wait",
+                        attributes={
+                            "agent.conversation_id": conversation_id,
+                            "human.wait.kind": "planning_input",
+                        },
+                    )
+                    if _start_span is not None
+                    else _contextlib.nullcontext(None)
+                )
+                with _wait_ctx:
+                    try:
+                        user_input = input_fn(f"\nPlanning [{project['name']}] > ").strip()
+                    except (EOFError, KeyboardInterrupt):
+                        output_fn("\nLeaving interactive planning.")
+                        break
 
             if not user_input:
                 if session.turns > 0:
@@ -1132,7 +1243,13 @@ class PlanningAgent:
                         f"User request: {user_input}"
                     )
                     messages.append(HumanMessage(content=state_snapshot))
-                    reply = self._run_llm_turn(messages, tools, tool_map, output_fn)
+                    reply = self._run_llm_turn(
+                        messages,
+                        tools,
+                        tool_map,
+                        output_fn,
+                        conversation_id=conversation_id,
+                    )
                     output_fn(f"\n🤖 {reply}")
                 except Exception as exc:
                     output_fn(f"\n⚠️ Planner LLM error ({exc}); falling back to direct SQLite handler.")

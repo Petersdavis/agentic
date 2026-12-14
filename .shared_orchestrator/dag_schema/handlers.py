@@ -406,7 +406,30 @@ def handle_human_review(invocation: NodeInvocation) -> NodeResult:
             logs=(f"[human_review:{invocation.node_id}] auto-approved (non-interactive)",),
         )
 
-    response = interrupt(report)
+    # Human-wait segment span: captures how long the graph blocked at this
+    # interrupt waiting for the human decision.
+    try:
+        from observability import start_span as _start_span
+    except Exception:  # noqa: BLE001
+        _start_span = None  # type: ignore[assignment]
+
+    import contextlib as _contextlib
+
+    _wait_ctx = (
+        _start_span(
+            "human.wait",
+            attributes={
+                "agent.conversation_id": invocation.state_value("conversation_id"),
+                "agent.thread_id": invocation.state_value("thread_id"),
+                "human.wait.kind": "human_review_interrupt",
+                "human_review.node_id": invocation.node_id,
+            },
+        )
+        if _start_span is not None
+        else _contextlib.nullcontext(None)
+    )
+    with _wait_ctx:
+        response = interrupt(report)
     text = str(response).strip()
     approved = text.lower() in ("", "accept", "yes", "y", "ok", "proceed", "1")
     return NodeResult(

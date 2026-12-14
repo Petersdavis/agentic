@@ -283,22 +283,59 @@ class DagCompiler:
             )
             services = dict(self.services)
             services["node_context"] = node_context
+
+            # Observability: wrap every node/agent execution in an OTel span so
+            # it gets a span_id and span timing.  ``start_span`` is a no-op when
+            # tracing is disabled, so this is safe in offline/test runs.
+            thread_id = state.get("thread_id") if isinstance(state, Mapping) else None
+            conversation_id = state.get("conversation_id") if isinstance(state, Mapping) else None
+            span_attrs: Dict[str, Any] = {
+                "agent.name": node.id,
+                "agent.kind": node.kind,
+                "agent.verb": node.verb or "",
+                "agent.thread_id": thread_id,
+                "agent.conversation_id": conversation_id,
+            }
             try:
-                result = self.contract.execute(effective_node, state, services=services)
-            except NodeExecutionError as exc:
-                # LangGraph control-flow exceptions (interrupts, graph
-                # bubbles) must propagate untouched so the runtime can pause
-                # and resume the graph; the contract wraps them in
-                # NodeExecutionError, so unwrap and re-raise the original.
-                cause = exc.__cause__
-                if cause is not None and _is_graph_bubble_up(cause):
-                    raise cause
-                raise
-            update = dict(result.update)
-            if result.logs:
-                existing = list(state.get("logs") or [])
-                update["logs"] = existing + list(result.logs)
-            return update
+                from observability import current_span_id, start_span
+            except Exception:  # noqa: BLE001
+                start_span = None  # type: ignore[assignment]
+                current_span_id = None  # type: ignore[assignment]
+
+            if start_span is not None:
+                span_ctx = start_span(f"agent.{node.id}", attributes=span_attrs)
+            else:
+                import contextlib as _contextlib
+
+                span_ctx = _contextlib.nullcontext(None)
+
+            with span_ctx as span:
+                if span is not None and current_span_id is not None:
+                    span_id = current_span_id()
+                    if span_id:
+                        services["span_id"] = span_id
+                try:
+                    result = self.contract.execute(effective_node, state, services=services)
+                except NodeExecutionError as exc:
+                    # LangGraph control-flow exceptions (interrupts, graph
+                    # bubbles) must propagate untouched so the runtime can pause
+                    # and resume the graph; the contract wraps them in
+                    # NodeExecutionError, so unwrap and re-raise the original.
+                    cause = exc.__cause__
+                    if cause is not None and _is_graph_bubble_up(cause):
+                        raise cause
+                    raise
+                update = dict(result.update)
+                if result.logs:
+                    existing = list(state.get("logs") or [])
+                    update["logs"] = existing + list(result.logs)
+                # Propagate the span_id into state so downstream logs can
+                # correlate with this agent's span.
+                if span is not None and current_span_id is not None:
+                    span_id = current_span_id()
+                    if span_id:
+                        update.setdefault("span_id", span_id)
+                return update
 
         _node_fn.__name__ = f"node_{node.id}"
         _node_fn.__doc__ = f"Compiled node {node.id!r} ({node.kind})."

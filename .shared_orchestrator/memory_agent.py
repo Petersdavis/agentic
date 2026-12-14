@@ -155,8 +155,44 @@ class MinimalContextMemoryAgent:
         try:
             sys_prompt = load_role_prompt("memory")
             model = get_model_for_role("memory", temperature=0.0)
-            resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
+            try:
+                from observability import (
+                    record_token_usage as _record_usage,
+                    resolve_model_name as _resolve_model_name,
+                    start_span as _start_span,
+                )
+            except Exception:  # noqa: BLE001
+                _start_span = None  # type: ignore[assignment]
+                _record_usage = None  # type: ignore[assignment]
+                _resolve_model_name = None  # type: ignore[assignment]
+
+            _memory_model = _resolve_model_name("memory", model) if _resolve_model_name else None
+            if _start_span is not None:
+                with _start_span(
+                    "llm.request",
+                    kind="client",
+                    attributes={
+                        "llm.role": "memory",
+                        "llm.model": _memory_model,
+                    },
+                ) as _span:
+                    resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
+                    if _record_usage is not None:
+                        _record_usage(_span, resp, model=_memory_model)
+            else:
+                resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
             raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+            try:
+                from observability import log_agent_event as _log_agent_event
+
+                _log_agent_event(
+                    agent="memory",
+                    stream="memory",
+                    model=_memory_model,
+                    response=resp,
+                )
+            except Exception:  # noqa: BLE001
+                pass
             return self.parse_decision(raw_text, candidate, neighbors)
         except Exception:
             return None

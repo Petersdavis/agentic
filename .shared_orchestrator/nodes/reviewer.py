@@ -105,9 +105,51 @@ def reviewer_node_exec(
                         "- **SUMMARY:** Brief evaluation of the diff.\n"
                         "- **FEEDBACK:** (If REJECTED) Actionable list of specific fixes required before re-attempting."
                     )
-                resp = model.invoke([("system", effective_system_prompt), ("human", eval_prompt)])
+                try:
+                    from observability import (
+                        record_token_usage as _record_usage,
+                        resolve_model_name as _resolve_model_name,
+                        start_span as _start_span,
+                    )
+                except Exception:  # noqa: BLE001
+                    _start_span = None  # type: ignore[assignment]
+                    _record_usage = None  # type: ignore[assignment]
+                    _resolve_model_name = None  # type: ignore[assignment]
+
+                _reviewer_model = _resolve_model_name("reviewer", model) if _resolve_model_name else None
+                if _start_span is not None:
+                    with _start_span(
+                        "llm.request",
+                        kind="client",
+                        attributes={
+                            "llm.role": "reviewer",
+                            "llm.model": _reviewer_model,
+                            "agent.thread_id": state.get("thread_id"),
+                            "agent.conversation_id": state.get("conversation_id"),
+                        },
+                    ) as _span:
+                        resp = model.invoke([("system", effective_system_prompt), ("human", eval_prompt)])
+                        if _record_usage is not None:
+                            _record_usage(_span, resp, model=_reviewer_model)
+                else:
+                    resp = model.invoke([("system", effective_system_prompt), ("human", eval_prompt)])
                 resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
                 logs.append(f"[Reviewer LLM] Evaluation:\n{resp_text}")
+                try:
+                    from observability import log_agent_event as _log_agent_event
+
+                    _log_agent_event(
+                        agent="reviewer",
+                        stream="orchestrator",
+                        thread_id=state.get("thread_id"),
+                        span_id=state.get("span_id"),
+                        conversation_id=state.get("conversation_id"),
+                        model=_reviewer_model,
+                        response=resp,
+                        extra={"task_id": task_id},
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
 
                 is_rejected = bool(re.search(r"STATUS:\s*\[?REJECTED\]?", resp_text, re.IGNORECASE))
                 is_approved = bool(re.search(r"STATUS:\s*\[?APPROVED\]?", resp_text, re.IGNORECASE))

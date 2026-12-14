@@ -11,7 +11,19 @@ from __future__ import annotations
 import datetime
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
+
+try:
+    from observability import current_span_id, current_trace_id, set_span_attributes
+except Exception:  # noqa: BLE001 - observability is optional
+    def current_span_id() -> Optional[str]:  # type: ignore[misc]
+        return None
+
+    def current_trace_id() -> Optional[str]:  # type: ignore[misc]
+        return None
+
+    def set_span_attributes(span: Any, attributes: Dict[str, Any]) -> None:  # type: ignore[misc]
+        return None
 
 
 class TelemetryLogger:
@@ -68,6 +80,86 @@ class TelemetryLogger:
         if stderr:
             details.append(f"STDERR:\n{stderr.strip()}")
         self._append(self.container_log, "CONTAINER", "\n".join(details))
+
+    def log_agent_event(
+        self,
+        *,
+        agent: str,
+        stream: str = "orchestrator",
+        thread_id: Optional[str] = None,
+        span_id: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+        model: Optional[str] = None,
+        input_tokens: Optional[int] = None,
+        output_tokens: Optional[int] = None,
+        total_tokens: Optional[int] = None,
+        command_count: Optional[int] = None,
+        diff_lines: Optional[int] = None,
+        duration_ms: Optional[float] = None,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Log a structured agent execution event with observability fields.
+
+        Emits a single-line key=value record to the appropriate stream log and
+        mirrors the same fields onto the currently active OTel span (if any).
+        """
+        resolved_span = span_id or current_span_id()
+        resolved_trace = current_trace_id()
+        fields: Dict[str, Any] = {
+            "agent": agent,
+            "thread_id": thread_id,
+            "span_id": resolved_span,
+            "trace_id": resolved_trace,
+            "conversation_id": conversation_id,
+            "model": model,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": total_tokens,
+            "command_count": command_count,
+            "diff_lines": diff_lines,
+            "duration_ms": round(duration_ms, 2) if duration_ms is not None else None,
+        }
+        if extra:
+            fields.update(extra)
+        rendered = " ".join(
+            f"{key}={value}" for key, value in fields.items() if value is not None
+        )
+        tag = f"AGENT:{agent.upper()}"
+        target = {
+            "worker": self.worker_log,
+            "memory": self.memory_log,
+            "container": self.container_log,
+        }.get(stream, self.orchestrator_log)
+        self._append(target, tag, rendered)
+
+        # Mirror onto the active OTel span for Tempo/Grafana correlation.
+        try:
+            from opentelemetry import trace as _otel_trace
+
+            span = _otel_trace.get_current_span()
+            if span is not None and getattr(span, "is_recording", lambda: False)():
+                attrs: Dict[str, Any] = {}
+                if thread_id:
+                    attrs["agent.thread_id"] = thread_id
+                if conversation_id:
+                    attrs["agent.conversation_id"] = conversation_id
+                if model:
+                    attrs["llm.model"] = model
+                if input_tokens is not None:
+                    attrs["llm.usage.input_tokens"] = input_tokens
+                if output_tokens is not None:
+                    attrs["llm.usage.output_tokens"] = output_tokens
+                if total_tokens is not None:
+                    attrs["llm.usage.total_tokens"] = total_tokens
+                if command_count is not None:
+                    attrs["agent.command_count"] = command_count
+                if diff_lines is not None:
+                    attrs["agent.diff_lines"] = diff_lines
+                if duration_ms is not None:
+                    attrs["agent.duration_ms"] = round(duration_ms, 2)
+                set_span_attributes(span, attrs)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 _GLOBAL_TELEMETRY: Optional[TelemetryLogger] = None

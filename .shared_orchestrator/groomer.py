@@ -162,8 +162,49 @@ def groomer_node_exec(
                 "Provide your human-readable review report following the required format, followed by the ```json ... ``` proposal block."
             )
 
-            resp = model.invoke([("system", system_prompt), ("human", user_prompt)])
+            try:
+                from observability import (
+                    record_token_usage as _record_usage,
+                    resolve_model_name as _resolve_model_name,
+                    start_span as _start_span,
+                )
+            except Exception:  # noqa: BLE001
+                _start_span = None  # type: ignore[assignment]
+                _record_usage = None  # type: ignore[assignment]
+                _resolve_model_name = None  # type: ignore[assignment]
+
+            _groomer_model = _resolve_model_name("groomer", model) if _resolve_model_name else None
+            if _start_span is not None:
+                with _start_span(
+                    "llm.request",
+                    kind="client",
+                    attributes={
+                        "llm.role": "groomer",
+                        "llm.model": _groomer_model,
+                        "agent.thread_id": state.get("thread_id"),
+                        "agent.conversation_id": state.get("conversation_id"),
+                    },
+                ) as _span:
+                    resp = model.invoke([("system", system_prompt), ("human", user_prompt)])
+                    if _record_usage is not None:
+                        _record_usage(_span, resp, model=_groomer_model)
+            else:
+                resp = model.invoke([("system", system_prompt), ("human", user_prompt)])
             resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+            try:
+                from observability import log_agent_event as _log_agent_event
+
+                _log_agent_event(
+                    agent="groomer",
+                    stream="orchestrator",
+                    thread_id=state.get("thread_id"),
+                    span_id=state.get("span_id"),
+                    conversation_id=state.get("conversation_id"),
+                    model=_groomer_model,
+                    response=resp,
+                )
+            except Exception:  # noqa: BLE001
+                pass
 
             parsed_json = extract_json_block(resp_text)
             if parsed_json and isinstance(parsed_json, dict):

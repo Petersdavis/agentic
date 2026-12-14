@@ -30,3 +30,7 @@ class AgentState(TypedDict, total=False):
     suggested_skills: List[str]
     logs: List[str]
     messages: List[Any]
+    # Observability correlation identifiers
+    thread_id: str
+    span_id: str
+    conversation_id: str

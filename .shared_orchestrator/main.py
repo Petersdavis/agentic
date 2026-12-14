@@ -22,6 +22,12 @@ if str(_orchestrator_dir) not in sys.path:
 from config import config
 from graph import create_orchestrator_graph
 from langgraph.types import Command
+from observability import (
+    init_tracing,
+    new_conversation_id,
+    new_thread_id,
+    start_span,
+)
 from planning_agent import PlanningAgent
 from project_registry import (
     ProjectRegistry,
@@ -259,6 +265,7 @@ def run_cli(
 
     logs_dir = repo_root / "plan" / "logs"
     init_telemetry(logs_dir)
+    init_tracing()
 
     image_name = args.image
     if image_name == "agentic-pdm:latest":
@@ -297,8 +304,17 @@ def run_cli(
 
     output_fn("\n🚀 Streaming LangGraph workflow execution...\n")
     final_state: Dict[str, Any] = {"logs": []}
-    thread_cfg = {"configurable": {"thread_id": f"orchestrator-{selected_project['id']}"}}
-    stream_input: Any = {"logs": []}
+    # Unique thread_id per CLI execution so each run is a distinct trace.
+    thread_id = new_thread_id(selected_project["id"])
+    conversation_id = new_conversation_id(f"orchestrator-{selected_project['id']}")
+    thread_cfg = {"configurable": {"thread_id": thread_id}}
+    stream_input: Any = {
+        "logs": [],
+        "thread_id": thread_id,
+        "conversation_id": conversation_id,
+    }
+    output_fn(f"🧵 Thread ID       : {thread_id}")
+    output_fn(f"💬 Conversation ID : {conversation_id}")
 
     try:
         while True:
@@ -312,14 +328,24 @@ def run_cli(
                     output_fn(
                         "Options: Press [Enter] or type 'accept' to proceed, or provide natural language instructions/decisions:"
                     )
-                    try:
-                        user_res = input_fn("👉 Human Decision / Feedback: ").strip()
-                    except KeyboardInterrupt:
-                        output_fn("\n🛑 Aborted by user.")
-                        sys.exit(0)
-                    except EOFError:
-                        output_fn("\n🛑 End of input received. Aborting.")
-                        sys.exit(0)
+                    # Human-wait segment span: captures how long the agent
+                    # blocked waiting for human input within this conversation.
+                    with start_span(
+                        "human.wait",
+                        attributes={
+                            "agent.conversation_id": conversation_id,
+                            "agent.thread_id": thread_id,
+                            "human.wait.kind": "orchestrator_interrupt",
+                        },
+                    ):
+                        try:
+                            user_res = input_fn("👉 Human Decision / Feedback: ").strip()
+                        except KeyboardInterrupt:
+                            output_fn("\n🛑 Aborted by user.")
+                            sys.exit(0)
+                        except EOFError:
+                            output_fn("\n🛑 End of input received. Aborting.")
+                            sys.exit(0)
                     stream_input = Command(resume=user_res if user_res else "accept")
                     break
 
