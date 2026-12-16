@@ -18,7 +18,7 @@ graph:
   id: orchestrator
   name: Agentic Orchestrator
   description: >-
-    Groom the backlog, plan the next task, write code in an ephemeral
+    Pull tasks from the backlog, plan the next task, write code in an ephemeral
     worktree, curate memories, then review and either merge or retry.
   version: "1.1.0"
   owner: orchestrator
@@ -29,68 +29,28 @@ graph:
   metadata:
     source: .shared_orchestrator/graph.py
     migrated_from: create_orchestrator_graph
-    # The orchestrator intentionally contains bounded loops:
-    #   human_review -> groomer (revise proposal)
-    #   reviewer -> code_writer (retry, capped by the 3-attempt circuit breaker)
-    #   reviewer -> planner (next task)
     # Declaring this keeps cycle detection as a warning instead of an error.
     allow_cycles: true
 
-entrypoint: groomer
+entrypoint: task_delegator
 
 terminal_states:
   - __end__
 
 nodes:
   # ---------------------------------------------------------------------
-  # Backlog grooming (custom node: LLM + plan-store side effects)
-  # ---------------------------------------------------------------------
-  - id: groomer
-    custom: groomer
-    label: Backlog Groomer
-    description: >-
-      Pre-flight backlog review: proposes decompositions, flags missing
-      credentials and sanity issues, and writes a grooming report.
-    args:
-      plan_id: "${plan_id}"
-    context:
-      - file: .shared_orchestrator/roles/groomer.md
-        role: system_prompt
-      - state_key: target_task_ids
-        role: context
-        optional: true
-    retry:
-      max_attempts: 1
-    timeout:
-      seconds: 600
-
-  # ---------------------------------------------------------------------
-  # Human-in-the-loop approval of the grooming proposal (generic verb)
-  # ---------------------------------------------------------------------
-  - id: human_review
-    verb: human_review
-    label: Human Review
-    description: Pause the graph and ask the operator to accept or revise the grooming proposal.
-    args:
-      report_state_key: grooming_report
-      approve_state_key: groomer_approved
-    timeout:
-      seconds: 86400
-      on_timeout: rejected
-
-  # ---------------------------------------------------------------------
   # Task selection / workspace provisioning (custom node)
   # ---------------------------------------------------------------------
-  - id: planner
-    custom: planner
-    label: Planner
+  - id: task_delegator
+    custom: task_delegator
+    label: Task Delegator
     description: >-
       Select the next pending unblocked task, provision an ephemeral git
-      worktree, retrieve memories and infer skills.
+      worktree, and infer skills before delegating execution.
     args:
       plan_id: "${plan_id}"
     context:
-      - file: .shared_orchestrator/roles/arch-planner.md
+      - file: .shared_orchestrator/roles/delegator.md
         role: system_prompt
       - file: .shared_orchestrator/roles/skills/sqlite.md
         role: skill
@@ -155,6 +115,7 @@ nodes:
       output_state_key: memory_curation
       curate_memories: true
       source_state_key: validation_output
+      inject_memories: false
       state_inputs:
         - validation_output
     context:
@@ -162,6 +123,48 @@ nodes:
         role: system_prompt
       - state_key: validation_output
         role: context
+        optional: true
+    retry:
+      max_attempts: 1
+    timeout:
+      seconds: 300
+
+  # ---------------------------------------------------------------------
+  # Post-merge memory summary (generic verb)
+  #
+  # Runs only after the reviewer approves and merges the task branch.  The
+  # reviewer writes the merged diff, changed files, and merge commit SHA into
+  # state; this node turns that into a durable memory summary.
+  # ---------------------------------------------------------------------
+  - id: memory_post_merge
+    verb: llm_prompt
+    label: Post-Merge Memory Summary
+    description: Summarize the merged diff, changed files, and commit SHA into project memory.
+    args:
+      role: memory
+      output_state_key: memory_summary
+      curate_memories: true
+      source_state_key: merged_diff
+      inject_memories: false
+      state_inputs:
+        - merged_diff
+        - merged_files
+        - merge_commit_sha
+        - current_task
+    context:
+      - file: .shared_orchestrator/roles/memory-curator.md
+        role: system_prompt
+      - state_key: merged_diff
+        role: diff
+        optional: true
+      - state_key: merged_files
+        role: context
+        optional: true
+      - state_key: merge_commit_sha
+        role: context
+        optional: true
+      - state_key: current_task
+        role: task
         optional: true
     retry:
       max_attempts: 1
@@ -199,12 +202,12 @@ nodes:
 # Unconditional edges
 # -------------------------------------------------------------------------
 edges:
-  - from: groomer
-    to: human_review
   - from: code_writer
     to: memory_agent
   - from: memory_agent
     to: reviewer
+  - from: memory_post_merge
+    to: task_delegator
 
 # -------------------------------------------------------------------------
 # Conditional transitions
@@ -214,26 +217,20 @@ edges:
 #   * small expression strings    -> `condition: "review_status == 'APPROVED'"`
 # -------------------------------------------------------------------------
 conditionals:
-  # should_continue_groomer_review()
-  - from: human_review
-    condition: groomer_approved
-    routes:
-      approved: planner
-      rejected: groomer
-
-  # should_continue_planner()
-  - from: planner
+  # should_continue_task_delegator()
+  - from: task_delegator
     condition: plan_exhausted
     routes:
       exhausted: __end__
       has_task: code_writer
 
   # should_continue_reviewer()
-  #   APPROVED -> planner, REJECTED -> code_writer, anything else (BLOCKED) -> END
+  #   APPROVED -> memory_post_merge -> planner,
+  #   REJECTED -> code_writer, anything else (BLOCKED) -> END
   - from: reviewer
     condition: review_outcome
     routes:
-      approved: planner
+      approved: memory_post_merge
       rejected: code_writer
       blocked: __end__
     default: __end__
@@ -247,45 +244,31 @@ layout:
     y: 0
     zoom: 1.0
   groups:
-    grooming:
-      label: Backlog grooming
-      color: "#f5c542"
     execution:
       label: Task execution
       color: "#4c9aff"
   nodes:
-    groomer:
+    task_delegator:
       x: 80
-      y: 120
-      group: grooming
-    human_review:
-      x: 320
-      y: 120
-      group: grooming
-    planner:
-      x: 560
       y: 120
       group: execution
     code_writer:
-      x: 800
+      x: 320
       y: 120
       group: execution
     memory_agent:
-      x: 1040
+      x: 560
       y: 120
       group: execution
     reviewer:
-      x: 1280
+      x: 800
+      y: 120
+      group: execution
+    memory_post_merge:
+      x: 1040
       y: 120
       group: execution
   edges:
-    - from: groomer
-      to: human_review
-      style: solid
-    - from: human_review
-      to: groomer
-      style: dashed
-      color: "#d9534f"
     - from: reviewer
       to: code_writer
       style: dashed

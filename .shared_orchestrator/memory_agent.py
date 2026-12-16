@@ -137,6 +137,68 @@ class MinimalContextMemoryAgent:
         self.duplicate_threshold = duplicate_threshold
         self.decision_fn = decision_fn
 
+    def wrap_prompt(
+        self,
+        prompt: str,
+        *,
+        node_id: str = "",
+        role: str = "agent",
+        state: Optional[Dict[str, Any]] = None,
+        project: str = "default",
+    ) -> str:
+        """Return ``[system prompt + memories + request]`` for any agent node.
+
+        The memory agent is the single prompt-enrichment boundary for the
+        orchestrator.  It receives the node's fully rendered prompt, retrieves
+        task-relevant memories for the active project, and returns a stable
+        envelope that keeps the original system instructions first, the
+        retrieved memories second, and the node request last.
+        """
+        rendered = str(prompt or "").strip()
+        if not rendered:
+            return rendered
+
+        state = dict(state or {})
+        task_spec = state.get("current_task") or {}
+        memories: List[Dict[str, Any]] = []
+        try:
+            if task_spec:
+                memories = self.memory.retrieve_for_task(
+                    task_spec,
+                    project=str(project or "default"),
+                    top_k=self.top_k,
+                )
+            elif state.get("memory_context"):
+                memories = list(state.get("retrieved_memories") or [])
+        except Exception:  # noqa: BLE001 - prompt wrapping is best effort
+            memories = list(state.get("retrieved_memories") or [])
+
+        memory_block = ""
+        if memories:
+            try:
+                from memory import format_memories_for_prompt
+
+                memory_block = format_memories_for_prompt(memories)
+            except Exception:  # noqa: BLE001
+                memory_block = "\n".join(
+                    f"- [{str(m.get('category', 'discovery')).upper()}] "
+                    f"{str(m.get('summary') or m.get('content') or '').strip()}"
+                    for m in memories
+                )
+        elif state.get("memory_context"):
+            memory_block = str(state.get("memory_context") or "").strip()
+
+        sections = [
+            "## SYSTEM PROMPT",
+            rendered,
+            "## RETRIEVED MEMORIES",
+            memory_block or "No relevant project memories were retrieved.",
+            "## REQUEST",
+            f"Node: {node_id or 'unknown'}\nRole: {role or 'agent'}\n"
+            "Execute the node request using the system prompt and memories above.",
+        ]
+        return "\n\n".join(sections)
+
     def _decide_with_llm(
         self,
         candidate: CandidateMemory,
@@ -156,7 +218,7 @@ class MinimalContextMemoryAgent:
             sys_prompt = load_role_prompt("memory")
             model = get_model_for_role("memory", temperature=0.0)
             try:
-                from observability import (
+                from telemetry import (
                     record_token_usage as _record_usage,
                     resolve_model_name as _resolve_model_name,
                     start_span as _start_span,
@@ -183,7 +245,7 @@ class MinimalContextMemoryAgent:
                 resp = model.invoke([("system", sys_prompt), ("human", minimal_prompt)])
             raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
             try:
-                from observability import log_agent_event as _log_agent_event
+                from telemetry import log_agent_event as _log_agent_event
 
                 _log_agent_event(
                     agent="memory",

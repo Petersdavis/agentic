@@ -1,4 +1,4 @@
-"""Planner node execution logic."""
+"""Task delegator node execution logic."""
 
 from __future__ import annotations
 
@@ -8,31 +8,27 @@ from typing import Any, Dict, List, Optional
 try:
     from memory import format_memories_for_prompt
     from plan_manager import (
-        apply_proposed_plan,
         load_plan_data,
         read_task_spec,
         update_task_scratch_notes,
         update_task_status,
-        validate_and_repair_dependencies,
     )
     from skills import format_skill_suggestions_log, suggest_skills_for_task
     from state import AgentState
 except ImportError:
     from ..memory import format_memories_for_prompt
     from ..plan_manager import (
-        apply_proposed_plan,
         load_plan_data,
         read_task_spec,
         update_task_scratch_notes,
         update_task_status,
-        validate_and_repair_dependencies,
     )
     from ..skills import format_skill_suggestions_log, suggest_skills_for_task
     from ..state import AgentState
 from workspace import WorkspaceManager
 
 
-def planner_node_exec(
+def delegator_node_exec(
     state: AgentState,
     plan_id: str,
     workspace_manager: WorkspaceManager,
@@ -45,48 +41,10 @@ def planner_node_exec(
     initial_data = load_plan_data(plan_id, store=store)
     if initial_data is None:
         raise FileNotFoundError(
-            f"No plan '{plan_id}' found in SQLite store. Planner must initialize the plan."
+            f"No plan '{plan_id}' found in SQLite store. Task delegator must initialize the plan."
         )
 
     target_task_ids: List[str] = list(state.get("target_task_ids") or [])
-
-    # Apply approved proposed plan if present
-    proposed_plan = state.get("proposed_plan")
-    if proposed_plan and not proposed_plan.get("applied"):
-        expanded = apply_proposed_plan(plan_id, proposed_plan, store=store)
-        if target_task_ids and expanded:
-            expanded_targets: List[str] = []
-            for tid in target_task_ids:
-                expanded_targets.extend(expanded.get(tid, [tid]))
-            target_task_ids = expanded_targets
-
-    # Validate/repair the dependency graph handed off from the groomer.
-    repair_report = validate_and_repair_dependencies(plan_id, store=store)
-    repair_logs: list[str] = []
-    if repair_report.get("repaired"):
-        if repair_report["duplicates_removed"]:
-            repair_logs.append(
-                f"[Planner] Removed duplicate task ids: {repair_report['duplicates_removed']}"
-            )
-        if repair_report["self_deps_removed"]:
-            repair_logs.append(
-                f"[Planner] Removed self-dependencies: {repair_report['self_deps_removed']}"
-            )
-        for r in repair_report["deps_remapped"]:
-            repair_logs.append(
-                f"[Planner] Remapped dependency '{r['from']}' -> '{r['to']}' for task '{r['task']}'."
-            )
-        for r in repair_report["deps_dropped"]:
-            repair_logs.append(
-                f"[Planner] Dropped unresolvable dependency '{r['dep']}' on task '{r['task']}'."
-            )
-        for r in repair_report["cycles_broken"]:
-            repair_logs.append(
-                f"[Planner] Broke dependency cycle: '{r['task']}' -> '{r['dep']}'."
-            )
-        if telemetry:
-            for line in repair_logs:
-                telemetry.log_orchestrator(line)
 
     data = load_plan_data(plan_id, store=store) or {"tasks": []}
     tasks = data.get("tasks", [])
@@ -142,7 +100,6 @@ def planner_node_exec(
                 "current_task_id": "",
                 "review_status": "STALLED",
                 "logs": state.get("logs", [])
-                + repair_logs
                 + [f"[Planner] Plan stalled on unsatisfied dependencies: {detail}"],
             }
 
@@ -153,9 +110,7 @@ def planner_node_exec(
             "target_task_ids": target_task_ids,
             "current_task_id": "",
             "review_status": "COMPLETED",
-            "logs": state.get("logs", [])
-            + repair_logs
-            + ["No pending unblocked tasks found."],
+            "logs": state.get("logs", []) + ["No pending unblocked tasks found."],
         }
 
     task_id = selected_task["id"]
@@ -238,9 +193,8 @@ def planner_node_exec(
         "memory_context": memory_context,
         "suggested_skills": suggested_skill_ids,
         "logs": state.get("logs", [])
-        + repair_logs
         + [
-            f"[Planner] Assigned {task_id} on branch {ws.branch_name}.",
+            f"[Task Delegator] Assigned {task_id} on branch {ws.branch_name}.",
             skill_log_line,
         ],
     }

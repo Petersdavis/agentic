@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -137,20 +138,63 @@ def test_planning_agent_intent_translation_and_persistence(tmp_path: Path):
     proposed = agent.generate_plan_entries(
         "Create SQLite schema in models.py; then implement REST handlers in routes.py",
         proj,
-        refinement_feedback="also add rate limiting middleware in middleware.py",
     )
     saved = agent.commit_plan_entries(proj, proposed)
 
-    assert len(saved) == 3
+    assert len(saved) == 2
     assert saved[0]["depends_on"] == []
     assert saved[1]["depends_on"] == [saved[0]["id"]]
-    assert saved[2]["depends_on"] == [saved[1]["id"]]
-    assert "models.py" in saved[0]["context"]
-    assert "routes.py" in saved[1]["context"]
-    assert "middleware.py" in saved[2]["context"]
+    assert saved[0]["context"] == []
+    assert saved[1]["context"] == []
+    assert "database schema" in saved[0]["requirements"][0].lower()
+    assert saved[0]["notes"]
 
     pending_in_db = registry.get_pending_tasks("orders-api")
-    assert [t["id"] for t in pending_in_db] == [t["id"] for t in saved]
+    assert [t["id"] for t in pending_in_db] == [saved[0]["id"]]
+
+
+def test_groomed_task_is_redrafted_from_human_feedback(tmp_path: Path):
+    ws_root = tmp_path / "ws_review"
+    registry = ProjectRegistry(workspace_root=ws_root)
+    proj = registry.create_project("docs-agent", description="Documentation helper")
+    agent = PlanningAgent(registry.plan_store)
+
+    draft_task = {
+        "id": "repo-ingestion-agent",
+        "title": "Develop Repository Ingestion Agent",
+        "phase": "development",
+        "status": "pending",
+        "requirements": [
+            "Agent can collect all files and folders in a repository",
+            "Agent can extract full paths, dependencies, exports, and summaries",
+        ],
+        "context": ["**"],
+        "depends_on": [],
+        "notes": "",
+    }
+
+    prompts = iter([
+        "Can you specify the filepath of the new ingestion_agent and can you specify that the agent is executable from the cli entrypoint main.py. At this stage it should simply collect files and folders, log a count of the ingested quantity, and return.",
+        "accept",
+    ])
+
+    reviewed, accepted = agent._review_groomed_task(
+        draft_task,
+        project=proj,
+        user_intent="Build repository ingestion support",
+        request_memories=[],
+        input_fn=lambda _: next(prompts),
+        output_fn=lambda _: None,
+        existing_tasks=[],
+    )
+
+    assert accepted is True
+    assert reviewed["id"] == draft_task["id"]
+    assert reviewed["title"] == draft_task["title"]
+    assert reviewed["requirements"] == draft_task["requirements"]
+    assert "Apply human feedback" not in json.dumps(reviewed)
+    assert "ingestion_agent" in reviewed["notes"]
+    assert "main.py" in reviewed["notes"] or "main.py" in reviewed["context"]
 
 
 def test_cli_interactive_planning_handoff_into_orchestrator_execution():

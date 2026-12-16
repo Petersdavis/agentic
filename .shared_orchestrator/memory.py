@@ -28,7 +28,7 @@ from store import (
 
 
 VALID_MEMORY_CATEGORIES = frozenset(
-    {"discovery", "architecture", "convention", "gotcha", "dependency", "test", "general"}
+    {"discovery", "architecture", "convention", "gotcha", "dependency", "test", "general", "file"}
 )
 VALID_MEMORY_SCOPES = frozenset({"global", "project", "task"})
 

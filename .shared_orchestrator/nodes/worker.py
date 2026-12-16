@@ -293,7 +293,7 @@ def code_writer_node_exec(
             worker_output_tokens = 0
             worker_total_tokens = 0
             try:
-                from observability import extract_token_usage as _extract_usage
+                from telemetry import extract_token_usage as _extract_usage
             except Exception:  # noqa: BLE001
                 _extract_usage = None  # type: ignore[assignment]
 
@@ -437,7 +437,7 @@ def code_writer_node_exec(
         # Structured observability event: tokens, model, command count, diff
         # lines and span duration for this worker agent execution.
         try:
-            from observability import resolve_model_name as _resolve_model_name
+            from telemetry import resolve_model_name as _resolve_model_name
 
             _worker_model = _resolve_model_name("coder")
         except Exception:  # noqa: BLE001

@@ -4,9 +4,11 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from graph import create_orchestrator_graph
+import telemetry as telemetry_module
 from telemetry import TelemetryLogger, init_telemetry, set_telemetry
 from workspace import WorkspaceManager
 
@@ -42,6 +44,64 @@ def test_telemetry_logger_streams(tmp_path: Path):
     assert "Command: pytest tests/" in container_content
     assert "Exit Code: 0" in container_content
     assert "2 passed" in container_content
+
+
+class _FakeResponse:
+    def __init__(self, status: int = 200) -> None:
+        self.status = status
+
+    def __enter__(self) -> "_FakeResponse":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        return None
+
+
+def test_telemetry_logger_pushes_to_loki_when_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    logs_dir = tmp_path / "logs"
+    calls: list[tuple[str, bytes | None]] = []
+
+    def fake_urlopen(request, timeout=None):
+        url = getattr(request, "full_url", request)
+        data = getattr(request, "data", None)
+        calls.append((str(url), data))
+        if str(url).endswith("/ready"):
+            return _FakeResponse(200)
+        return _FakeResponse(204)
+
+    monkeypatch.setattr(telemetry_module, "urlopen", fake_urlopen)
+
+    logger = TelemetryLogger(logs_dir, loki_url="http://loki:3100")
+    logger.log_orchestrator("Planner assigned task-1")
+
+    assert logger.orchestrator_log.exists()
+    assert "Planner assigned task-1" in logger.orchestrator_log.read_text(encoding="utf-8")
+    assert calls[0][0] == "http://loki:3100/ready"
+    assert calls[1][0] == "http://loki:3100/loki/api/v1/push"
+
+    payload = json.loads(calls[1][1].decode("utf-8"))
+    assert payload["streams"][0]["stream"]["component"] == "orchestrator"
+    assert payload["streams"][0]["stream"]["app"] == "agentic"
+    assert "Planner assigned task-1" in payload["streams"][0]["values"][0][1]
+
+
+def test_telemetry_logger_falls_back_to_file_when_loki_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    logs_dir = tmp_path / "logs"
+
+    def fake_urlopen(request, timeout=None):
+        raise telemetry_module.URLError("offline")
+
+    monkeypatch.setattr(telemetry_module, "urlopen", fake_urlopen)
+
+    logger = TelemetryLogger(logs_dir, loki_url="http://loki:3100")
+    logger.log_orchestrator("Planner assigned task-1")
+
+    assert logger.orchestrator_log.exists()
+    assert "Planner assigned task-1" in logger.orchestrator_log.read_text(encoding="utf-8")
 
 
 def _init_git_repo(repo_dir: Path) -> None:

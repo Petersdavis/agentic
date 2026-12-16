@@ -8,6 +8,9 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import tool
+
 from config import config
 from models import get_model_for_role, load_role_prompt
 
@@ -78,6 +81,50 @@ def extract_json_block(text: str) -> Optional[dict]:
     return None
 
 
+def _build_groomer_tools(project_root: Path) -> List[Any]:
+    """Build read-only file inspection tools for the groomer."""
+
+    @tool
+    def list_project_files(path: str = ".") -> str:
+        """List files and directories inside the project workspace (read-only)."""
+        target = (project_root / path).resolve()
+        try:
+            target.relative_to(project_root)
+        except ValueError:
+            return f"Error: Path {path!r} is outside project root {project_root}."
+        if not target.exists():
+            return f"Error: Path {path!r} does not exist."
+        if target.is_file():
+            return str(target.relative_to(project_root))
+        entries = sorted(
+            p for p in target.iterdir() if p.name not in {".git", "__pycache__", "node_modules", ".venv"}
+        )
+        lines = [
+            f"{p.relative_to(project_root)}/" if p.is_dir() else str(p.relative_to(project_root))
+            for p in entries[:200]
+        ]
+        return "\n".join(lines) if lines else "(empty directory)"
+
+    @tool
+    def read_project_file(path: str, max_lines: int = 200) -> str:
+        """Read a text file inside the project workspace (read-only)."""
+        target = (project_root / path).resolve()
+        try:
+            target.relative_to(project_root)
+        except ValueError:
+            return f"Error: Path {path!r} is outside project root {project_root}."
+        if not target.is_file():
+            return f"Error: File {path!r} does not exist."
+        text_lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+        clipped = text_lines[: max(1, min(max_lines, 500))]
+        out = "\n".join(f"{idx}: {line}" for idx, line in enumerate(clipped, start=1))
+        if len(text_lines) > len(clipped):
+            out += f"\n... ({len(text_lines) - len(clipped)} more lines)"
+        return out
+
+    return [list_project_files, read_project_file]
+
+
 def groomer_node_exec(
     state: AgentState,
     plan_id: str,
@@ -104,6 +151,8 @@ def groomer_node_exec(
             + ["[Groomer] No plan found in SQLite; skipping grooming pre-flight."],
         }
     tasks = data.get("tasks", [])
+    repo_root = Path(__file__).resolve().parent.parent
+    project_root = Path(str(data.get("source_path") or data.get("plan_dir") or repo_root)).resolve()
 
     pending_tasks = [t for t in tasks if t.get("status") == "pending"]
     if target_ids:
@@ -133,6 +182,8 @@ def groomer_node_exec(
         try:
             system_prompt = load_role_prompt("groomer")
             model = get_model_for_role("groomer")
+            tools = _build_groomer_tools(project_root)
+            bound_model = model.bind_tools(tools) if hasattr(model, "bind_tools") else model
 
             backlog_payload = [
                 {
@@ -149,8 +200,15 @@ def groomer_node_exec(
                 for t in pending_tasks
             ]
 
+            groomed_tasks_payload = state.get("groomed_tasks") or []
+            retrieved_memories = state.get("retrieved_memories") or []
+
             user_prompt = (
-                "Please review and groom the following pending task backlog before autonomous execution.\n\n"
+                "Please review and groom the pending task backlog before autonomous execution.\n\n"
+                f"SYSTEM PROMPT:\n{system_prompt}\n\n"
+                f"GROOMED TASKS:\n{json.dumps(groomed_tasks_payload, indent=2)}\n\n"
+                f"TASKS PENDING GROOMING:\n{json.dumps(backlog_payload, indent=2)}\n\n"
+                f"MEMORIES (related to the current task):\n{json.dumps(retrieved_memories, indent=2)}\n\n"
                 "RUNTIME ENVIRONMENT CONTEXT:\n"
                 "- Execution Platform: Headless Linux Docker container (Ubuntu/Debian, JDK, Android command-line tools)\n"
                 "- Architecture: Standard CPU execution only (no GPU/CUDA)\n"
@@ -158,12 +216,12 @@ def groomer_node_exec(
                 "- Emulation: Headless Docker cannot run heavy multi-device emulator matrices; recommend Robolectric or unit tests with mock sensor managers\n"
                 "- Deployment: No interactive browser / 2FA console access (Google Play Console, Apple App Store); focus on building and signing release artifacts\n\n"
                 + (f"PRIOR HUMAN FEEDBACK / INSTRUCTIONS:\n{human_feedback}\n\n" if human_feedback else "")
-                + f"PENDING BACKLOG TASKS:\n{json.dumps(backlog_payload, indent=2)}\n\n"
-                "Provide your human-readable review report following the required format, followed by the ```json ... ``` proposal block."
+                + "Use the tool to list directories and read files when needed to identify the exact context, file paths, and boundaries for the tasks.\n"
+                + "Provide your human-readable review report following the required format, followed by the ```json ... ``` proposal block."
             )
 
             try:
-                from observability import (
+                from telemetry import (
                     record_token_usage as _record_usage,
                     resolve_model_name as _resolve_model_name,
                     start_span as _start_span,
@@ -185,14 +243,62 @@ def groomer_node_exec(
                         "agent.conversation_id": state.get("conversation_id"),
                     },
                 ) as _span:
-                    resp = model.invoke([("system", system_prompt), ("human", user_prompt)])
+                    messages: List[Any] = [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+                    resp = bound_model.invoke(messages)
+                    tool_calls = list(getattr(resp, "tool_calls", None) or [])
+                    while tool_calls:
+                        messages.append(resp)
+                        for tc in tool_calls:
+                            tc_name = tc.get("name", "")
+                            tc_args = dict(tc.get("args") or {})
+                            tc_id = tc.get("id") or f"groom_call_{tc_name}"
+                            if tc_name not in {t.name for t in tools}:
+                                tool_out = f"Error: Unknown tool {tc_name!r}."
+                            else:
+                                try:
+                                    tool_out = str(next(t for t in tools if t.name == tc_name).invoke(tc_args))
+                                except Exception as exc:
+                                    tool_out = f"Error executing {tc_name}: {exc}"
+                            messages.append(
+                                ToolMessage(
+                                    tool_call_id=tc_id,
+                                    content=tool_out,
+                                    name=tc_name,
+                                )
+                            )
+                        resp = bound_model.invoke(messages)
+                        tool_calls = list(getattr(resp, "tool_calls", None) or [])
                     if _record_usage is not None:
                         _record_usage(_span, resp, model=_groomer_model)
             else:
-                resp = model.invoke([("system", system_prompt), ("human", user_prompt)])
+                messages = [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+                resp = bound_model.invoke(messages)
+                tool_calls = list(getattr(resp, "tool_calls", None) or [])
+                while tool_calls:
+                    messages.append(resp)
+                    for tc in tool_calls:
+                        tc_name = tc.get("name", "")
+                        tc_args = dict(tc.get("args") or {})
+                        tc_id = tc.get("id") or f"groom_call_{tc_name}"
+                        if tc_name not in {t.name for t in tools}:
+                            tool_out = f"Error: Unknown tool {tc_name!r}."
+                        else:
+                            try:
+                                tool_out = str(next(t for t in tools if t.name == tc_name).invoke(tc_args))
+                            except Exception as exc:
+                                tool_out = f"Error executing {tc_name}: {exc}"
+                        messages.append(
+                            ToolMessage(
+                                tool_call_id=tc_id,
+                                content=tool_out,
+                                name=tc_name,
+                            )
+                        )
+                    resp = bound_model.invoke(messages)
+                    tool_calls = list(getattr(resp, "tool_calls", None) or [])
             resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
             try:
-                from observability import log_agent_event as _log_agent_event
+                from telemetry import log_agent_event as _log_agent_event
 
                 _log_agent_event(
                     agent="groomer",
@@ -415,4 +521,3 @@ def groomer_node_exec(
         "proposed_plan": proposed_plan,
         "logs": logs,
     }
-

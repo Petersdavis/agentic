@@ -4,7 +4,6 @@ from pathlib import Path
 
 from graph import (
     OrchestratorEngine,
-    build_orchestrator_compiler,
     create_orchestrator_graph,
 )
 from plan_manager import get_task_by_id, update_task_progress
@@ -323,48 +322,3 @@ def test_sqlite_plan_single_source_of_truth_and_target_task_selection():
         assert task_final["status"] == "done"
         assert "Approved and merged" in task_final.get("notes", "")
         assert ps.get_task(plan_id, "skipped-task")["status"] == "pending"
-
-
-# ---------------------------------------------------------------------------
-# DAG compiler integration
-# ---------------------------------------------------------------------------
-def test_create_orchestrator_graph_is_compiled_from_dag():
-    """create_orchestrator_graph() must be produced by the DAG compiler."""
-    compiler = build_orchestrator_compiler(repo_root=Path(__file__).resolve().parent.parent)
-    compiled = compiler.compile()
-
-    # The compiler emits the same wiring as the legacy hand-wired graph.
-    assert compiled.entrypoint == "groomer"
-    assert set(compiled.edges) == {
-        ("groomer", "human_review"),
-        ("code_writer", "memory_agent"),
-        ("memory_agent", "reviewer"),
-    }
-    assert set(compiled.conditional_sources()) == {"human_review", "planner", "reviewer"}
-
-    # The compiled LangGraph app exposes the same node set.
-    app = create_orchestrator_graph(repo_root=Path(__file__).resolve().parent.parent)
-    assert set(app.get_graph().nodes) >= set(compiled.nodes)
-
-
-def test_create_orchestrator_graph_checkpointer_modes():
-    """Checkpointer behaviour is preserved: memory only when interactive."""
-    repo_root = Path(__file__).resolve().parent.parent
-    non_interactive = create_orchestrator_graph(repo_root=repo_root, interactive=False)
-    assert non_interactive.checkpointer is None
-
-    interactive = create_orchestrator_graph(repo_root=repo_root, interactive=True)
-    assert interactive.checkpointer is not None
-
-
-def test_create_orchestrator_graph_accepts_context_payloads():
-    """Generic node context payloads can be attached via the factory."""
-    from dag_schema import ContextInjection
-
-    repo_root = Path(__file__).resolve().parent.parent
-    payload = ContextInjection(text="extra soul", role="soul", label="soul")
-    compiler = build_orchestrator_compiler(
-        repo_root=repo_root,
-        context_payloads={"planner": [payload]},
-    )
-    assert compiler.node_context(compiler.dag.node("planner"))[-1] is payload

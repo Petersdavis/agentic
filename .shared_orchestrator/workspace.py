@@ -412,6 +412,26 @@ class WorkspaceManager:
         Returns:
             Summary message of the merge and teardown operation.
         """
+        result = self.merge_and_teardown_result(
+            workspace,
+            commit_message=commit_message,
+            delete_branch=delete_branch,
+        )
+        return str(result.get("summary") or "")
+
+    def merge_and_teardown_result(
+        self,
+        workspace: EphemeralWorkspace,
+        commit_message: Optional[str] = None,
+        delete_branch: bool = True,
+    ) -> Dict[str, Any]:
+        """Merge approved changes and return structured merge metadata.
+
+        The structured result is consumed by the reviewer so the post-merge
+        memory agent can summarize the merged diff, changed files, and commit
+        SHA.  ``merge_and_teardown`` remains the backwards-compatible string
+        wrapper for existing callers.
+        """
         if workspace.worktree_path.exists() and commit_message:
             self.commit_worktree_changes(workspace, commit_message)
 
@@ -432,6 +452,9 @@ class WorkspaceManager:
         self.commit_repo_changes(
             f"chore(plan): pre-merge state for '{workspace.task_id}'"
         )
+
+        pre_merge_res = self._run_git(["rev-parse", "HEAD"], check=False)
+        pre_merge_sha = pre_merge_res.stdout.strip() if pre_merge_res.returncode == 0 else ""
 
         # Merge the task branch into base_branch before tearing down the worktree
         # so that if the merge fails, the worktree remains intact for retries.
@@ -454,11 +477,33 @@ class WorkspaceManager:
                 f"'{workspace.base_branch}': {merge_res.stderr.strip()}"
             )
 
+        merge_sha_res = self._run_git(["rev-parse", "HEAD"], check=False)
+        merge_commit_sha = merge_sha_res.stdout.strip() if merge_sha_res.returncode == 0 else ""
+
+        diff_range = f"{pre_merge_sha}..HEAD" if pre_merge_sha else "HEAD^..HEAD"
+        merged_diff_res = self._run_git(["diff", diff_range], check=False)
+        merged_diff = merged_diff_res.stdout if merged_diff_res.returncode == 0 else ""
+
+        files_res = self._run_git(["diff", "--name-only", diff_range], check=False)
+        merged_files = [
+            line.strip()
+            for line in (files_res.stdout if files_res.returncode == 0 else "").splitlines()
+            if line.strip()
+        ]
+
         # Remove the worktree and branch only after merge succeeded
         self.teardown(workspace, delete_branch=delete_branch)
 
-        return (
+        summary = (
             f"Merged '{workspace.branch_name}' into '{workspace.base_branch}' "
             f"and removed worktree '{workspace.worktree_path}'."
         )
+        return {
+            "summary": summary,
+            "merge_commit_sha": merge_commit_sha,
+            "merged_diff": merged_diff,
+            "merged_files": merged_files,
+            "base_branch": workspace.base_branch,
+            "branch_name": workspace.branch_name,
+        }
 

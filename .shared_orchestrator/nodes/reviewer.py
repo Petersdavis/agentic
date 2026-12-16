@@ -106,7 +106,7 @@ def reviewer_node_exec(
                         "- **FEEDBACK:** (If REJECTED) Actionable list of specific fixes required before re-attempting."
                     )
                 try:
-                    from observability import (
+                    from telemetry import (
                         record_token_usage as _record_usage,
                         resolve_model_name as _resolve_model_name,
                         start_span as _start_span,
@@ -136,7 +136,7 @@ def reviewer_node_exec(
                 resp_text = str(resp.content) if hasattr(resp, "content") else str(resp)
                 logs.append(f"[Reviewer LLM] Evaluation:\n{resp_text}")
                 try:
-                    from observability import log_agent_event as _log_agent_event
+                    from telemetry import log_agent_event as _log_agent_event
 
                     _log_agent_event(
                         agent="reviewer",
@@ -166,10 +166,15 @@ def reviewer_node_exec(
             except Exception as e:
                 logs.append(f"[Reviewer] Warning: Reviewer LLM invocation failed: {str(e)}")
 
+    merge_metadata: Dict[str, Any] = {}
     if review_passed:
         # Merge ephemeral worktree into base branch and tear down
         try:
-            merge_summary = workspace_manager.merge_and_teardown(ws)
+            if hasattr(workspace_manager, "merge_and_teardown_result"):
+                merge_metadata = workspace_manager.merge_and_teardown_result(ws)
+                merge_summary = str(merge_metadata.get("summary") or "")
+            else:
+                merge_summary = workspace_manager.merge_and_teardown(ws)
             logs.append(f"[Reviewer] {merge_summary}")
         except Exception as e:
             logs.append(f"[Reviewer] Merge failed: {str(e)}")
@@ -196,6 +201,9 @@ def reviewer_node_exec(
             "attempt_count": 0,
             "current_task_id": "",
             "feedback": "",
+            "merge_commit_sha": str(merge_metadata.get("merge_commit_sha") or ""),
+            "merged_diff": str(merge_metadata.get("merged_diff") or ""),
+            "merged_files": list(merge_metadata.get("merged_files") or []),
             "logs": logs,
         }
 

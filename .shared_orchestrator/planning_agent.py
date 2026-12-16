@@ -23,13 +23,14 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_core.tools import tool
 
 from config import config
+from memory import MemorySubsystem, format_memories_for_prompt
 from models import get_model_for_role, load_role_prompt
 from plan_store import PlanStore, STANDARD_STATUS_VALUES
 from project_registry import format_plan_tasks_table
 
 
 PlannerLLMCallback = Callable[
-    [str, Dict[str, Any], Sequence[Dict[str, Any]], str], List[Dict[str, Any]]
+    [str, Dict[str, Any], Sequence[Dict[str, Any]]], List[Dict[str, Any]]
 ]
 
 
@@ -42,6 +43,9 @@ class PlanningSessionResult:
     launch_execution: Optional[bool] = None
     mutated_task_ids: List[str] = field(default_factory=list)
     turns: int = 0
+    draft_tasks: List[Dict[str, Any]] = field(default_factory=list)
+    groomed_tasks: List[Dict[str, Any]] = field(default_factory=list)
+    current_request: Optional[str] = None
 
 
 class _LazyTransactionalConnection:
@@ -165,10 +169,12 @@ class PlanningAgent:
         *,
         llm_generator: Optional[PlannerLLMCallback] = None,
         agent_model: Optional[Any] = None,
+        memory_subsystem: Optional[MemorySubsystem] = None,
     ) -> None:
         self.plan_store = plan_store
         self.llm_generator = llm_generator
         self.agent_model = agent_model
+        self.memory_subsystem = memory_subsystem
 
     # ------------------------------------------------------------------
     # Task Resolution & Formatting Helpers
@@ -560,13 +566,12 @@ class PlanningAgent:
         user_intent: str,
         project: Dict[str, Any],
         existing_tasks: Sequence[Dict[str, Any]],
-        refinement_feedback: str = "",
     ) -> Optional[List[Dict[str, Any]]]:
-        if not config.validate_keys(["planner"]).get("planner", False):
+        if not config.validate_keys(["task_chunker"]).get("task_chunker", False):
             return None
         try:
-            sys_prompt = load_role_prompt("planner")
-            model = get_model_for_role("planner", temperature=0.0)
+            sys_prompt = load_role_prompt("task_chunker")
+            model = get_model_for_role("task_chunker", temperature=0.0)
             existing_summary = [
                 {"id": t["id"], "title": t.get("title"), "status": t.get("status")}
                 for t in existing_tasks
@@ -575,11 +580,10 @@ class PlanningAgent:
                 f"Project: {project.get('name')} ({project.get('path')})\n"
                 f"Existing tasks in plan:\n{json.dumps(existing_summary, indent=2)}\n\n"
                 f"User Goal / Intent:\n{user_intent}\n\n"
-                + (f"Refinement Instructions:\n{refinement_feedback}\n\n" if refinement_feedback else "")
-                + 'Translate the user\'s intent into an ordered JSON object `{"tasks": [...]}` where each task has:\n'
+                'Translate the user\'s intent into an ordered JSON object `{"tasks": [...]}` where each task has:\n'
                 '{"id": "kebab-case-id", "title": "...", "phase": "phase-1", "status": "pending", '
-                '"requirements": ["..."], "context": ["..."], "depends_on": [...], "notes": ""}\n'
-                "Order tasks strictly in priority execution sequence."
+                '"requirements": ["..."], "context": ["..."], "depends_on": [...], "notes": "..."}\n'
+                "Make each task description verbose enough to explain how it fits into the larger project, the execution boundary, and the handoff to the next task. Resolve dependency ambiguity explicitly. Order tasks strictly in priority execution sequence."
             )
             resp = model.invoke([("system", sys_prompt), ("human", prompt)])
             raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
@@ -591,21 +595,16 @@ class PlanningAgent:
         self,
         user_intent: str,
         existing_tasks: Sequence[Dict[str, Any]],
-        refinement_feedback: str = "",
     ) -> List[Dict[str, Any]]:
-        combined = user_intent.strip()
-        if refinement_feedback.strip():
-            combined = f"{combined}; {refinement_feedback.strip()}"
-
         raw_clauses = re.split(
             r"(?:\r?\n\s*(?:[-*•]|\d+[.)])\s*)|(?:\s*;\s*)|(?:\s+\bthen\b\s+)",
-            combined,
+            user_intent.strip(),
             flags=re.IGNORECASE,
         )
         clauses = [re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", c).strip(" .") for c in raw_clauses]
         clauses = [c for c in clauses if c]
-        if not clauses and combined:
-            clauses = [combined]
+        if not clauses and user_intent.strip():
+            clauses = [user_intent.strip()]
 
         used_ids = {str(t["id"]) for t in existing_tasks}
         last_existing_pending = next(
@@ -623,7 +622,7 @@ class PlanningAgent:
                 title = title[:69].rsplit(" ", 1)[0] + "..."
 
             path_hints = re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]+", clause)
-            context = path_hints if path_hints else ["**"]
+            context = path_hints if path_hints else []
 
             task_entry: Dict[str, Any] = {
                 "id": tid,
@@ -631,12 +630,12 @@ class PlanningAgent:
                 "phase": f"phase-{idx}-planned",
                 "status": "pending",
                 "requirements": [
-                    f"Implement: {clause}.",
-                    "Add automated tests validating the new behavior.",
+                    f"Deliver the {clause} capability as part of the full end-to-end request.",
+                    "Add automated tests validating the new behavior and its place in the larger workflow.",
                 ],
                 "context": context,
                 "depends_on": [prev_task_id] if prev_task_id else [],
-                "notes": "Created by interactive PlanningAgent.",
+                "notes": f"Chunked to preserve the broader request: {user_intent.strip()}.",
             }
             generated.append(task_entry)
             prev_task_id = tid
@@ -669,9 +668,11 @@ class PlanningAgent:
                 instr = str(raw.get("instructions") or title).strip()
                 reqs = [instr] if instr else [title]
 
-            ctx = raw.get("context") or raw.get("target_files") or ["**"]
+            ctx = raw.get("context") or raw.get("target_files") or []
             raw_deps = raw.get("depends_on") or []
             valid_deps = [str(d) for d in raw_deps if str(d) in used_ids and str(d) != tid]
+            if not valid_deps and idx > 1 and normalized:
+                valid_deps = [normalized[-1]["id"]]
             raw_status = str(raw.get("status") or "pending").strip().lower()
             eff_status = raw_status if raw_status in STANDARD_STATUS_VALUES else "pending"
 
@@ -689,12 +690,325 @@ class PlanningAgent:
             )
         return normalized
 
+    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
+        project_id = str(project.get("id") or project.get("plan_id") or "default")
+        project_path = str(project.get("path") or "")
+        return {
+            "id": f"planning-request-{project_id}",
+            "title": user_intent[:120].strip() or f"Planning request for {project_id}",
+            "phase": "planning",
+            "status": "pending",
+            "requirements": [user_intent.strip()],
+            "context": [c for c in [project_path, str(project.get("description") or "")] if c],
+            "depends_on": [],
+            "notes": "Synthetic request scope used to retrieve project memories for planning.",
+        }
+
+    def _retrieve_request_memories(
+        self,
+        project: Dict[str, Any],
+        user_intent: str,
+        *,
+        task_spec: Optional[Dict[str, Any]] = None,
+        top_k: int = 5,
+    ) -> List[Dict[str, Any]]:
+        if self.memory_subsystem is None:
+            return []
+        try:
+            query_spec = task_spec or self._memory_scope_for_request(project, user_intent)
+            return self.memory_subsystem.retrieve_for_task(
+                query_spec,
+                project=str(project.get("id") or project.get("plan_id") or "default"),
+                top_k=top_k,
+            )
+        except Exception:
+            return []
+
+    def _chunk_request_into_tasks(
+        self,
+        user_intent: str,
+        project: Dict[str, Any],
+        existing_tasks: Sequence[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Chunk a free-form request into a semantically ordered task array."""
+        request_memories = self._retrieve_request_memories(project, user_intent)
+        if self.llm_generator is not None:
+            raw_tasks = self.llm_generator(user_intent, project, existing_tasks)
+            if raw_tasks is not None:
+                return self.normalize_proposed_tasks(raw_tasks, existing_tasks)
+
+        try:
+            system_prompt = load_role_prompt("task_chunker")
+            model = self.agent_model or get_model_for_role("task_chunker", temperature=0.0)
+            existing_summary = [
+                {"id": t["id"], "title": t.get("title"), "status": t.get("status")}
+                for t in existing_tasks
+            ]
+            prompt = (
+                f"PROJECT: {project.get('name')} ({project.get('path')})\n\n"
+                f"LLM MEMORIES:\n{format_memories_for_prompt(request_memories) or 'No relevant memories were retrieved.'}\n\n"
+                f"EXISTING TASK SUMMARY:\n{json.dumps(existing_summary, indent=2)}\n\n"
+                "Break the user's request into an ordered array of semantically chunked tasks.\n\n"
+                f"USER REQUEST:\n{user_intent}\n\n"
+                + 'Return JSON only in the form {"tasks": [{"id": "...", "title": "...", "phase": "...", "status": "pending", "requirements": [], "context": [], "depends_on": [], "notes": "..."}]}. '
+                "Keep the list semantically grouped, ordered by execution priority, and make each task description verbose enough to show how it fits the larger project, where it ends, and what it hands off to the next task. Resolve dependency ambiguity explicitly."
+            )
+            resp = model.invoke([("system", system_prompt), ("human", prompt)])
+            raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+            parsed = _extract_json_tasks_from_response(raw_text)
+            if parsed:
+                return self.normalize_proposed_tasks(parsed, existing_tasks)
+        except Exception:
+            pass
+
+        return self._propose_deterministically(
+            user_intent,
+            existing_tasks,
+        )
+
+    def _groom_task_with_llm(
+        self,
+        task: Dict[str, Any],
+        *,
+        project: Dict[str, Any],
+        user_intent: str,
+        request_memories: Sequence[Dict[str, Any]],
+        existing_tasks: Sequence[Dict[str, Any]],
+        feedback: str = "",
+        step_index: int = 1,
+    ) -> Dict[str, Any]:
+        """Refine a single chunk into a groomed task spec using the groomer role."""
+        groom_memories = self._retrieve_request_memories(project, user_intent, task_spec=task)
+        combined_memories = list(request_memories)
+        for mem in groom_memories:
+            if mem not in combined_memories:
+                combined_memories.append(mem)
+
+        base_task = dict(task)
+        base_task.setdefault("requirements", [task.get("title") or task.get("id") or user_intent])
+        base_task.setdefault("context", ["**"])
+        base_task.setdefault("depends_on", [])
+
+        if not config.validate_keys(["groomer"]).get("groomer", False):
+            return base_task
+
+        system_prompt = load_role_prompt("groomer")
+        model = self.agent_model or get_model_for_role("groomer", temperature=0.0)
+        existing_summary = [
+            {"id": t["id"], "title": t.get("title"), "status": t.get("status")}
+            for t in existing_tasks
+        ]
+        payload = {
+            "project": {
+                "id": project.get("id"),
+                "name": project.get("name"),
+                "path": project.get("path"),
+                "description": project.get("description"),
+            },
+            "user_request": user_intent,
+            "request_memories": combined_memories,
+            "existing_tasks": existing_summary,
+            "current_task": base_task,
+            "feedback": feedback,
+        }
+        request_memory_block = format_memories_for_prompt(request_memories)
+        prompt = (
+            "Groom the current planning chunk into a final task spec for human review.\n\n"
+            f"STEP INDEX: {step_index}\n\n"
+            "Return JSON only using this schema:\n"
+            '{"id":"...","title":"...","phase":"...","status":"pending","requirements":[],"context":[],"depends_on":[],"notes":"..."}\n\n'
+            f"REQUEST MEMORIES:\n{request_memory_block if request_memories else 'No request-level memories were retrieved.'}\n\n"
+            f"TASK MEMORIES:\n{format_memories_for_prompt(groom_memories) if groom_memories else 'No task-level memories were retrieved.'}\n\n"
+            f"INPUT PAYLOAD:\n{json.dumps(payload, indent=2, default=str)}\n\n"
+            + (
+                f"HUMAN FEEDBACK TO APPLY:\n{feedback.strip()}\n\n"
+                if feedback.strip()
+                else ""
+            )
+            + "Rewrite the entire task spec from the current task and feedback. Preserve the task's intent, tighten acceptance criteria, keep dependencies valid, and do not append the feedback as a standalone requirement."
+        )
+        try:
+            resp = model.invoke([("system", system_prompt), ("human", prompt)])
+            raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
+            parsed = _extract_json_tasks_from_response(raw_text)
+            if parsed:
+                normalized = self.normalize_proposed_tasks(parsed, existing_tasks)
+                if normalized:
+                    groomed = normalized[0]
+                    groomed.setdefault("depends_on", list(base_task.get("depends_on", [])))
+                    return groomed
+        except Exception:
+            pass
+        return base_task
+
+    def _groom_task_deterministically(
+        self,
+        task: Dict[str, Any],
+        *,
+        feedback: str = "",
+        request_memories: Sequence[Dict[str, Any]] = (),
+    ) -> Dict[str, Any]:
+        groomed = dict(task)
+        reqs = [str(r) for r in groomed.get("requirements", []) if str(r).strip()]
+        ctx = [str(c) for c in groomed.get("context", []) if str(c).strip()]
+        feedback_text = feedback.strip()
+        if request_memories:
+            memory_context = format_memories_for_prompt(request_memories)
+            if memory_context and memory_context not in groomed.get("notes", ""):
+                groomed["notes"] = (str(groomed.get("notes") or "").strip() + "\n" + memory_context).strip()
+        if feedback_text:
+            feedback_context = f"Human review instructions: {feedback_text}"
+            notes = str(groomed.get("notes") or "").strip()
+            groomed["notes"] = (notes + "\n" + feedback_context).strip() if notes else feedback_context
+
+            path_hints = re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]+", feedback_text)
+            for path_hint in path_hints:
+                if path_hint not in ctx:
+                    ctx.append(path_hint)
+        if not reqs:
+            reqs = [str(groomed.get("title") or groomed.get("id") or "Task")]
+        if not ctx:
+            ctx = ["**"]
+        groomed["requirements"] = reqs
+        groomed["context"] = ctx
+        groomed["status"] = str(groomed.get("status") or "pending").strip().lower() or "pending"
+        return groomed
+
+    def _review_groomed_task(
+        self,
+        task: Dict[str, Any],
+        *,
+        project: Dict[str, Any],
+        user_intent: str,
+        request_memories: Sequence[Dict[str, Any]],
+        input_fn: Callable[[str], str],
+        output_fn: Callable[[str], None],
+        existing_tasks: Sequence[Dict[str, Any]],
+    ) -> tuple[Dict[str, Any], bool]:
+        current = dict(task)
+        while True:
+            output_fn("\n----------------------------------------")
+            output_fn(f"Task: [{current.get('id')}] {current.get('title')}")
+            output_fn(f"Phase: {current.get('phase')} | Status: {current.get('status')}")
+            output_fn(f"Requirements: {json.dumps(current.get('requirements', []), indent=2)}")
+            output_fn(f"Context: {json.dumps(current.get('context', []), indent=2)}")
+            if current.get("depends_on"):
+                output_fn(f"Depends on: {', '.join(str(d) for d in current.get('depends_on', []))}")
+            output_fn("Enter to accept, or type revision instructions for the groomer agent.")
+            try:
+                review_input = input_fn(f"Review [{project['name']}] {current.get('id')} > ").strip()
+            except (EOFError, KeyboardInterrupt, StopIteration):
+                review_input = ""
+
+            lowered = review_input.lower()
+            if not review_input:
+                return current, False
+            if lowered in {"accept", "done", "finish", "quit", "q", "exit"}:
+                return current, True
+            if lowered in {"y", "yes"}:
+                return current, False
+
+            revised = self._groom_task_with_llm(
+                current,
+                project=project,
+                user_intent=user_intent,
+                request_memories=request_memories,
+                existing_tasks=existing_tasks,
+                feedback=review_input,
+                step_index=len(existing_tasks) + 1,
+            )
+            if revised == current:
+                revised = self._groom_task_deterministically(
+                    current,
+                    feedback=review_input,
+                    request_memories=request_memories,
+                )
+            current = revised
+        return current, False
+
+    def _run_request_planning_pipeline(
+        self,
+        user_intent: str,
+        project: Dict[str, Any],
+        session: PlanningSessionResult,
+        *,
+        input_fn: Callable[[str], str],
+        output_fn: Callable[[str], None],
+    ) -> List[Dict[str, Any]]:
+        """Chunk the request, groom each task, and iteratively collect human approval."""
+        plan_id = session.plan_id
+        existing_tasks = self.plan_store.list_tasks(plan_id)
+        request_memories = self._retrieve_request_memories(project, user_intent)
+        draft_tasks = self._chunk_request_into_tasks(user_intent, project, existing_tasks)
+        session.current_request = user_intent
+        session.draft_tasks = list(draft_tasks)
+        session.groomed_tasks = []
+
+        if not draft_tasks:
+            output_fn("No tasks could be generated from the request.")
+            return []
+
+        output_fn("\n🧩 Request chunked into the following draft task(s):")
+        output_fn(format_plan_tasks_table(draft_tasks))
+
+        groomed_tasks: List[Dict[str, Any]] = []
+        for idx, draft in enumerate(draft_tasks, start=1):
+            groomed = self._groom_task_with_llm(
+                draft,
+                project=project,
+                user_intent=user_intent,
+                request_memories=request_memories,
+                existing_tasks=existing_tasks + groomed_tasks,
+                step_index=idx,
+            )
+            if groomed == draft:
+                groomed = self._groom_task_deterministically(
+                    draft,
+                    request_memories=request_memories,
+                )
+            reviewed, stop_after_current = self._review_groomed_task(
+                groomed,
+                project=project,
+                user_intent=user_intent,
+                request_memories=request_memories,
+                input_fn=input_fn,
+                output_fn=output_fn,
+                existing_tasks=existing_tasks + groomed_tasks,
+            )
+            groomed_tasks.append(reviewed)
+            session.groomed_tasks = list(groomed_tasks)
+            if stop_after_current:
+                for remaining_idx, remaining_draft in enumerate(draft_tasks[idx:], start=idx + 1):
+                    auto_groomed = self._groom_task_with_llm(
+                        remaining_draft,
+                        project=project,
+                        user_intent=user_intent,
+                        request_memories=request_memories,
+                        existing_tasks=existing_tasks + groomed_tasks,
+                        step_index=remaining_idx,
+                    )
+                    if auto_groomed == remaining_draft:
+                        auto_groomed = self._groom_task_deterministically(
+                            remaining_draft,
+                            request_memories=request_memories,
+                        )
+                    groomed_tasks.append(auto_groomed)
+                    session.groomed_tasks = list(groomed_tasks)
+                break
+
+        persisted = self.commit_plan_entries(project, groomed_tasks)
+        for task in persisted:
+            if task["id"] not in session.mutated_task_ids:
+                session.mutated_task_ids.append(task["id"])
+
+        output_fn(f"\n✅ Saved {len(persisted)} groomed task(s) to plan '{plan_id}'.")
+        output_fn(format_plan_tasks_table(self.plan_store.list_tasks(plan_id), selected_task_ids=session.selected_task_ids))
+        return list(persisted)
+
     def generate_plan_entries(
         self,
         user_intent: str,
         project: Dict[str, Any],
-        *,
-        refinement_feedback: str = "",
     ) -> List[Dict[str, Any]]:
         """Translate user intent into prioritized pending task entries without persisting yet."""
         if not user_intent or not user_intent.strip():
@@ -702,21 +1016,10 @@ class PlanningAgent:
 
         plan_id = str(project.get("plan_id") or project["id"])
         existing_tasks = self.plan_store.list_tasks(plan_id)
-
-        raw_proposed: Optional[List[Dict[str, Any]]] = None
-        if self.llm_generator is not None:
-            raw_proposed = self.llm_generator(
-                user_intent, project, existing_tasks, refinement_feedback
-            )
-        if raw_proposed is None:
-            raw_proposed = self._propose_via_llm(
-                user_intent, project, existing_tasks, refinement_feedback
-            )
-        if raw_proposed is not None:
-            return self.normalize_proposed_tasks(raw_proposed, existing_tasks)
-
-        return self._propose_deterministically(
-            user_intent, existing_tasks, refinement_feedback=refinement_feedback
+        return self._chunk_request_into_tasks(
+            user_intent,
+            project,
+            existing_tasks,
         )
 
     def commit_plan_entries(
@@ -974,6 +1277,17 @@ class PlanningAgent:
             return True
         return bool(config.validate_keys(["planner"]).get("planner", False))
 
+    def _should_run_planning_pipeline(self, user_input: str, session: PlanningSessionResult) -> bool:
+        """Detect whether a free-form message should be treated as a new planning request."""
+        text = str(user_input or "").strip()
+        if not text:
+            return False
+        if text.startswith("/"):
+            return False
+        if text.lower() in {"q", "quit", "exit", "done", "accept", "finish", "run", "start", "go"}:
+            return False
+        return session.current_request is None or not session.draft_tasks
+
     def _run_llm_turn(
         self,
         messages: List[Any],
@@ -992,7 +1306,7 @@ class PlanningAgent:
             max_steps = 25
 
         try:
-            from observability import (
+            from telemetry import (
                 record_token_usage as _record_usage,
                 resolve_model_name as _resolve_model_name,
                 start_span as _start_span,
@@ -1112,7 +1426,7 @@ class PlanningAgent:
         # interaction, with child spans for each LLM request and each segment
         # waiting for human input.
         try:
-            from observability import new_conversation_id as _new_conversation_id, start_span as _start_span
+            from telemetry import new_conversation_id as _new_conversation_id, start_span as _start_span
         except Exception:  # noqa: BLE001
             _new_conversation_id = None  # type: ignore[assignment]
             _start_span = None  # type: ignore[assignment]
@@ -1168,7 +1482,7 @@ class PlanningAgent:
     ) -> PlanningSessionResult:
         """Inner planning loop, separated so the conversation span wraps it."""
         try:
-            from observability import start_span as _start_span
+            from telemetry import start_span as _start_span
         except Exception:  # noqa: BLE001
             _start_span = None  # type: ignore[assignment]
 
@@ -1215,6 +1529,22 @@ class PlanningAgent:
             if low in {"help", "?"}:
                 output_fn(self._format_help())
                 continue
+
+            if self._should_run_planning_pipeline(user_input, session):
+                session.turns += 1
+                try:
+                    created = self._run_request_planning_pipeline(
+                        user_input,
+                        project,
+                        session,
+                        input_fn=input_fn,
+                        output_fn=output_fn,
+                    )
+                    if created:
+                        output_fn(f"\n🧾 Planning request completed with {len(created)} groomed task(s).")
+                    break
+                except Exception as exc:
+                    output_fn(f"\n⚠️ Planning pipeline error ({exc}); falling back to conversational handling.")
 
             # 1. Check slash commands first (always deterministic & instant)
             slash_res = self._handle_slash_command(user_input, project, session, tool_map)

@@ -56,6 +56,12 @@ class OrchestratorConfig:
             model=os.getenv("ROLE_PLANNER_MODEL", "gpt-4o"),
         )
     )
+    task_chunker: RoleModelConfig = field(
+        default_factory=lambda: RoleModelConfig(
+            provider=os.getenv("ROLE_TASK_CHUNKER_PROVIDER", "openai"),
+            model=os.getenv("ROLE_TASK_CHUNKER_MODEL", "gpt-4o"),
+        )
+    )
     product: RoleModelConfig = field(
         default_factory=lambda: RoleModelConfig(
             provider=os.getenv("ROLE_PRODUCT_PROVIDER", "openai"),
@@ -96,6 +102,7 @@ class OrchestratorConfig:
         mapping = {
             "orchestrator": self.orchestrator,
             "planner": self.planner,
+            "task_chunker": self.task_chunker,
             "product": self.product,
             "reviewer": self.reviewer,
             "coder": self.coder,
@@ -112,7 +119,7 @@ class OrchestratorConfig:
         
         Returns a dictionary of role -> status.
         """
-        target_roles = roles or ["orchestrator", "planner", "reviewer", "coder", "groomer"]
+        target_roles = roles or ["orchestrator", "planner", "task_chunker", "reviewer", "coder", "groomer"]
         results = {}
         for role in target_roles:
             role_cfg = self.get_role_config(role)

@@ -37,7 +37,7 @@ Work on any project plan proceeds **serially** (or across user-selected target t
 - Once a task passes review and is committed, clean up the ephemeral workspace.
 
 ### 4. Role Responsibilities
-- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on.
+- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, groom raw work requests into atomic task proposals, retrieve relevant memories for those proposals, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on before committing them.
 - **Planner / Orchestrator**: Queries `PlanStore`, selects the next pending unblocked (or user-selected) task, provisions the workspace, and triggers the worker.
 - **Code Writer**: Receives the task specification directly from the orchestrator, modifies code within the `context` globs, executes validation tests, and requests review.
 - **Reviewer / QA**: Inspects `git diff`, ensures acceptance criteria are satisfied, verifies tests pass, and marks `done` (or rejects with actionable feedback). Circuit breaker halts execution after 3 failed attempts.

@@ -8,7 +8,7 @@ from models import (
 
 
 def test_load_role_prompts():
-    for role in ["coder", "code_writer", "reviewer", "planner", "orchestrator", "product", "groomer"]:
+    for role in ["coder", "code_writer", "reviewer", "planner", "task_chunker", "orchestrator", "product", "groomer"]:
         prompt = load_role_prompt(role)
         assert len(prompt) > 20
         assert "ROLE:" in prompt

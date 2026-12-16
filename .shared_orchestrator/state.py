@@ -27,6 +27,11 @@ class AgentState(TypedDict, total=False):
     db_path: str
     retrieved_memories: List[Dict[str, Any]]
     memory_context: str
+    memory_curation: str
+    memory_summary: str
+    merge_commit_sha: str
+    merged_diff: str
+    merged_files: List[str]
     suggested_skills: List[str]
     logs: List[str]
     messages: List[Any]

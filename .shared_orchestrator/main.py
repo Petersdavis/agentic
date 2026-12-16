@@ -22,7 +22,7 @@ if str(_orchestrator_dir) not in sys.path:
 from config import config
 from graph import create_orchestrator_graph
 from langgraph.types import Command
-from observability import (
+from telemetry import (
     init_tracing,
     new_conversation_id,
     new_thread_id,
