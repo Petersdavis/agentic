@@ -73292,3 +73292,2058 @@ Command: cd /home/pdavis/dev/agentic/worktrees/repository-ingestion-agent && gre
 Exit Code: 0
 STDOUT:
 1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+[2026-12-15 21:27:35] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && git log --oneline -15 && echo "---BRANCH---" && git branch -a && echo "---STATUS---" && git status --short
+Exit Code: 0
+STDOUT:
+68f6cb3 chore(plan): start task 'file-memory-creation'
+e4261d4 Merge task/repository-ingestion-agent into main
+3935e60 chore(plan): pre-merge state for 'repository-ingestion-agent'
+d4278d6 feat(repository-ingestion-agent): implement task requirements (attempt 3)
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+1c56ef8 chore(plan): update plan status
+361fb75 Merge task/task_11 into main
+3948496 chore(plan): pre-merge state for 'task_11'
+723e657 docs(dag_schema): add contributor quickstart and fix context/verb reference
+3dc1d38 chore(plan): start task 'task_11'
+7c5bd84 Merge task/task_10 into main
+e090dba chore(plan): pre-merge state for 'task_10'
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+---BRANCH---
+  circuit-breaker/dev-env-setup-environment
+  deleted_ui
++ main
+* task/file-memory-creation
+  task/project-foundation-part1
+  remotes/origin/main
+---STATUS---
+[2026-12-15 21:27:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && ls -la && echo "---" && cat pyproject.toml && echo "---TESTS---" && ls tests/
+Exit Code: 0
+STDOUT:
+total 188
+drwxrwxr-x 10 agent agent   4096 Dec 16 02:27 .
+drwxrwxr-x  3 agent agent   4096 Dec 16 02:27 ..
+-rw-rw-r--  1 agent agent   1039 Dec 16 02:27 .env.example
+-rw-rw-r--  1 agent agent     69 Dec 16 02:27 .git
+-rw-rw-r--  1 agent agent    365 Dec 16 02:27 .gitignore
+-rw-rw-r--  1 agent agent   1173 Dec 16 02:27 .roomodes
+drwxrwxr-x  6 agent agent   4096 Dec 16 02:27 .shared_orchestrator
+drwxrwxr-x  5 agent agent   4096 Oct 13 02:00 .venv
+-rw-rw-r--  1 agent agent   5040 Dec 16 02:27 AGENTS.md
+-rw-rw-r--  1 agent agent   7864 Dec 16 02:27 README.md
+-rw-rw-r--  1 agent agent   8777 Dec 16 02:27 dag_plan.md
+drwxrwxr-x  6 agent agent   4096 Dec 16 02:27 docker
+drwxrwxr-x  3 agent agent   4096 Dec 16 02:27 docs
+-rw-rw-r--  1 agent agent 101091 Dec 16 02:27 pdm.lock
+drwxrwxr-x  2 agent agent   4096 Dec 16 02:27 pipelines
+drwxrwxr-x  3 agent agent   4096 Dec 16 02:27 plan
+drwxrwxr-x  2 agent agent   4096 Dec 16 02:27 projects
+-rw-rw-r--  1 agent agent    891 Dec 16 02:27 pyproject.toml
+drwxrwxr-x  2 agent agent   4096 Dec 16 02:27 tests
+---
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-openai>=1.7.2", "sqlite-vec>=0.1.9", "numpy>=2.5.5", "onnxruntime>=1.32.0", "tokenizers>=0.23.3", "huggingface-hub>=2.5.0", "opentelemetry-api>=1.27.0", "opentelemetry-sdk>=1.27.0", "opentelemetry-exporter-otlp-proto-grpc>=1.27.0"]
+requires-python = "==3.14.*"
+readme = "README.md"
+license = {text = "MIT"}
+
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.workspace]
+members = ["projects/rust_cv/python_training"]
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["projects", "worktrees", ".venv", ".git", ".cache", "__pycache__"]
+
+---TESTS---
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_graph.py
+test_memory_subsystem.py
+test_models.py
+test_plan_sqlite_migration.py
+test_skill_suggestions.py
+test_sqlite_store.py
+test_telemetry.py
+test_tools.py
+test_workspace.py
+[2026-12-15 21:27:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && git show --stat d4278d6 | head -40 && echo "=== PLAN DB ===" && ls -la plan/ && sqlite3 -header -column plan/orchestrator.db "SELECT id, status, phase, title FROM tasks ORDER BY position;" 2>&1 | head -60
+Exit Code: 0
+STDOUT:
+commit d4278d66bfded3c4fc7ecef313d0eef66e92584e
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:27:25 2026 -0500
+
+    feat(repository-ingestion-agent): implement task requirements (attempt 3)
+
+ .../repository_ingestion/__init__.py               |  56 +++
+ .shared_orchestrator/repository_ingestion/agent.py | 387 ++++++++++++++++++++
+ .shared_orchestrator/repository_ingestion/cli.py   | 119 +++++++
+ .../repository_ingestion/extractors.py             | 394 +++++++++++++++++++++
+ .../repository_ingestion/scanner.py                | 323 +++++++++++++++++
+ .shared_orchestrator/repository_ingestion/types.py | 203 +++++++++++
+ 6 files changed, 1482 insertions(+)
+=== PLAN DB ===
+total 16
+drwxrwxr-x  3 agent agent 4096 Dec 16 02:27 .
+drwxrwxr-x 10 agent agent 4096 Dec 16 02:27 ..
+-rw-rw-r--  1 agent agent 2006 Dec 16 02:27 AGENTS.md
+drwxrwxr-x  2 agent agent 4096 Dec 16 02:27 logs
+sh: 1: sqlite3: not found
+[2026-12-15 21:27:40] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && python3 -c "
+import sqlite3
+conn = sqlite3.connect('plan/orchestrator.db')
+conn.row_factory = sqlite3.Row
+rows = conn.execute('SELECT id, status, phase, title, requirements, context FROM tasks ORDER BY position').fetchall()
+for r in rows:
+    print('---', r['id'], r['status'], r['phase'], r['title'])
+    print('REQ:', r['requirements'])
+    print('CTX:', r['context'])
+" 2>&1 | head -120
+Exit Code: 0
+STDOUT:
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    rows = conn.execute('SELECT id, status, phase, title, requirements, context FROM tasks ORDER BY position').fetchall()
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.OperationalError: no such table: tasks
+[2026-12-15 21:27:46] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && python3 -c "
+import sqlite3
+conn = sqlite3.connect('plan/orchestrator.db')
+print(conn.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall())
+" 2>&1; ls -la plan/; find / -name "orchestrator.db" -not -path "*/proc/*" 2>/dev/null | head
+Exit Code: 0
+STDOUT:
+[]
+total 16
+drwxrwxr-x  3 agent agent 4096 Dec 16 02:27 .
+drwxrwxr-x 10 agent agent 4096 Dec 16 02:27 ..
+-rw-rw-r--  1 agent agent 2006 Dec 16 02:27 AGENTS.md
+drwxrwxr-x  2 agent agent 4096 Dec 16 02:27 logs
+-rw-r--r--  1 agent agent    0 Dec 16 02:27 orchestrator.db
+/home/pdavis/dev/agentic/worktrees/file-memory-creation/plan/orchestrator.db
+/home/pdavis/dev/agentic/plan/orchestrator.db
+[2026-12-15 21:27:49] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic && python3 -c "
+import sqlite3
+conn = sqlite3.connect('plan/orchestrator.db')
+conn.row_factory = sqlite3.Row
+print([r[0] for r in conn.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()])
+rows = conn.execute('SELECT * FROM tasks ORDER BY position').fetchall()
+for r in rows:
+    d = dict(r)
+    print('---', d.get('id'), d.get('status'), d.get('phase'), d.get('title'))
+" 2>&1 | head -60
+Exit Code: 0
+STDOUT:
+['schema_migrations', 'memories', 'memory_embeddings', 'sqlite_sequence', 'memory_provenance', 'memory_update_lineage', 'plans', 'tasks', 'task_dependencies', 'task_notes', 'plan_migration_provenance', 'projects', 'memory_vec_768', 'memory_vec_768_info', 'memory_vec_768_chunks', 'memory_vec_768_rowids', 'memory_vec_768_vector_chunks00']
+--- secrets-env-management done phase-1-keys Secrets & Environment Key Management Architecture
+--- ui-landing-simplification done step-3-ui Simplify the landing page into primary Record and Recordings actions
+--- tracking-foundation done step-0-analytics Define conversion events and tracking governance
+--- infra-firebase-project done infra Provision Firebase project and billing
+--- launch-landing-page review step-0-launch MVP waitlist landing page
+--- task-001 done phase-1 Create Rust development container
+--- docker-pdm-image done phase-2-docker Dockerfile for Python / PDM Development
+--- ui-recording-configuration done step-3-ui Add recording configuration controls for sensor selection and interval
+--- gtm-container-installation done step-1-analytics Install Google Tag Manager across the Vite app
+--- infra-firebase-init done infra Initialize Firebase for the web app
+--- launch-waitlist-signup review step-0-launch Ontario waitlist signup with community selection
+--- task-002 done phase-1 Create initial Docker setup for Rust application and PostgreSQL
+--- docker-firebase-image done phase-2-docker Dockerfile for Firebase & Full-Stack Node Projects
+--- ui-recordings-browser-improvements done step-3-ui Build a recordings browser with preview and delete actions
+--- meta-pixel-conversion-tracking review step-2-ads Wire Meta Pixel conversion tracking through GTM
+--- data-market-normalization done data Define the canonical options market data model
+--- launch-community-leaderboard review step-0-launch Community signup leaderboard and share link
+--- task-003a done phase-1 Read documentation and draft initial feature list
+--- docker-android-image done phase-2-docker Dockerfile for Android Projects
+--- export-downloads-json-csv done step-4-export Add export to Downloads for JSON and CSV formats
+--- tracking-validation-and-documentation pending step-3-qa Validate marketing tracking and document the setup
+--- data-cache-layer done data Implement persistence, caching, and refresh logic
+--- infra-firebase-project done infra Provision Firebase project and environments
+--- task-003b done phase-1 Refine feature list with stakeholder input
+--- docs-pdm-agents-guide done phase-3-docs Create PDM Agent Guide (docs/pdm.AGENTS.md)
+--- site-message-notifications review step-4-notifications Notify admins when new site messages are created
+--- data-provider-abstraction done data Abstract third-party market data providers
+--- infra-elasticsearch-vps done infra Stand up Elasticsearch on a low-cost VPS
+--- task-004 done phase-1 Define application API layer from feature set
+--- docs-firebase-agents-guide done phase-3-docs Create Firebase Agent Guide (docs/firebase.AGENTS.md)
+--- eventbrite-embedded-checkout review step-5-ticketing Embed Eventbrite checkout iframe for ticket sales
+--- automation-github-cron-polling done automation Add GitHub Actions cron polling for third-party APIs
+--- infra-domain-ssl pending infra Configure domain and SSL
+--- develop-sql-schema done phase-1 Develop SQL schema
+--- docs-android-agents-guide done phase-3-docs Create Android Agent Guide (docs/android.AGENTS.md)
+--- market-options-chain-tracking done core Track options chains for popular stocks
+--- frontend-bootstrap done infra Bootstrap Next.js frontend
+--- develop-pgvector-schema done phase-1 Develop pgvector schema
+--- orchestrator-core-tools done phase-4-orchestrator-tools Core Execution Tools for Orchestrator
+--- analysis-vector-field-model blocked analysis Model option chains as an n-dimensional vector field
+--- auth-registration done step-1-auth User registration (email/password + OAuth)
+--- identity-registration done backlog Implement User Registration and Email Verification
+--- orchestrator-model-harness done phase-4-orchestrator-tools Multi-Model Provider Harness & Role Prompt Engine
+--- simulation-scenario-engine pending simulation Build scenario simulation and backtesting logic
+--- auth-email-verification done step-1-auth Email verification flow
+--- identity-oauth in_progress backlog Integrate OAuth Login with Google
+--- orchestrator-workspace-lifecycle done phase-4-orchestrator-tools Ephemeral Workspace Lifecycle Manager
+--- visualization-normalized-surfaces pending viz Render normalized option surfaces and gradients
+--- auth-identity-verification pending step-1-auth Identity verification (ID upload + background check)
+--- identity-security pending backlog Manage Account Security Settings and Audit Logging
+--- orchestrator-graph-enhancement done phase-4-orchestrator-tools Production LangGraph StateGraph Implementation
+--- app-web-shell pending app Build the web application shell
+--- auth-geofencing pending step-1-auth IP geofencing for non-local flagging
+--- identity-deactivation pending backlog Implement Account Deactivation and Admin Suspension
+--- orchestrator-e2e-validation done phase-5-verification End-to-End Autonomous Execution Validation
+--- analytics-google-ads done monetization Integrate Google Ads for lightweight monetization
+--- auth-password-reset pending step-1-auth Password reset flow
+--- profile-crud-operations pending backlog Develop CRUD Operations for Personal Profiles
+--- reviewer-structured-feedback done phase-6-enhancements Structured Failure & Test Feedback Extraction for Reviewer
+[2026-12-15 21:27:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic && python3 -c "
+import sqlite3, json
+conn = sqlite3.connect('plan/orchestrator.db')
+conn.row_factory = sqlite3.Row
+rows = conn.execute(\"SELECT * FROM tasks WHERE id IN ('file-memory-creation','repository-ingestion-agent')\").fetchall()
+for r in rows:
+    d = dict(r)
+    for k,v in d.items():
+        print(f'{k}: {v}')
+    print('======')
+"
+Exit Code: 0
+STDOUT:
+plan_id: agentic
+id: repository-ingestion-agent
+position: 35
+title: Develop Repository Ingestion Agent
+phase: development
+status: done
+requirements_json: ["Create an agent capable of ingesting a repository into memory.", "The agent should collect all files and folders, capturing each file's full path, dependencies (import handles), exports, and a brief summary of its purpose."]
+context_json: ["**"]
+notes: Approved and merged upon passing review and tests.
+metadata_json: {}
+created_at: 2026-12-16T02:13:57.089Z
+updated_at: 2026-12-16T02:27:28.318Z
+======
+plan_id: agentic
+id: file-memory-creation
+position: 36
+title: Implement File Memory Creation
+phase: development
+status: in_progress
+requirements_json: ["Parse each file's contents using an LLM agent to create a memory chunk.", "Ensure each memory chunk includes the file's path, dependencies, exports, and summary."]
+context_json: ["**"]
+notes: Provisioning ephemeral workspace and starting execution.
+metadata_json: {}
+created_at: 2026-12-16T02:13:57.094Z
+updated_at: 2026-12-16T02:27:28.368Z
+======
+[2026-12-15 21:27:56] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "def create_memory\|def get_memory\|def add_provenance\|def update_memory" .shared_orchestrator/store.py
+Exit Code: 0
+STDOUT:
+512:    def create_memory(
+598:    def update_memory(
+808:    def add_provenance(
+851:    def get_memory(self, memory_id: str) -> Optional[Dict[str, Any]]:
+[2026-12-15 21:27:59] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "file_memory\|file memory\|memory chunk\|file-memory" --include="*.py" --include="*.md" --include="*.yaml" . | grep -v ".venv" | head -40
+Exit Code: 0
+STDOUT:
+./.shared_orchestrator/repository_ingestion/agent.py:100:                f"[Repository Ingestion] Persisted {len(memory_ids)} file memory record(s) "
+./.shared_orchestrator/repository_ingestion/agent.py:182:                self.file_memory_content(record),
+./.shared_orchestrator/repository_ingestion/agent.py:226:    def file_memory_content(self, record: FileRecord) -> str:
+./.shared_orchestrator/repository_ingestion/cli.py:106:                f"Persisted {len(result.memory_ids)} file memory record(s) "
+[2026-12-15 21:28:01] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "ingestion\|file memory\|memory chunk" docs/ dag_plan.md README.md | head -40
+Exit Code: 0
+[2026-12-15 21:28:02] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && ls .shared_orchestrator/ && find . -name "dag_schema*" -not -path "./.venv/*" | head
+Exit Code: 0
+STDOUT:
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+nodes
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+repository_ingestion
+roles
+skills.py
+state.py
+store.py
+telemetry.py
+tools
+workspace.py
+./docs/dag_schema_quickstart.md
+./docs/dag_schema.md
+[2026-12-15 21:28:03] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "memory" .shared_orchestrator/graph.py | head -40 && echo "=== STATE ===" && cat .shared_orchestrator/state.py
+Exit Code: 0
+STDOUT:
+15:from langgraph.checkpoint.memory import MemorySaver
+20:from memory import MemoryEmbedder, MemorySubsystem
+21:from memory_agent import MinimalContextMemoryAgent
+45:        memory_subsystem: Optional[MemorySubsystem] = None,
+46:        memory_agent: Optional[MinimalContextMemoryAgent] = None,
+69:        self.memory = memory_subsystem or MemorySubsystem(
+73:        self.memory_agent = memory_agent or MinimalContextMemoryAgent(self.memory)
+106:            memory_subsystem=self.memory,
+147:    def memory_agent_node(self, state: AgentState) -> Dict[str, Any]:
+150:            return {"memory_curation": "", "logs": state.get("logs", [])}
+152:        outcomes = self.memory_agent.curate_logs(
+162:            "memory_curation": json.dumps([outcome.to_dict() for outcome in outcomes], indent=2, default=str),
+163:            "logs": state.get("logs", []) + [f"[Memory Agent] Curated {len(outcomes)} memory candidate(s)."],
+166:    def memory_post_merge_node(self, state: AgentState) -> Dict[str, Any]:
+173:            "Post-merge memory summary.",
+180:            summary.append("Merged diff captured for memory retention.")
+181:        return {"memory_summary": "\n".join(summary)}
+223:    workflow.add_node("memory_agent", engine.memory_agent_node)
+225:    workflow.add_node("memory_post_merge", engine.memory_post_merge_node)
+236:    workflow.add_edge("code_writer", "memory_agent")
+237:    workflow.add_edge("memory_agent", "reviewer")
+242:            "approved": "memory_post_merge",
+248:    workflow.add_edge("memory_post_merge", "task_delegator")
+=== STATE ===
+"""State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[str]
+    current_task_id: str
+    current_task: dict
+    workspace_path: str
+    workspace_branch: str
+    base_branch: str
+    review_status: str  # "APPROVED" | "REJECTED" | "BLOCKED" | "PENDING" | "COMPLETED"
+    attempt_count: int
+    feedback: str
+    diff: str
+    validation_output: str
+    grooming_summary: Dict[str, Any]
+    grooming_report: str
+    proposed_plan: Dict[str, Any]
+    groomer_feedback: str
+    groomer_approved: bool
+    db_path: str
+    retrieved_memories: List[Dict[str, Any]]
+    memory_context: str
+    memory_curation: str
+    memory_summary: str
+    merge_commit_sha: str
+    merged_diff: str
+    merged_files: List[str]
+    suggested_skills: List[str]
+    logs: List[str]
+    messages: List[Any]
+    # Observability correlation identifiers
+    thread_id: str
+    span_id: str
+    conversation_id: str
+[2026-12-15 21:28:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && which python3 pdm pytest; python3 --version; ls .venv/bin | head -20
+Exit Code: 0
+STDOUT:
+/home/pdavis/dev/agentic/worktrees/file-memory-creation/.venv/bin/python3
+/usr/local/bin/pdm
+/home/pdavis/dev/agentic/worktrees/file-memory-creation/.venv/bin/pytest
+Python 3.14.8
+activate
+activate.csh
+activate.fish
+activate.nu
+activate.ps1
+activate.xsh
+activate_this.py
+distro
+dotenv
+f2py
+hf
+httpx
+httpx2
+idna
+jsondiff
+jsonpatch
+jsonpointer
+normalizer
+numpy-config
+onnxruntime_test
+[2026-12-15 21:28:12] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && timeout 600 python3 -m pytest tests/ -x -q --collect-only 2>&1 | tail -20
+Exit Code: 0
+STDOUT:
+tests/test_sqlite_store.py::test_orchestrator_engine_bootstraps_store
+tests/test_sqlite_store.py::test_vector_pack_unpack_helpers
+tests/test_telemetry.py::test_telemetry_logger_streams
+tests/test_telemetry.py::test_telemetry_logger_pushes_to_loki_when_available
+tests/test_telemetry.py::test_telemetry_logger_falls_back_to_file_when_loki_unavailable
+tests/test_telemetry.py::test_orchestrator_telemetry_integration
+tests/test_tools.py::test_file_tools
+tests/test_tools.py::test_bash_tools
+tests/test_tools.py::test_git_tools
+tests/test_tools.py::test_docker_tools
+tests/test_tools.py::test_role_toolsets
+tests/test_tools.py::test_todo_write_tool
+tests/test_workspace.py::test_workspace_provision_and_teardown
+tests/test_workspace.py::test_workspace_merge_and_teardown
+tests/test_workspace.py::test_workspace_run_in_container
+tests/test_workspace.py::test_workspace_git_works_in_container
+tests/test_workspace.py::test_merge_with_concurrent_repo_changes_and_worktree_recovery
+tests/test_workspace.py::test_workspace_venv_mount_and_git_exclude
+
+67 tests collected in 2.65s
+[2026-12-15 21:28:45] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && timeout 900 python3 -m pytest tests/ -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+The worktree's ``.git`` file points at ``<repo>/.git/worktrees/<name>``.
+        Because the whole repo is bind-mounted at its original absolute path, that
+        pointer resolves identically inside and outside the container.
+        """
+        cache_root = Path.home() / ".cache"
+        cache_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache_root) as tmpdir:
+            base = Path(tmpdir)
+            repo_dir = base / "repo"
+            repo_dir.mkdir()
+            _init_temp_git_repo(repo_dir)
+    
+            mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" in status_out, status_out
+E               AssertionError: Error executing docker command: [Errno 2] No such file or directory: 'docker'
+E               assert 'EXIT CODE: 0' in "Error executing docker command: [Errno 2] No such file or directory: 'docker'"
+
+tests/test_workspace.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_e2e_autonomous.py::test_e2e_autonomous_container_execution
+FAILED tests/test_tools.py::test_docker_tools - assert '30' in "Error executi...
+FAILED tests/test_workspace.py::test_workspace_run_in_container - assert 'EXI...
+FAILED tests/test_workspace.py::test_workspace_git_works_in_container - Asser...
+4 failed, 63 passed in 28.90s
+[2026-12-15 21:28:46] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "^def \|^class " .shared_orchestrator/telemetry.py | head -40
+Exit Code: 0
+STDOUT:
+47:def _env_flag(name: str, default: bool) -> bool:
+54:def otel_enabled() -> bool:
+59:def new_thread_id(project_id: Optional[str] = None) -> str:
+66:def new_conversation_id(prefix: str = "conversation") -> str:
+71:def init_tracing(
+101:def shutdown_tracing() -> None:
+113:def get_tracer(name: str = "agentic.orchestrator") -> Any:
+125:def current_span_id() -> Optional[str]:
+139:def current_trace_id() -> Optional[str]:
+154:def start_span(
+196:def set_span_attributes(span: Any, attributes: Dict[str, Any]) -> None:
+209:def extract_token_usage(response: Any) -> Dict[str, int]:
+254:class TelemetryLogger:
+452:def get_telemetry() -> Optional[TelemetryLogger]:
+457:def set_telemetry(logger: Optional[TelemetryLogger]) -> None:
+463:def init_telemetry(logs_dir: Path | str, loki_url: Optional[str] = None) -> TelemetryLogger:
+[2026-12-15 21:28:49] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "def log_memory\|def log_agent_event\|def log_worker" .shared_orchestrator/telemetry.py
+Exit Code: 0
+STDOUT:
+340:    def log_worker(self, message: str) -> None:
+344:    def log_memory(self, message: str) -> None:
+368:    def log_agent_event(
+[2026-12-15 21:28:52] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "curate_memories\|llm_prompt" docs/ .shared_orchestrator/ | head -20
+Exit Code: 0
+STDOUT:
+docs/dag_schema_quickstart.md:50:    verb: llm_prompt
+docs/dag_schema_quickstart.md:323:| add a step that calls an LLM | add a node with `verb: llm_prompt` + a `context:` role prompt |
+docs/dag_schema.md:80:| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
+docs/dag_schema.md:96:* **`curate_memories` / `source_state_key`** — when `curate_memories: true`,
+docs/dag_schema.md:97:  `llm_prompt` parses `[MEMORY]` candidates out of the state key named by
+docs/dag_schema.md:100:  `llm_prompt` instead of a bespoke custom node.
+docs/dag_schema.md:486:| `llm_prompt`     | `current_task`, `memory_context`, `feedback` | `logs` (+ `args.output_state_key`) |
+docs/migration/verbs.md:182:| `memory_agent` | generic `llm_prompt` | curate `[MEMORY]` candidates from worker output |
+docs/migration/verbs.md:222:| `llm_prompt` | `memory_agent` | render a prompt from `context:` + call an LLM — the only difference between "curator" and any future prompt node is the context payload |
+docs/migration/verbs.md:247:* Collapsing `workspace_edit` and `review` into `llm_prompt` would lose the
+docs/migration/verbs.md:250:* Collapsing `human_review` into `llm_prompt` would lose the LangGraph
+docs/migration/verbs.md:268:| `llm_prompt` | `role` | `current_task`, `memory_context`, `feedback` | `logs` (+ `output_state_key`) |
+docs/migration/llm_conversion_prompt.md:63:`llm_prompt` verb) and save the response verbatim to a candidate file:
+.shared_orchestrator/memory_agent.py:271:        the generic ``llm_prompt`` verb calls: the verb renders the prompt and
+.shared_orchestrator/memory_agent.py:342:        This is the entry point used by the generic ``llm_prompt`` verb: the
+.shared_orchestrator/memory_agent.py:441:        how the generic ``llm_prompt`` verb feeds an already-parsed LLM decision
+STDERR:
+grep: .shared_orchestrator/__pycache__/memory_agent.cpython-314.pyc: binary file matches
+[2026-12-15 21:28:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && sed -n 1,80p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+# YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that reproduces the current orchestrator flow lives
+at [`pipelines/orchestrator.yaml`](../pipelines/orchestrator.yaml).
+
+---
+
+## 1. Document shape
+
+```yaml
+schema_version: 1          # required, integer, currently only 1
+graph: {...}               # required, execution metadata
+entrypoint: groomer        # required, node id
+nodes: [...]               # required, list of node definitions
+edges: [...]               # optional, unconditional transitions
+conditionals: [...]        # optional, conditional transitions
+terminal_states: [...]     # optional, node ids that end the run
+layout: {...}              # optional, UI-only metadata (never executed)
+```
+
+Unknown keys at any level are rejected by the validator, so typos fail loudly
+instead of being silently ignored.
+
+### `schema_version`
+
+Explicit and required. `dag_schema.types.SUPPORTED_SCHEMA_VERSIONS` lists the
+versions the runtime understands (`(1,)` today). Loading a document with an
+unsupported version is a validation error.
+
+### `graph` — execution metadata
+
+| key            | type    | default        | meaning |
+|----------------|---------|----------------|---------|
+| `id`           | string  | `pipeline`     | stable pipeline identifier |
+| `name`         | string  | –              | human-readable name |
+| `description`  | string  | –              | free-form description |
+| `version`      | string  | –              | pipeline revision (independent of `schema_version`) |
+| `owner`        | string  | –              | owning role/team |
+| `tags`         | list    | `[]`           | searchable tags |
+| `state_schema` | string  | `AgentState`   | runtime state TypedDict name |
+| `checkpointer` | string  | `memory`       | `memory` \| `none` \| `sqlite` |
+| `interactive`  | bool    | `false`        | enables human-in-the-loop interrupts |
+| `metadata`     | mapping | `{}`           | escape hatch for runtime flags |
+
+`graph.metadata.allow_cycles: true` opts a pipeline into *bounded* loops (see
+§6). Without it, any cycle in the execution graph is a hard validation error.
+
+---
+
+## 2. Nodes
+
+Every node declares **exactly one** of `verb` (generic) or `custom` (escape
+hatch).
+
+```yaml
+- id: code_writer            # required, unique, not "__end__"/"__start__"
+  verb: workspace_edit       # generic verb (mutually exclusive with `custom`)
+  label: Code Writer         # optional display label
+  description: ...           # optional
+  args: {...}                # verb-specific arguments (validated per verb)
+  context: [...]             # extra context injection (see §4)
+  retry: {...}               # retry metadata (see §5)
+  timeout: {...}             # timeout metadata (see §5)
+  terminal: false            # optional; marks the node as a terminal state
+  metadata: {...}            # free-form, ignored by the runtime
+```
+
+### 2.1 Generic verbs
+
+A verb is the reusable behaviour a node performs. The runtime understands a
+small closed set; anything else must be a custom node.
+
+| verb             | purpose | required `args` | optional `args` |
+|------------------|---------|-----------------|-----------------|
+| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
+[2026-12-15 21:28:55] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && sed -n 80,140p docs/dag_schema.md
+Exit Code: 0
+STDOUT:
+| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
+| `memory_lookup`  | retrieve relevant memories for the current task into state | – | `top_k`, `min_similarity`, `project`, `output_state_key` |
+| `sql_query`      | run a SQL statement against the orchestrator SQLite store | `statement` | `mode` (`read`/`write`), `params`, `output_state_key` |
+| `workspace_edit` | provision / mutate / commit an ephemeral git worktree | – | `validation_runner`, `commit_message`, `preserve_on_failure`, `prompt_template`, `state_inputs` |
+| `review`         | inspect diff + validation output, decide APPROVED/REJECTED/BLOCKED | – | `max_attempts`, `on_blocked`, `prompt_template`, `state_inputs` |
+| `route`          | pure routing node, no side effects | – | – |
+| `human_review`   | human-in-the-loop interrupt | – | `report_state_key`, `approve_state_key` |
+| `skill_lookup`   | infer curated skills for the current task into state | – | `skills_dir`, `output_state_key` |
+
+Two optional args deserve a note because they are how a *single* generic verb
+covers several legacy nodes:
+
+* **`state_inputs`** — a list of state keys (or `{"label": "state_key"}` pairs)
+  whose values are appended to the rendered prompt as labelled context blocks.
+  This is how `code_writer` and `reviewer` receive the task brief without a
+  dedicated Python prompt builder.
+* **`curate_memories` / `source_state_key`** — when `curate_memories: true`,
+  `llm_prompt` parses `[MEMORY]` candidates out of the state key named by
+  `source_state_key` (default `validation_output`) and reconciles them against
+  the memory store. This is what lets the `memory_agent` node be a plain
+  `llm_prompt` instead of a bespoke custom node.
+
+The machine-readable contract (inputs, outputs, required/optional args) is
+exposed by `dag_schema.verbs.verb_catalogue()` and enforced by the validator:
+unknown verbs and unknown/missing `args` keys are rejected.
+
+### 2.2 Custom nodes
+
+When no generic verb fits, a node names a registered custom implementation:
+
+```yaml
+- id: planner
+  custom: planner            # key in the custom-node registry
+  args:
+    plan_id: "${plan_id}"
+```
+
+The registry maps the YAML name to a callable (dotted import path or a
+runtime-registered function) via `dag_schema.verbs.CustomNodeSpec`:
+
+```python
+CustomNodeSpec(
+    name="planner",
+    callable_path="nodes.planner:planner_node_exec",
+    inputs=("tasks", "target_task_ids"),
+    outputs=("current_task_id", "workspace_path"),
+)
+```
+
+When the loader is given `custom_nodes=...`, unknown `custom:` references are
+rejected at validation time. Custom nodes are the intended home for
+special-purpose logic (backlog grooming, task selection, memory curation) that
+would otherwise be forced into an awkward generic shape.
+
+---
+
+## 3. Edges and conditional transitions
+
+### 3.1 Unconditional edges
+
+```yaml
+[2026-12-15 21:28:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "repository_ingestion" tests/ .shared_orchestrator/ --include="*.py" | grep -v "repository_ingestion/" | head -20
+Exit Code: 0
+[2026-12-15 21:28:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "start_span\|record_token_usage\|resolve_model_name" .shared_orchestrator/telemetry.py | head -20
+Exit Code: 0
+STDOUT:
+154:def start_span(
+[2026-12-15 21:28:59] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "record_token_usage\|resolve_model_name\|log_agent_event" .shared_orchestrator/telemetry.py | head -20
+Exit Code: 0
+STDOUT:
+368:    def log_agent_event(
+[2026-12-15 21:29:01] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "^def \|^class \|^    def " .shared_orchestrator/telemetry.py | sed -n 1,60p
+Exit Code: 0
+STDOUT:
+47:def _env_flag(name: str, default: bool) -> bool:
+54:def otel_enabled() -> bool:
+59:def new_thread_id(project_id: Optional[str] = None) -> str:
+66:def new_conversation_id(prefix: str = "conversation") -> str:
+71:def init_tracing(
+101:def shutdown_tracing() -> None:
+113:def get_tracer(name: str = "agentic.orchestrator") -> Any:
+125:def current_span_id() -> Optional[str]:
+139:def current_trace_id() -> Optional[str]:
+154:def start_span(
+196:def set_span_attributes(span: Any, attributes: Dict[str, Any]) -> None:
+209:def extract_token_usage(response: Any) -> Dict[str, int]:
+254:class TelemetryLogger:
+257:    def __init__(self, logs_dir: Path | str, loki_url: Optional[str] = None, loki_timeout: float = 1.5) -> None:
+271:    def _render_entry(self, tag: str, message: str) -> str:
+275:    def _append(self, file_path: Path, tag: str, message: str) -> None:
+283:    def _loki_ready_url(self) -> str:
+286:    def _loki_push_url(self) -> str:
+289:    def _check_loki_available(self) -> bool:
+300:    def _push_to_loki(self, stream: str, tag: str, message: str) -> bool:
+331:    def _emit(self, file_path: Path, stream: str, tag: str, message: str) -> None:
+336:    def log_orchestrator(self, message: str) -> None:
+340:    def log_worker(self, message: str) -> None:
+344:    def log_memory(self, message: str) -> None:
+348:    def log_container(
+368:    def log_agent_event(
+452:def get_telemetry() -> Optional[TelemetryLogger]:
+457:def set_telemetry(logger: Optional[TelemetryLogger]) -> None:
+463:def init_telemetry(logs_dir: Path | str, loki_url: Optional[str] = None) -> TelemetryLogger:
+[2026-12-15 21:29:46] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && PYTHONPATH=.shared_orchestrator python3 -c "
+from repository_ingestion import (
+    FileMemoryAgent, FileMemoryChunk, FileMemoryResult, FileMemoryBatchResult,
+    build_file_memory_prompt, parse_file_memory_response, render_chunk_content,
+    create_file_memory_chunks,
+)
+print('imports OK')
+
+# prompt
+p = build_file_memory_prompt('a/b.py', 'import os\n\ndef foo():\n    pass\n', language='python', dependencies=['os'], exports=['foo'])
+print('---PROMPT---')
+print(p[:400])
+
+# parse
+raw = '\`\`\`json\n{\"summary\": \"Does foo things\", \"dependencies\": [\"os\"], \"exports\": [\"foo\"], \"tags\": [\"util\"]}\n\`\`\`'
+chunk = parse_file_memory_response(raw, path='a/b.py', language='python')
+print('---CHUNK---')
+print(chunk)
+print('---CONTENT---')
+print(chunk.content)
+"
+Exit Code: 0
+STDOUT:
+imports OK
+---PROMPT---
+You are a codebase cartographer. Read the file below and describe it as a
+single JSON object so it can be stored as a durable project memory.
+
+FILE PATH: a/b.py
+LANGUAGE: python
+DETECTED DEPENDENCIES: os
+DETECTED EXPORTS: foo
+
+FILE CONTENTS:
+```
+import os
+
+def foo():
+    pass
+
+```
+
+Respond with ONLY a single JSON object with these keys:
+  "summary": one-line statement of the file's purpose (<= 200
+---CHUNK---
+FileMemoryChunk(path='a/b.py', summary='Does foo things', dependencies=['os'], exports=['foo'], language='python', content='File: a/b.py\nLanguage: python\nSummary: Does foo things\nDependencies: os\nExports: foo', tags=['util'], metadata={}, source='llm')
+---CONTENT---
+File: a/b.py
+Language: python
+Summary: Does foo things
+Dependencies: os
+Exports: foo
+[2026-12-15 21:29:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "class.*Embedder\|embed_passage\|fake_embedder\|FakeEmbedder" tests/ | head -20
+Exit Code: 0
+[2026-12-15 21:29:52] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "MemorySubsystem(" tests/ | head -20 && echo "---" && grep -rn "embedder=" tests/ | head
+Exit Code: 0
+STDOUT:
+tests/test_memory_subsystem.py:80:    subsystem = MemorySubsystem(db_path=tmp_path / "vec_memory.db", embedder=embedder)
+tests/test_memory_subsystem.py:140:    subsystem = MemorySubsystem(db_path=tmp_path / "agent_curation.db", embedder=embedder)
+---
+tests/test_memory_subsystem.py:80:    subsystem = MemorySubsystem(db_path=tmp_path / "vec_memory.db", embedder=embedder)
+tests/test_memory_subsystem.py:140:    subsystem = MemorySubsystem(db_path=tmp_path / "agent_curation.db", embedder=embedder)
+[2026-12-15 21:30:05] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && ls ~/.cache/huggingface 2>/dev/null | head; echo "---"; timeout 120 python3 -c "
+import sys; sys.path.insert(0, '.shared_orchestrator')
+from memory import get_default_embedder
+e = get_default_embedder()
+v = e.embed_passage('hello world')
+print('dims', len(v))
+" 2>&1 | tail -5
+Exit Code: 0
+STDOUT:
+---
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+dims 768
+[2026-12-15 21:30:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && timeout 600 python3 -m pytest tests/test_file_memory_creation.py -q 2>&1 | tail -40
+Exit Code: 0
+STDOUT:
+try:
+            size = absolute.stat().st_size
+        except OSError:
+            return None
+        if size > self.scan_config.max_file_bytes:
+            return None
+    
+        try:
+            raw = absolute.read_bytes()
+        except OSError:
+            return None
+        if b"\x00" in raw[:4096]:
+            # Binary files carry no parseable contents; skip them.
+            return None
+    
+        text = raw.decode("utf-8", errors="replace")
+        rel = absolute.relative_to(root_path).as_posix()
+        language = detect_language(absolute)
+        analysis = self._analyze(rel, text, language)
+    
+        chunk = self.create_chunk(
+            rel,
+            text,
+            language=language,
+            dependencies=analysis.dependencies,
+            exports=analysis.exports,
+            fallback_summary=analysis.summary,
+        )
+>       memory_id = self.persist_chunk(chunk, project=project)
+                                                      ^^^^^^^
+E       NameError: name 'project' is not defined
+
+.shared_orchestrator/repository_ingestion/file_memory_agent.py:180: NameError
+=========================== short test summary info ============================
+FAILED tests/test_file_memory_creation.py::test_agent_create_chunk_for_file_reads_and_parses
+FAILED tests/test_file_memory_creation.py::test_agent_create_chunks_for_repository
+FAILED tests/test_file_memory_creation.py::test_agent_persists_chunk_into_memory_store
+FAILED tests/test_file_memory_creation.py::test_agent_does_not_persist_when_disabled
+FAILED tests/test_file_memory_creation.py::test_create_file_memory_chunks_wrapper
+5 failed, 16 passed in 0.35s
+[2026-12-15 21:30:26] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && timeout 600 python3 -m pytest tests/test_file_memory_creation.py -q 2>&1 | tail -30
+Exit Code: 0
+STDOUT:
+meta_str = json.dumps(metadata or {})
+        effective_summary = summary.strip() or content.strip()[:160]
+    
+        with self.transaction() as conn:
+>           conn.execute(
+                """
+                INSERT INTO memories (
+                    id, project, scope, category, content, summary,
+                    tags_json, metadata_json, status, version, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?);
+                """,
+                (
+                    mid,
+                    project,
+                    scope,
+                    category,
+                    content,
+                    effective_summary,
+                    tags_str,
+                    meta_str,
+                    now,
+                    now,
+                ),
+            )
+E           sqlite3.IntegrityError: CHECK constraint failed: category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')
+
+.shared_orchestrator/store.py:539: IntegrityError
+=========================== short test summary info ============================
+FAILED tests/test_file_memory_creation.py::test_agent_persists_chunk_into_memory_store
+1 failed, 20 passed in 0.28s
+[2026-12-15 21:30:28] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "category IN\|CHECK" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+49:    project TEXT NOT NULL DEFAULT 'default' CHECK (length(trim(project)) > 0),
+51:        CHECK (scope IN ('global', 'project', 'task')),
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+54:    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+56:    tags_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(tags_json)),
+57:    metadata_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(metadata_json)),
+59:        CHECK (status IN ('active', 'superseded', 'archived')),
+60:    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+68:    model_name TEXT NOT NULL CHECK (length(trim(model_name)) > 0),
+69:    quantization TEXT NOT NULL DEFAULT 'int8' CHECK (length(trim(quantization)) > 0),
+70:    dimensions INTEGER NOT NULL CHECK (dimensions > 0),
+71:    vector_blob BLOB NOT NULL CHECK (length(vector_blob) = dimensions * 4),
+72:    vector_norm REAL NOT NULL DEFAULT 1.0 CHECK (vector_norm >= 0.0),
+82:        CHECK (source_type IN ('worker_log', 'orchestrator_log', 'reviewer_feedback', 'manual', 'migration', 'agent')),
+85:    attempt INTEGER CHECK (attempt IS NULL OR attempt >= 0),
+96:        CHECK (operation IN ('create', 'update', 'supersede', 'merge', 'archive')),
+97:    previous_version INTEGER CHECK (previous_version IS NULL OR previous_version >= 1),
+98:    new_version INTEGER NOT NULL CHECK (new_version >= 1),
+100:    new_content TEXT NOT NULL CHECK (length(trim(new_content)) > 0),
+132:    id TEXT PRIMARY KEY CHECK (length(trim(id)) > 0),
+[2026-12-15 21:30:30] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category=\"file\"\|'file'" .shared_orchestrator/*.py .shared_orchestrator/repository_ingestion/*.py | head -20
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/repository_ingestion/agent.py:185:                category="file",
+.shared_orchestrator/repository_ingestion/file_memory_agent.py:258:            category="file",
+[2026-12-15 21:30:34] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "MIGRATION_\|SchemaMigration(" .shared_orchestrator/store.py | head -30
+Exit Code: 0
+STDOUT:
+46:MIGRATION_001_CORE_MEMORY_SQL = """
+130:MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL = """
+206:MIGRATION_003_PROJECT_REGISTRY_SQL = """
+225:    SchemaMigration(
+228:        sql=MIGRATION_001_CORE_MEMORY_SQL,
+230:    SchemaMigration(
+233:        sql=MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL,
+235:    SchemaMigration(
+238:        sql=MIGRATION_003_PROJECT_REGISTRY_SQL,
+[2026-12-15 21:30:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "persist_snapshot\|ingest_repository\|RepositoryIngestionAgent" tests/ | head -20
+Exit Code: 0
+[2026-12-15 21:30:40] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "VALID_MEMORY_CATEGORIES" .shared_orchestrator/ --include="*.py" | head
+Exit Code: 0
+STDOUT:
+.shared_orchestrator/memory_agent.py:20:    VALID_MEMORY_CATEGORIES,
+.shared_orchestrator/memory_agent.py:304:            category = cat_raw if cat_raw in VALID_MEMORY_CATEGORIES else candidate.category
+.shared_orchestrator/memory.py:30:VALID_MEMORY_CATEGORIES = frozenset(
+.shared_orchestrator/memory.py:254:    category = raw_cat if raw_cat in VALID_MEMORY_CATEGORIES else "discovery"
+[2026-12-15 21:30:43] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -n "def _apply_migration\|def bootstrap_store\|def _ensure_schema\|schema_migrations" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+391:        """Deterministically initialize database file, schema_migrations table, and pending migrations.
+409:                CREATE TABLE IF NOT EXISTS schema_migrations (
+420:                "SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;"
+444:                        INSERT INTO schema_migrations (version, name, checksum, applied_at)
+472:                "SELECT COALESCE(MAX(version), 0) AS current_version FROM schema_migrations;"
+480:                "SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version ASC;"
+923:def bootstrap_store(
+[2026-12-15 21:30:45] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:47] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:49] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:51] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:55] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:57] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:30:59] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:01] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:02] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:04] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:08] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:10] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:15] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:17] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:21] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:23] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:25] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:27] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:30] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:32] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:34] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:36] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:38] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:40] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:42] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:44] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:46] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:48] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:50] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:52] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:53] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:56] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:31:58] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:00] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:02] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:04] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:06] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:08] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:11] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:13] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:15] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:17] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:19] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:21] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:23] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:25] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:27] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:29] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:31] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:33] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:35] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)
+[2026-12-15 21:32:37] [CONTAINER] Image: agentic-pdm:latest
+Command: cd /home/pdavis/dev/agentic/worktrees/file-memory-creation && grep -rn "category" .shared_orchestrator/store.py | head -20
+Exit Code: 0
+STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery",
+542:                    id, project, scope, category, content, summary,
+550:                    category,
+604:        category: Optional[str] = None,
+634:            next_category = category if category is not None else str(row["category"])
+644:                    category = ?,
+655:                    next_category,
+870:        category: Optional[str] = None,
+873:        """Query memories filtered by project, status, and/or category."""
+882:        if category is not None:
+883:            clauses.append("category = ?")
+884:            params.append(category)

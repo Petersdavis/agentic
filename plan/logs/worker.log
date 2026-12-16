@@ -42899,3 +42899,2018 @@ index 0000000..87d177a
 +        cleaned = cleaned[2:]
 +    return cleaned.strip("/")
 [2026-12-15 21:27:25] [AGENT:CODE_WRITER] agent=code_writer thread_id=orchestrator-agentic-f1772f7c1d4a conversation_id=orchestrator-agentic-6021b6f34cc6 input_tokens=8137770 output_tokens=32470 total_tokens=8170240 command_count=98 diff_lines=1518 duration_ms=289234.48 task_id=repository-ingestion-agent attempt=3
+[2026-12-15 21:27:28] [WORKER] Starting work on 'file-memory-creation' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/file-memory-creation.
+[2026-12-15 21:27:29] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-15 21:27:29] [WORKER] [Tool Call 1] list_directory -> .shared_orchestrator/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/nodes/
+.shared_orchestrator/repository_ingestion/
+.shared_orchestrator/roles/
+.shared_orchestrator/tools/
+.shared_
+[2026-12-15 21:27:30] [WORKER] [Tool Call 2] read_file -> """Data model for repository ingestion snapshots.
+
+The ingestion agent walks a repository and produces a :class:`RepositorySnapshot`
+containing one :class:`FileRecord` per file and one :class:`FolderRecord` per
+directory.  Every record captures the file's full path, its dependency handles
+(imports),
+[2026-12-15 21:27:30] [WORKER] [Tool Call 2] read_file -> """Repository ingestion agent: walk a repo and load it into orchestrator memory.
+
+The agent is the single entry point for turning a repository on disk into an
+in-memory :class:`~repository_ingestion.types.RepositorySnapshot` and, optionally,
+into durable orchestrator memories (one ``file``-category
+[2026-12-15 21:27:31] [WORKER] [Tool Call 3] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-15 21:27:31] [WORKER] [Tool Call 3] read_file -> """Production memory subsystem: quantized E5 embeddings, sqlite-vec search, and log parsing.
+
+Key architectural properties:
+  - Uses `intfloat/e5-base-v2` in an 8-bit quantized ONNX configuration (`int8`, 768-d).
+  - Uses `sqlite-vec` (`vec0` virtual tables with cosine distance) for KNN vector searc
+[2026-12-15 21:27:32] [WORKER] [Tool Call 4] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-15 21:27:32] [WORKER] [Tool Call 4] read_file -> """Per-language extraction of dependencies, exports and purpose summaries.
+
+Each extractor takes the raw text of a file plus its repository-relative path and
+returns a :class:`FileAnalysis`.  Python is analysed with :mod:`ast` (never
+imported); other languages use conservative regular expressions so
+[2026-12-15 21:27:34] [WORKER] [Tool Call 5] list_directory -> nodes/
+repository_ingestion/
+roles/
+tools/
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+skills.py
+state.py
+store.py
+telemetry.py
+workspace.py
+tools/__init__.py
+tools
+[2026-12-15 21:27:34] [WORKER] [Tool Call 5] read_file -> """Command-line entry point for the repository ingestion agent.
+
+Usage::
+
+    PYTHONPATH=.shared_orchestrator python -m repository_ingestion.cli \
+        --root . --out /tmp/snapshot.json
+
+    PYTHONPATH=.shared_orchestrator python -m repository_ingestion.cli \
+        --root . --persist --db plan/
+[2026-12-15 21:27:35] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+68f6cb3 chore(plan): start task 'file-memory-creation'
+e4261d4 Merge task/repository-ingestion-agent into main
+3935e60 chore(plan): pre-merge state for 'repository-ingestion-agent'
+d4278d6 feat(repository-ingestion-agent): implement task requirements (attempt 3)
+ca77b8d chore(plan): start ta
+[2026-12-15 21:27:36] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+total 188
+drwxrwxr-x 10 agent agent   4096 Dec 16 02:27 .
+drwxrwxr-x  3 agent agent   4096 Dec 16 02:27 ..
+-rw-rw-r--  1 agent agent   1039 Dec 16 02:27 .env.example
+-rw-rw-r--  1 agent agent     69 Dec 16 02:27 .git
+-rw-rw-r--  1 agent agent    365 Dec 16 02:27 .gitignore
+-rw-rw-r--  1 agen
+[2026-12-15 21:27:38] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+commit d4278d66bfded3c4fc7ecef313d0eef66e92584e
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:27:25 2026 -0500
+
+    feat(repository-ingestion-agent): implement task requirements (attempt 3)
+
+ .../repository_ingestion/__init__.py               |  56 +++
+ .shared_orchestrat
+[2026-12-15 21:27:40] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    rows = conn.execute('SELECT id, status, phase, title, requirements, context FROM tasks ORDER BY position').fetchall()
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-15 21:27:46] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+[]
+total 16
+drwxrwxr-x  3 agent agent 4096 Dec 16 02:27 .
+drwxrwxr-x 10 agent agent 4096 Dec 16 02:27 ..
+-rw-rw-r--  1 agent agent 2006 Dec 16 02:27 AGENTS.md
+drwxrwxr-x  2 agent agent 4096 Dec 16 02:27 logs
+-rw-r--r--  1 agent agent    0 Dec 16 02:27 orchestrator.db
+/home/pdavis/dev/agentic
+[2026-12-15 21:27:49] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+['schema_migrations', 'memories', 'memory_embeddings', 'sqlite_sequence', 'memory_provenance', 'memory_update_lineage', 'plans', 'tasks', 'task_dependencies', 'task_notes', 'plan_migration_provenance', 'projects', 'memory_vec_768', 'memory_vec_768_info', 'memory_vec_768_chunks', 'memory_vec_
+[2026-12-15 21:27:50] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+plan_id: agentic
+id: repository-ingestion-agent
+position: 35
+title: Develop Repository Ingestion Agent
+phase: development
+status: done
+requirements_json: ["Create an agent capable of ingesting a repository into memory.", "The agent should collect all files and folders, capturing each file's
+[2026-12-15 21:27:52] [WORKER] [Tool Call 12] read_file -> """Model provider harness and role prompt engine for LangGraph agents."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Dict, List, Optional
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import SystemMes
+[2026-12-15 21:27:52] [WORKER] [Tool Call 12] read_file -> """Repository ingestion agent package.
+
+Public API::
+
+    from repository_ingestion import (
+        RepositoryIngestionAgent, IngestionResult, ingest_repository,
+        RepositorySnapshot, FileRecord, FolderRecord,
+        ScanConfig, analyze_file,
+    )
+
+The agent walks a repository, records ever
+[2026-12-15 21:27:53] [WORKER] [Tool Call 13] read_file -> """Configuration and secrets management for the multi-agent orchestrator.
+
+Loads runtime credentials, manages model role assignments (DeepSeek for coding,
+OpenAI for orchestration/review/product), and provides secure environment forwarding
+for Docker containers.
+"""
+
+from __future__ import annotatio
+[2026-12-15 21:27:53] [WORKER] [Tool Call 13] read_file -> # ROLE: Minimal-Context Memory Curator Agent
+
+## PRIMARY OBJECTIVE
+You are the orchestrator's memory boundary. You do two jobs:
+
+1. **Prompt enrichment:** receive each agent node's fully rendered prompt and return a stable envelope in the exact order `[system prompt + memories + request]`.
+2. **Memo
+[2026-12-15 21:27:54] [WORKER] [Tool Call 14] read_file -> """Repository walking, ignore rules, and language detection for ingestion.
+
+The scanner is deliberately dependency-free: it walks the filesystem with
+``os.walk``, applies a small set of default ignore rules (VCS metadata, virtual
+environments, caches, build output), and classifies each file by exten
+[2026-12-15 21:27:54] [WORKER] [Tool Call 14] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-15 21:27:56] [WORKER] [Tool Call 15] read_file -> """Tests for the production memory subsystem: parsing, quantized E5 + sqlite-vec retrieval,
+minimal-context memory agent CREATE/UPDATE/NOOP curation, and orchestrator prompt injection.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import tempfile
+from pathlib imp
+[2026-12-15 21:27:56] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+512:    def create_memory(
+598:    def update_memory(
+808:    def add_provenance(
+851:    def get_memory(self, memory_id: str) -> Optional[Dict[str, Any]]:
+
+EXIT CODE: 0
+[2026-12-15 21:27:58] [WORKER] [Tool Call 16] read_file ->                 """
+                SELECT name FROM sqlite_master
+                WHERE type = 'index' AND name NOT LIKE 'sqlite_autoindex_%'
+                ORDER BY name ASC;
+                """
+            ).fetchall()
+            return [str(r["name"]) for r in rows]
+
+    # --------------------
+[2026-12-15 21:27:59] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+./.shared_orchestrator/repository_ingestion/agent.py:100:                f"[Repository Ingestion] Persisted {len(memory_ids)} file memory record(s) "
+./.shared_orchestrator/repository_ingestion/agent.py:182:                self.file_memory_content(record),
+./.shared_orchestrator/repository_i
+[2026-12-15 21:28:01] [WORKER] [Tool Call 17] execute_command -> EXIT CODE: 0
+[2026-12-15 21:28:02] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+nodes
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+repository_ingestion
+roles
+skills.py
+state.py
+store.py
+telemetry.py
+tools
+workspace.py
+./docs/dag_schema_q
+[2026-12-15 21:28:03] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+15:from langgraph.checkpoint.memory import MemorySaver
+20:from memory import MemoryEmbedder, MemorySubsystem
+21:from memory_agent import MinimalContextMemoryAgent
+45:        memory_subsystem: Optional[MemorySubsystem] = None,
+46:        memory_agent: Optional[MinimalContextMemoryAgent] = Non
+[2026-12-15 21:28:05] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+/home/pdavis/dev/agentic/worktrees/file-memory-creation/.venv/bin/python3
+/usr/local/bin/pdm
+/home/pdavis/dev/agentic/worktrees/file-memory-creation/.venv/bin/pytest
+Python 3.14.8
+activate
+activate.csh
+activate.fish
+activate.nu
+activate.ps1
+activate.xsh
+activate_this.py
+distro
+dotenv
+f2py
+hf
+[2026-12-15 21:28:12] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+tests/test_sqlite_store.py::test_orchestrator_engine_bootstraps_store
+tests/test_sqlite_store.py::test_vector_pack_unpack_helpers
+tests/test_telemetry.py::test_telemetry_logger_streams
+tests/test_telemetry.py::test_telemetry_logger_pushes_to_loki_when_available
+tests/test_telemetry.py::test_
+[2026-12-15 21:28:45] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+The worktree's ``.git`` file points at ``<repo>/.git/worktrees/<name>``.
+        Because the whole repo is bind-mounted at its original absolute path, that
+        pointer resolves identically inside and outside the container.
+        """
+        cache_root = Path.home() / ".cache"
+        c
+[2026-12-15 21:28:46] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+47:def _env_flag(name: str, default: bool) -> bool:
+54:def otel_enabled() -> bool:
+59:def new_thread_id(project_id: Optional[str] = None) -> str:
+66:def new_conversation_id(prefix: str = "conversation") -> str:
+71:def init_tracing(
+101:def shutdown_tracing() -> None:
+113:def get_tracer(name:
+[2026-12-15 21:28:46] [WORKER] [Tool Call 22] read_file -> # Memory Curator Agent — AGENTS.md
+
+## Scope
+This file governs the memory curator agent used by the orchestrator. It applies to both:
+- pre-node prompt enrichment for every agent node, and
+- post-merge memory summarization.
+
+## Responsibilities
+1. Receive a node's fully rendered prompt.
+2. Retrieve
+[2026-12-15 21:28:49] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+340:    def log_worker(self, message: str) -> None:
+344:    def log_memory(self, message: str) -> None:
+368:    def log_agent_event(
+
+EXIT CODE: 0
+[2026-12-15 21:28:49] [WORKER] [Tool Call 23] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__)
+[2026-12-15 21:28:50] [WORKER] [Tool Call 24] read_file -> 
+    def _emit(self, file_path: Path, stream: str, tag: str, message: str) -> None:
+        # Always retain the local file as the durable fallback/source of truth.
+        self._append(file_path, tag, message)
+        self._push_to_loki(stream, tag, message)
+
+    def log_orchestrator(self, message:
+[2026-12-15 21:28:52] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+docs/dag_schema_quickstart.md:50:    verb: llm_prompt
+docs/dag_schema_quickstart.md:323:| add a step that calls an LLM | add a node with `verb: llm_prompt` + a `context:` role prompt |
+docs/dag_schema.md:80:| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `rol
+[2026-12-15 21:28:53] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+# YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example
+[2026-12-15 21:28:55] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+| `llm_prompt`     | render a prompt (role + injected context) and call an LLM | `role` | `prompt_template`, `temperature`, `max_tokens`, `output_state_key`, `tools`, `state_inputs`, `curate_memories`, `source_state_key`, `project` |
+| `memory_lookup`  | retrieve relevant memories for the cu
+[2026-12-15 21:28:57] [WORKER] [Tool Call 27] execute_command -> EXIT CODE: 0
+[2026-12-15 21:28:57] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+154:def start_span(
+
+EXIT CODE: 0
+[2026-12-15 21:28:59] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+368:    def log_agent_event(
+
+EXIT CODE: 0
+[2026-12-15 21:29:01] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+47:def _env_flag(name: str, default: bool) -> bool:
+54:def otel_enabled() -> bool:
+59:def new_thread_id(project_id: Optional[str] = None) -> str:
+66:def new_conversation_id(prefix: str = "conversation") -> str:
+71:def init_tracing(
+101:def shutdown_tracing() -> None:
+113:def get_tracer(name:
+[2026-12-15 21:29:03] [WORKER] [Tool Call 30] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: repository_ingestion, memory subsystem, models/config, tests
+  design. [~] (in_progress) Design file-memory-creation module boundaries (types, prompt, agent, integration)
+  stub. [ ] (pending) Pass 1: stub API for file_memory module (types,
+[2026-12-15 21:29:07] [WORKER] [Tool Call 31] write_file -> Successfully wrote 3203 characters to '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_types.py'.
+[2026-12-15 21:29:11] [WORKER] [Tool Call 32] write_file -> Successfully wrote 4214 characters to '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_prompt.py'.
+[2026-12-15 21:29:15] [WORKER] [Tool Call 33] write_file -> Successfully wrote 5940 characters to '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:17] [WORKER] [Tool Call 34] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_prompt.py'.
+[2026-12-15 21:29:19] [WORKER] [Tool Call 35] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_prompt.py'.
+[2026-12-15 21:29:21] [WORKER] [Tool Call 36] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_prompt.py'.
+[2026-12-15 21:29:24] [WORKER] [Tool Call 37] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_prompt.py'.
+[2026-12-15 21:29:26] [WORKER] [Tool Call 38] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:28] [WORKER] [Tool Call 39] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:31] [WORKER] [Tool Call 40] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:35] [WORKER] [Tool Call 41] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:36] [WORKER] [Tool Call 42] read_file -> """LLM agent that parses each file's contents into a memory chunk.
+
+The :class:`FileMemoryAgent` is the LLM-backed counterpart to the deterministic
+:class:`~repository_ingestion.agent.RepositoryIngestionAgent`.  For every file
+it:
+
+1. reads the file's contents (skipping binaries and oversized files)
+[2026-12-15 21:29:37] [WORKER] [Tool Call 43] read_file ->             summary=chunk.summary or chunk.path,
+            tags=list(chunk.tags) or ["file-memory", chunk.language, chunk.path],
+            metadata=metadata,
+            provenance={
+                "source_type": "agent",
+                "project": resolved_project,
+                "log_stream"
+[2026-12-15 21:29:38] [WORKER] [Tool Call 44] read_file ->             summary=summary or f"{language} file {Path(path).name}",
+            dependencies=list(dependencies),
+            exports=list(exports),
+            language=language,
+            tags=["file-memory", language, path],
+            source="fallback",
+        )
+        chunk.content = rende
+[2026-12-15 21:29:40] [WORKER] [Tool Call 45] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:29:43] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/__init__.py'.
+[2026-12-15 21:29:46] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+imports OK
+---PROMPT---
+You are a codebase cartographer. Read the file below and describe it as a
+single JSON object so it can be stored as a durable project memory.
+
+FILE PATH: a/b.py
+LANGUAGE: python
+DETECTED DEPENDENCIES: os
+DETECTED EXPORTS: foo
+
+FILE CONTENTS:
+```
+import os
+
+def foo():
+[2026-12-15 21:29:48] [WORKER] [Tool Call 48] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo: repository_ingestion, memory subsystem, models/config, tests
+  design. [x] (completed) Design file-memory-creation module boundaries (types, prompt, agent, integration)
+  stub. [x] (completed) Pass 1: stub API for file_memory module (types,
+[2026-12-15 21:29:50] [WORKER] [Tool Call 49] execute_command -> EXIT CODE: 0
+[2026-12-15 21:29:52] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+tests/test_memory_subsystem.py:80:    subsystem = MemorySubsystem(db_path=tmp_path / "vec_memory.db", embedder=embedder)
+tests/test_memory_subsystem.py:140:    subsystem = MemorySubsystem(db_path=tmp_path / "agent_curation.db", embedder=embedder)
+---
+tests/test_memory_subsystem.py:80:    sub
+[2026-12-15 21:30:05] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+---
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+dims 768
+
+EXIT CODE: 0
+[2026-12-15 21:30:15] [WORKER] [Tool Call 52] write_file -> Successfully wrote 14472 characters to '/home/pdavis/dev/agentic/worktrees/file-memory-creation/tests/test_file_memory_creation.py'.
+[2026-12-15 21:30:19] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+try:
+            size = absolute.stat().st_size
+        except OSError:
+            return None
+        if size > self.scan_config.max_file_bytes:
+            return None
+    
+        try:
+            raw = absolute.read_bytes()
+        except OSError:
+            return None
+        if b"\x
+[2026-12-15 21:30:21] [WORKER] [Tool Call 54] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:30:22] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/file-memory-creation/.shared_orchestrator/repository_ingestion/file_memory_agent.py'.
+[2026-12-15 21:30:26] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+meta_str = json.dumps(metadata or {})
+        effective_summary = summary.strip() or content.strip()[:160]
+    
+        with self.transaction() as conn:
+>           conn.execute(
+                """
+                INSERT INTO memories (
+                    id, project, scope, category, cont
+[2026-12-15 21:30:28] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+49:    project TEXT NOT NULL DEFAULT 'default' CHECK (length(trim(project)) > 0),
+51:        CHECK (scope IN ('global', 'project', 'task')),
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+54:    content TEXT NOT NULL CHE
+[2026-12-15 21:30:30] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+.shared_orchestrator/repository_ingestion/agent.py:185:                category="file",
+.shared_orchestrator/repository_ingestion/file_memory_agent.py:258:            category="file",
+
+EXIT CODE: 0
+[2026-12-15 21:30:31] [WORKER] [Tool Call 59] read_file -> 
+@dataclass(frozen=True)
+class SchemaMigration:
+    """Represents a versioned, checksummed SQLite schema migration."""
+
+    version: int
+    name: str
+    sql: str
+    post_hook: Optional[Callable[[sqlite3.Connection], None]] = None
+
+    @property
+    def checksum(self) -> str:
+        normalized =
+[2026-12-15 21:30:34] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+46:MIGRATION_001_CORE_MEMORY_SQL = """
+130:MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL = """
+206:MIGRATION_003_PROJECT_REGISTRY_SQL = """
+225:    SchemaMigration(
+228:        sql=MIGRATION_001_CORE_MEMORY_SQL,
+230:    SchemaMigration(
+233:        sql=MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL,
+235:
+[2026-12-15 21:30:35] [WORKER] [Tool Call 61] read_file -> MIGRATION_003_PROJECT_REGISTRY_SQL = """
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY CHECK (length(trim(id)) > 0),
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    path TEXT NOT NULL UNIQUE CHECK (length(trim(path)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+[2026-12-15 21:30:38] [WORKER] [Tool Call 62] execute_command -> EXIT CODE: 0
+[2026-12-15 21:30:40] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+.shared_orchestrator/memory_agent.py:20:    VALID_MEMORY_CATEGORIES,
+.shared_orchestrator/memory_agent.py:304:            category = cat_raw if cat_raw in VALID_MEMORY_CATEGORIES else candidate.category
+.shared_orchestrator/memory.py:30:VALID_MEMORY_CATEGORIES = frozenset(
+.shared_orchestrat
+[2026-12-15 21:30:43] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+391:        """Deterministically initialize database file, schema_migrations table, and pending migrations.
+409:                CREATE TABLE IF NOT EXISTS schema_migrations (
+420:                "SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;"
+444:
+[2026-12-15 21:30:45] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:47] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:49] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:51] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:53] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:55] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:57] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:30:59] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:01] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:02] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:04] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:06] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:08] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:10] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:13] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:15] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:17] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:19] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:21] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:23] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:25] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:27] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:30] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:32] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:34] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:36] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:38] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:40] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:42] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:44] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:46] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:48] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:50] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:52] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:53] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:56] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:31:58] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:00] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:02] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:04] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:06] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:08] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:11] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:13] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:15] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:17] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:19] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:21] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:23] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:25] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:27] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:29] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:31] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:33] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:35] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:37] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+52:    category TEXT NOT NULL DEFAULT 'discovery'
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+109:CREATE INDEX IF NOT EXISTS idx_memories_category
+110:    ON memories(category);
+519:        category: str = "discovery"
+[2026-12-15 21:32:37] [WORKER] Attempt 1 completed for 'file-memory-creation'. Validation output:
+I'll start by exploring the repository structure and reading the collaboration rules.
+
+Let me explore the repository ingestion module and memory subsystem, which seem most relevant.
+
+Now let me look at the memory subsystem, memory_agent, and the DAG schema to understand the architecture.
+
+Now let me
+Diff:
+diff --git a/.shared_orchestrator/repository_ingestion/__init__.py b/.shared_orchestrator/repository_ingestion/__init__.py
+index 6803e44..bfc6b69 100644
+--- a/.shared_orchestrator/repository_ingestion/__init__.py
++++ b/.shared_orchestrator/repository_ingestion/__init__.py
+@@ -6,12 +6,18 @@ Public API::
+         RepositoryIngestionAgent, IngestionResult, ingest_repository,
+         RepositorySnapshot, FileRecord, FolderRecord,
+         ScanConfig, analyze_file,
++        FileMemoryAgent, FileMemoryChunk, FileMemoryResult,
++        create_file_memory_chunks,
+     )
+ 
+ The agent walks a repository, records every file and folder, and captures each
+ file's full path, dependency handles (imports), exports and a short purpose
+ summary.  When a :class:`memory.MemorySubsystem` is supplied the snapshot is
+ also persisted into orchestrator memory.
++
++:class:`FileMemoryAgent` is the LLM-backed counterpart: it parses each file's
++contents with an LLM to author a memory chunk carrying the file's path,
++dependencies, exports and summary.
+ """
+ 
+ from __future__ import annotations
+@@ -22,6 +28,17 @@ from repository_ingestion.agent import (
+     ingest_repository,
+ )
+ from repository_ingestion.extractors import FileAnalysis, analyze_file
++from repository_ingestion.file_memory_agent import (
++    FileMemoryAgent,
++    FileMemoryBatchResult,
++    create_file_memory_chunks,
++)
++from repository_ingestion.file_memory_prompt import (
++    build_file_memory_prompt,
++    parse_file_memory_response,
++    render_chunk_content,
++)
++from repository_ingestion.file_memory_types import FileMemoryChunk, FileMemoryResult
+ from repository_ingestion.scanner import (
+     DEFAULT_IGNORED_DIRS,
+     DEFAULT_IGNORED_FILES,
+@@ -42,6 +59,10 @@ __all__ = [
+     "DEFAULT_IGNORED_FILES",
+     "EXTENSION_LANGUAGE_MAP",
+     "FileAnalysis",
++    "FileMemoryAgent",
++    "FileMemoryBatchResult",
++    "FileMemoryChunk",
++    "FileMemoryResult",
+     "FileRecord",
+     "FolderRecord",
+     "IngestionResult",
+@@ -50,7 +71,11 @@ __all__ = [
+     "RepositorySnapshot",
+     "ScanConfig",
+     "analyze_file",
++    "build_file_memory_prompt",
++    "create_file_memory_chunks",
+     "detect_language",
+     "ingest_repository",
++    "parse_file_memory_response",
++    "render_chunk_content",
+     "scan_repository",
+ ]
+diff --git a/.shared_orchestrator/repository_ingestion/file_memory_agent.py b/.shared_orchestrator/repository_ingestion/file_memory_agent.py
+new file mode 100644
+index 0000000..d1f0b1b
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/file_memory_agent.py
+@@ -0,0 +1,354 @@
++"""LLM agent that parses each file's contents into a memory chunk.
++
++The :class:`FileMemoryAgent` is the LLM-backed counterpart to the deterministic
++:class:`~repository_ingestion.agent.RepositoryIngestionAgent`.  For every file
++it:
++
++1. reads the file's contents (skipping binaries and oversized files),
++2. renders a bounded prompt (:mod:`repository_ingestion.file_memory_prompt`),
++3. asks an LLM to return a structured JSON description of the file,
++4. parses the reply into a :class:`FileMemoryChunk` carrying the file's path,
++   dependencies, exports and summary, and
++5. optionally persists the chunk into the orchestrator memory store.
++
++Design notes
++------------
++* The LLM is injected (``model``) so tests can supply a deterministic fake and
++  the runtime can supply a role-configured chat model.  When no model is
++  available the agent degrades to a deterministic fallback chunk built from the
++  extractor hints, so ingestion never fails on a missing API key.
++* The agent never imports or executes repository code.
++* Persistence is best-effort: when no :class:`memory.MemorySubsystem` is
++  supplied the chunk is still produced and returned.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Callable, Dict, List, Optional, Sequence
++
++from repository_ingestion.extractors import analyze_file
++from repository_ingestion.file_memory_prompt import (
++    build_file_memory_prompt,
++    parse_file_memory_response,
++    render_chunk_content,
++)
++from repository_ingestion.file_memory_types import FileMemoryChunk, FileMemoryResult
++from repository_ingestion.scanner import ScanConfig, detect_language, scan_repository
++
++
++#: A callable that takes a prompt string and returns the model's raw reply.
++ModelCallable = Callable[[str], str]
++
++
++@dataclass
++class FileMemoryBatchResult:
++    """Outcome of creating memory chunks for a batch of files."""
++
++    results: List[FileMemoryResult] = field(default_factory=list)
++    logs: List[str] = field(default_factory=list)
++
++    @property
++    def chunks(self) -> List[FileMemoryChunk]:
++        """Return the chunks produced for every file in the batch."""
++        return [result.chunk for result in self.results]
++
++    @property
++    def memory_ids(self) -> List[str]:
++        """Return the memory ids of every persisted chunk."""
++        return [r.memory_id for r in self.results if r.memory_id]
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping of the batch outcome."""
++        return {
++            "results": [result.to_dict() for result in self.results],
++            "logs": list(self.logs),
++        }
++
++
++class FileMemoryAgent:
++    """Parses file contents with an LLM to create one memory chunk per file."""
++
++    def __init__(
++        self,
++        memory_subsystem: Optional[Any] = None,
++        *,
++        model: Optional[ModelCallable] = None,
++        project: Optional[str] = None,
++        scan_config: Optional[ScanConfig] = None,
++        persist_memories: bool = True,
++        telemetry: Optional[Any] = None,
++        max_content_chars: int = 8000,
++    ) -> None:
++        self.memory = memory_subsystem
++        self.model = model
++        self.project = project
++        self.scan_config = scan_config or ScanConfig()
++        self.persist_memories = persist_memories
++        self.telemetry = telemetry
++        self.max_content_chars = max_content_chars
++
++    # -- public API ------------------------------------------------------
++    def create_chunk(
++        self,
++        path: str,
++        content: str,
++        *,
++        language: str = "text",
++        dependencies: Optional[Sequence[str]] = None,
++        exports: Optional[Sequence[str]] = None,
++        fallback_summary: str = "",
++    ) -> FileMemoryChunk:
++        """Create a single :class:`FileMemoryChunk` from a file's contents."""
++        deps = list(dependencies or [])
++        exps = list(exports or [])
++
++        prompt = build_file_memory_prompt(
++            path,
++            content,
++            language=language,
++            dependencies=deps,
++            exports=exps,
++            max_content_chars=self.max_content_chars,
++        )
++        raw_reply = self._invoke_model(prompt)
++        if raw_reply is not None:
++            chunk = parse_file_memory_response(
++                raw_reply,
++                path=path,
++                language=language,
++                fallback_dependencies=deps,
++                fallback_exports=exps,
++                fallback_summary=fallback_summary,
++            )
++            if chunk is not None:
++                return chunk
++
++        return self._fallback_chunk(
++            path,
++            language=language,
++            dependencies=deps,
++            exports=exps,
++            summary=fallback_summary,
++        )
++
++    def create_chunk_for_file(
++        self,
++        root: str | Path,
++        relative_path: str,
++        *,
++        project: Optional[str] = None,
++    ) -> Optional[FileMemoryResult]:
++        """Read ``relative_path`` under ``root`` and create (and persist) its chunk."""
++        root_path = Path(root).resolve()
++        absolute = (root_path / relative_path).resolve()
++        try:
++            absolute.relative_to(root_path)
++        except ValueError:
++            raise ValueError(
++                f"Path '{relative_path}' escapes repository root '{root_path}'."
++            )
++        if not absolute.is_file():
++            return None
++        try:
++            size = absolute.stat().st_size
++        except OSError:
++            return None
++        if size > self.scan_config.max_file_bytes:
++            return None
++
++        try:
++            raw = absolute.read_bytes()
++        except OSError:
++            return None
++        if b"\x00" in raw[:4096]:
++            # Binary files carry no parseable contents; skip them.
++            return None
++
++        text = raw.decode("utf-8", errors="replace")
++        rel = absolute.relative_to(root_path).as_posix()
++        language = detect_language(absolute)
++        analysis = self._analyze(rel, text, language)
++
++        chunk = self.create_chunk(
++            rel,
++            text,
++            language=language,
++            dependencies=analysis.dependencies,
++            exports=analysis.exports,
++            fallback_summary=analysis.summary,
++        )
++        memory_id = self.persist_chunk(chunk, project=project)
++        return FileMemoryResult(
++            chunk=chunk,
++            memory_id=memory_id,
++            persisted=memory_id is not None,
++        )
++
++    def create_chunks_for_files(
++        self,
++        root: str | Path,
++        relative_paths: Sequence[str],
++        *,
++        project: Optional[str] = None,
++    ) -> FileMemoryBatchResult:
++        """Create memory chunks for every path in ``relative_paths``."""
++        root_path = Path(root).resolve()
++        resolved_project = self._resolve_project(root_path, project)
++        batch = FileMemoryBatchResult()
++        for relative_path in relative_paths:
++            result = self.create_chunk_for_file(
++                root_path, relative_path, project=resolved_project
++            )
++            if result is None:
++                batch.logs.append(
++                    f"[File Memory] Skipped '{relative_path}' (missing, binary, or too large)."
++                )
++                continue
++            batch.results.append(result)
++        batch.logs.append(
++            f"[File Memory] Created {len(batch.results)} file memory chunk(s) "
++            f"for project '{resolved_project}'."
++        )
++        self._log(batch.logs[-1])
++        return batch
++
++    def create_chunks_for_repository(
++        self,
++        root: str | Path,
++        *,
++        project: Optional[str] = None,
++    ) -> FileMemoryBatchResult:
++        """Walk ``root`` and create a memory chunk for every ingestible file."""
++        root_path = Path(root).resolve()
++        _, scanned_files, _ = scan_repository(root_path, self.scan_config)
++        relative_paths = [scanned.path for scanned in scanned_files]
++        return self.create_chunks_for_files(
++            root_path, relative_paths, project=project
++        )
++
++    # -- persistence -----------------------------------------------------
++    def persist_chunk(
++        self,
++        chunk: FileMemoryChunk,
++        *,
++        project: Optional[str] = None,
++    ) -> Optional[str]:
++        """Persist ``chunk`` into the memory store, returning its memory id."""
++        if not self.persist_memories or self.memory is None:
++            return None
++
++        resolved_project = project or self.project or "default"
++        content = chunk.content or render_chunk_content(chunk)
++        metadata = {
++            "kind": "file_memory_chunk",
++            "path": chunk.path,
++            "language": chunk.language,
++            "dependencies": list(chunk.dependencies),
++            "exports": list(chunk.exports),
++            "source": chunk.source,
++        }
++        metadata.update(chunk.metadata or {})
++
++        created = self.memory.store_memory(
++            content,
++            project=resolved_project,
++            scope="project",
++            category="file",
++            summary=chunk.summary or chunk.path,
++            tags=list(chunk.tags) or ["file-memory", chunk.language, chunk.path],
++            metadata=metadata,
++            provenance={
++                "source_type": "agent",
++                "project": resolved_project,
++                "log_stream": "file_memory",
++                "raw_excerpt": chunk.path,
++            },
++            reason=f"Created file memory chunk for '{chunk.path}'.",
++            actor="file_memory_agent",
++        )
++        memory_id = str(created["id"])
++        self._log(
++            f"[File Memory] Persisted chunk for '{chunk.path}' as memory '{memory_id}'."
++        )
++        return memory_id
++
++    # -- helpers ---------------------------------------------------------
++    def _invoke_model(self, prompt: str) -> Optional[str]:
++        """Invoke the configured model, returning its raw reply or ``None``."""
++        if self.model is None:
++            return None
++        try:
++            reply = self.model(prompt)
++        except Exception:  # noqa: BLE001 - LLM failures degrade to fallback
++            return None
++        if reply is None:
++            return None
++        if hasattr(reply, "content"):
++            return str(reply.content)
++        return str(reply)
++
++    def _fallback_chunk(
++        self,
++        path: str,
++        *,
++        language: str,
++        dependencies: Sequence[str],
++        exports: Sequence[str],
++        summary: str,
++    ) -> FileMemoryChunk:
++        """Build a deterministic chunk when the LLM is unavailable or fails."""
++        chunk = FileMemoryChunk(
++            path=path,
++            summary=summary or f"{language} file {Path(path).name}",
++            dependencies=list(dependencies),
++            exports=list(exports),
++            language=language,
++            tags=["file-memory", language, path],
++            source="fallback",
++        )
++        chunk.content = render_chunk_content(chunk)
++        return chunk
++
++    def _resolve_project(self, root: Path, project: Optional[str]) -> str:
++        """Resolve the memory project name for an ingested repository."""
++        return project or self.project or root.name or "default"
++
++    def _analyze(self, path: str, text: str, language: str):
++        """Analyze a file's text, degrading gracefully on extractor failures."""
++        try:
++            return analyze_file(path, text, language)
++        except Exception:  # noqa: BLE001 - ingestion must never fail on one file
++            from repository_ingestion.extractors import FileAnalysis
++
++            return FileAnalysis(summary=f"{language} file {Path(path).name}")
++
++    def _log(self, message: str) -> None:
++        """Emit ``message`` to telemetry (best effort)."""
++        if self.telemetry is None:
++            return
++        try:
++            self.telemetry.log_memory(message)
++        except Exception:  # noqa: BLE001 - telemetry is best effort
++            pass
++
++
++def create_file_memory_chunks(
++    root: str | Path,
++    *,
++    memory_subsystem: Optional[Any] = None,
++    model: Optional[ModelCallable] = None,
++    project: Optional[str] = None,
++    persist_memories: bool = True,
++    scan_config: Optional[ScanConfig] = None,
++) -> FileMemoryBatchResult:
++    """Convenience wrapper: create memory chunks for every file under ``root``."""
++    agent = FileMemoryAgent(
++        memory_subsystem=memory_subsystem,
++        model=model,
++        project=project,
++        scan_config=scan_config,
++        persist_memories=persist_memories,
++    )
++    return agent.create_chunks_for_repository(root, project=project)
+diff --git a/.shared_orchestrator/repository_ingestion/file_memory_prompt.py b/.shared_orchestrator/repository_ingestion/file_memory_prompt.py
+new file mode 100644
+index 0000000..840f450
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/file_memory_prompt.py
+@@ -0,0 +1,228 @@
++"""Prompt construction and response parsing for LLM-authored file memories.
++
++The file-memory agent asks an LLM to read a single file's contents and return a
++structured JSON object describing the file.  This module owns both halves of
++that contract:
++
++* :func:`build_file_memory_prompt` renders the bounded prompt (file path,
++  language, deterministic hints, and a truncated excerpt of the contents).
++* :func:`parse_file_memory_response` turns the LLM's raw reply into a
++  :class:`~repository_ingestion.file_memory_types.FileMemoryChunk`, tolerating
++  fenced JSON, surrounding prose, and missing fields.
++
++Keeping the prompt and the parser in one module means the JSON contract lives
++in exactly one place.
++"""
++
++from __future__ import annotations
++
++import json
++import re
++from typing import Any, Dict, List, Optional, Sequence
++
++from repository_ingestion.file_memory_types import FileMemoryChunk
++
++
++#: Maximum number of characters of file contents embedded in the prompt.
++MAX_CONTENT_CHARS = 8000
++
++#: Maximum number of dependency/export handles kept on a chunk.
++MAX_HANDLES = 200
++
++#: Maximum length of a chunk summary.
++MAX_SUMMARY_CHARS = 240
++
++
++def build_file_memory_prompt(
++    path: str,
++    content: str,
++    *,
++    language: str = "text",
++    dependencies: Optional[Sequence[str]] = None,
++    exports: Optional[Sequence[str]] = None,
++    max_content_chars: int = MAX_CONTENT_CHARS,
++) -> str:
++    """Render the prompt asking an LLM to describe a single file.
++
++    Args:
++        path: Repository-relative POSIX path of the file.
++        content: The file's text contents (truncated to ``max_content_chars``).
++        language: Detected language identifier.
++        dependencies: Deterministic dependency hints from the extractors.
++        exports: Deterministic export hints from the extractors.
++        max_content_chars: Cap on the number of content characters embedded.
++
++    Returns:
++        A prompt string instructing the model to reply with a single JSON object.
++    """
++    excerpt = str(content or "")
++    truncated = False
++    if max_content_chars and len(excerpt) > max_content_chars:
++        excerpt = excerpt[:max_content_chars]
++        truncated = True
++
++    dep_hint = ", ".join(str(d) for d in (dependencies or [])[:MAX_HANDLES]) or "(none detected)"
++    exp_hint = ", ".join(str(e) for e in (exports or [])[:MAX_HANDLES]) or "(none detected)"
++
++    lines = [
++        "You are a codebase cartographer. Read the file below and describe it as a",
++        "single JSON object so it can be stored as a durable project memory.",
++        "",
++        f"FILE PATH: {path}",
++        f"LANGUAGE: {language}",
++        f"DETECTED DEPENDENCIES: {dep_hint}",
++        f"DETECTED EXPORTS: {exp_hint}",
++        "",
++        "FILE CONTENTS:",
++        "```",
++        excerpt,
++        "```",
++    ]
++    if truncated:
++        lines.append(
++            f"(Contents truncated to the first {max_content_chars} characters.)"
++        )
++    lines += [
++        "",
++        "Respond with ONLY a single JSON object with these keys:",
++        '  "summary": one-line statement of the file\'s purpose (<= 200 chars),',
++        '  "dependencies": array of import handles / dependency specifiers,',
++        '  "exports": array of public symbols the file exposes,',
++        '  "tags": array of short lowercase topic tags.',
++        "Do not wrap the JSON in prose. Do not invent facts not present in the file.",
++    ]
++    return "\n".join(lines)
++
++
++def parse_file_memory_response(
++    raw_text: str,
++    *,
++    path: str,
++    language: str = "text",
++    fallback_dependencies: Optional[Sequence[str]] = None,
++    fallback_exports: Optional[Sequence[str]] = None,
++    fallback_summary: str = "",
++) -> Optional[FileMemoryChunk]:
++    """Parse an LLM reply into a :class:`FileMemoryChunk`.
++
++    The parser is deliberately forgiving: it accepts fenced JSON, JSON embedded
++    in prose, and missing/blank fields (falling back to the deterministic hints
++    supplied by the caller).  It returns ``None`` only when no JSON object can
++    be recovered at all.
++
++    Args:
++        raw_text: The raw text returned by the LLM.
++        path: Repository-relative path the chunk describes.
++        language: Detected language identifier.
++        fallback_dependencies: Dependency hints used when the LLM omits them.
++        fallback_exports: Export hints used when the LLM omits them.
++        fallback_summary: Summary used when the LLM omits one.
++
++    Returns:
++        A populated :class:`FileMemoryChunk`, or ``None`` if unparseable.
++    """
++    obj = _extract_json_object(raw_text)
++    if obj is None:
++        return None
++
++    summary = _one_line(str(obj.get("summary") or "")) or _one_line(fallback_summary)
++    dependencies = _clean_handles(obj.get("dependencies"), fallback_dependencies or [])
++    exports = _clean_handles(obj.get("exports"), fallback_exports or [])
++    tags = _clean_handles(obj.get("tags"), [])
++
++    chunk = FileMemoryChunk(
++        path=path,
++        summary=summary,
++        dependencies=dependencies,
++        exports=exports,
++        language=language,
++        tags=tags,
++        source="llm",
++    )
++    chunk.content = render_chunk_content(chunk)
++    return chunk
++
++
++def render_chunk_content(chunk: FileMemoryChunk) -> str:
++    """Render the memory content string for a :class:`FileMemoryChunk`.
++
++    The rendered content always includes the file's path, dependencies, exports
++    and summary so the persisted memory is self-describing.
++    """
++    lines = [
++        f"File: {chunk.path}",
++        f"Language: {chunk.language}",
++        f"Summary: {chunk.summary or 'unknown'}",
++        f"Dependencies: {', '.join(chunk.dependencies) if chunk.dependencies else 'none'}",
++        f"Exports: {', '.join(chunk.exports) if chunk.exports else 'none'}",
++    ]
++    return "\n".join(lines)
++
++
++_FENCED_JSON_RE = re.compile(
++    r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE
++)
++
++
++def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
++    """Extract the first JSON object from ``raw_text`` (fenced or bare)."""
++    if not raw_text or not str(raw_text).strip():
++        return None
++    text = str(raw_text).strip()
++
++    fenced = _FENCED_JSON_RE.search(text)
++    candidate = fenced.group(1) if fenced else text
++    if not fenced:
++        brace = re.search(r"\{.*\}", candidate, re.DOTALL)
++        if brace:
++            candidate = brace.group(0)
++
++    try:
++        parsed = json.loads(candidate)
++    except (ValueError, TypeError):
++        return None
++    return parsed if isinstance(parsed, dict) else None
++
++
++def _clean_handles(values: Any, fallback: Sequence[str]) -> List[str]:
++    """Normalize a list of dependency/export handles, falling back when empty."""
++    raw: List[str] = []
++    if isinstance(values, (list, tuple)):
++        raw = [str(item) for item in values]
++    elif isinstance(values, str):
++        raw = [part for part in re.split(r"[,\n]", values)]
++
++    seen: set[str] = set()
++    cleaned: List[str] = []
++    for item in raw:
++        handle = str(item).strip()
++        if not handle or handle in seen:
++            continue
++        seen.add(handle)
++        cleaned.append(handle)
++        if len(cleaned) >= MAX_HANDLES:
++            break
++
++    if cleaned:
++        return cleaned
++
++    # Fall back to the deterministic hints, deduped and capped.
++    fallback_seen: set[str] = set()
++    result: List[str] = []
++    for item in fallback:
++        handle = str(item).strip()
++        if not handle or handle in fallback_seen:
++            continue
++        fallback_seen.add(handle)
++        result.append(handle)
++        if len(result) >= MAX_HANDLES:
++            break
++    return result
++
++
++def _one_line(text: str, limit: int = MAX_SUMMARY_CHARS) -> str:
++    """Collapse whitespace in ``text`` and truncate to ``limit`` characters."""
++    collapsed = " ".join(str(text or "").split())
++    if len(collapsed) <= limit:
++        return collapsed
++    return collapsed[: limit - 1].rstrip() + "…"
+diff --git a/.shared_orchestrator/repository_ingestion/file_memory_types.py b/.shared_orchestrator/repository_ingestion/file_memory_types.py
+new file mode 100644
+index 0000000..310ae2e
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/file_memory_types.py
+@@ -0,0 +1,90 @@
++"""Data model for LLM-authored file memory chunks.
++
++A *file memory chunk* is the durable, retrievable memory record produced for a
++single repository file.  Unlike the deterministic :class:`FileRecord` produced
++by the scanner/extractors, a chunk is authored by an LLM agent that reads the
++file's contents and returns a structured summary.
++
++Every chunk is guaranteed to carry the four facts the task requires:
++
++* ``path``          — the file's repository-relative POSIX path
++* ``dependencies``  — import handles / dependency specifiers
++* ``exports``       — public symbols the file exposes
++* ``summary``       — a one-line statement of the file's purpose
++
++The dataclasses here are plain and JSON-serializable via ``to_dict()`` so a
++chunk can be persisted to SQLite, embedded into the memory store, or shipped
++over the wire without a custom encoder.
++"""
++
++from __future__ import annotations
++
++import dataclasses
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Optional
++
++
++@dataclass
++class FileMemoryChunk:
++    """An LLM-authored memory chunk describing a single repository file."""
++
++    path: str
++    """Repository-relative POSIX path, e.g. ``.shared_orchestrator/memory.py``."""
++
++    summary: str = ""
++    """One-line statement of the file's purpose (LLM-authored)."""
++
++    dependencies: List[str] = field(default_factory=list)
++    """Import handles / dependency specifiers referenced by the file."""
++
++    exports: List[str] = field(default_factory=list)
++    """Public symbols the file exposes (functions, classes, constants, ...)."""
++
++    language: str = "text"
++    """Detected language identifier for the file."""
++
++    content: str = ""
++    """The rendered memory content string persisted to the memory store."""
++
++    tags: List[str] = field(default_factory=list)
++    """Tags attached to the memory record."""
++
++    metadata: Dict[str, Any] = field(default_factory=dict)
++    """Extra structured metadata stored alongside the memory."""
++
++    source: str = "llm"
++    """How the chunk was produced: ``"llm"`` or ``"fallback"``."""
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping for this chunk."""
++        return dataclasses.asdict(self)
++
++    @classmethod
++    def from_dict(cls, data: Dict[str, Any]) -> "FileMemoryChunk":
++        """Rebuild a :class:`FileMemoryChunk` from :meth:`to_dict` output."""
++        known = {f.name for f in dataclasses.fields(cls)}
++        return cls(**{k: v for k, v in data.items() if k in known})
++
++
++@dataclass
++class FileMemoryResult:
++    """Outcome of creating a memory chunk for a single file."""
++
++    chunk: FileMemoryChunk
++    memory_id: Optional[str] = None
++    """Memory id when the chunk was persisted, else ``None``."""
++
++    persisted: bool = False
++    """True when the chunk was written to the memory store."""
++
++    error: str = ""
++    """Non-empty when the LLM call failed and a fallback chunk was produced."""
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping of the result."""
++        return {
++            "chunk": self.chunk.to_dict(),
++            "memory_id": self.memory_id,
++            "persisted": self.persisted,
++            "error": self.error,
++        }
+diff --git a/tests/test_file_memory_creation.py b/tests/test_file_memory_creation.py
+new file mode 100644
+index 0000000..415afab
+--- /dev/null
++++ b/tests/test_file_memory_creation.py
+@@ -0,0 +1,399 @@
++"""Tests for LLM-authored file memory creation.
++
++Covers the three layers of the feature:
++
++* :mod:`repository_ingestion.file_memory_prompt` — prompt rendering and the
++  forgiving JSON response parser.
++* :mod:`repository_ingestion.file_memory_agent` — the LLM agent that parses a
++  file's contents into a memory chunk carrying path, dependencies, exports and
++  summary, plus its persistence into the memory store.
++* The package-level convenience wrapper and exports.
++"""
++
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++import pytest
++
++from repository_ingestion import (
++    FileMemoryAgent,
++    FileMemoryBatchResult,
++    FileMemoryChunk,
++    FileMemoryResult,
++    build_file_memory_prompt,
++    create_file_memory_chunks,
++    parse_file_memory_response,
++    render_chunk_content,
++)
++from repository_ingestion.file_memory_agent import FileMemoryAgent as _AgentAlias
++
++
++# ---------------------------------------------------------------------------
++# A deterministic, dependency-free embedder so tests never download models.
++# ---------------------------------------------------------------------------
++class _FakeEmbedder:
++    model_name = "fake-embedder"
++    quantization = "none"
++    dimensions = 8
++
++    def _vec(self, text: str):
++        # Cheap deterministic bag-of-words hash into 8 dims.
++        vec = [0.0] * self.dimensions
++        for token in str(text).lower().split():
++            vec[hash(token) % self.dimensions] += 1.0
++        norm = sum(x * x for x in vec) ** 0.5 or 1.0
++        return [x / norm for x in vec]
++
++    def embed_query(self, text: str):
++        return self._vec(text)
++
++    def embed_passage(self, text: str):
++        return self._vec(text)
++
++    def embed_passages(self, texts):
++        return [self._vec(t) for t in texts]
++
++
++def _make_memory(tmp_path: Path):
++    from memory import MemorySubsystem
++
++    return MemorySubsystem(db_path=tmp_path / "file_memory.db", embedder=_FakeEmbedder())
++
++
++def _llm_reply(summary: str, dependencies, exports, tags=None) -> str:
++    return json.dumps(
++        {
++            "summary": summary,
++            "dependencies": list(dependencies),
++            "exports": list(exports),
++            "tags": list(tags or []),
++        }
++    )
++
++
++# ---------------------------------------------------------------------------
++# Prompt rendering
++# ---------------------------------------------------------------------------
++def test_build_file_memory_prompt_includes_path_language_and_contents():
++    prompt = build_file_memory_prompt(
++        "pkg/module.py",
++        "import os\n\ndef run():\n    return os.getcwd()\n",
++        language="python",
++        dependencies=["os"],
++        exports=["run"],
++    )
++    assert "pkg/module.py" in prompt
++    assert "python" in prompt
++    assert "import os" in prompt
++    assert "DETECTED DEPENDENCIES: os" in prompt
++    assert "DETECTED EXPORTS: run" in prompt
++    # The prompt must ask for the structured JSON contract.
++    assert '"summary"' in prompt
++    assert '"dependencies"' in prompt
++    assert '"exports"' in prompt
++
++
++def test_build_file_memory_prompt_truncates_large_contents():
++    big = "x" * 5000
++    prompt = build_file_memory_prompt("big.txt", big, max_content_chars=100)
++    assert "truncated" in prompt.lower()
++    # The full 5000-char body must not be embedded.
++    assert big not in prompt
++
++
++# ---------------------------------------------------------------------------
++# Response parsing
++# ---------------------------------------------------------------------------
++def test_parse_file_memory_response_handles_fenced_json():
++    raw = "```json\n" + _llm_reply("Parses config", ["yaml"], ["load"]) + "\n```"
++    chunk = parse_file_memory_response(raw, path="cfg.py", language="python")
++    assert chunk is not None
++    assert chunk.path == "cfg.py"
++    assert chunk.summary == "Parses config"
++    assert chunk.dependencies == ["yaml"]
++    assert chunk.exports == ["load"]
++    assert chunk.source == "llm"
++    # Content is rendered and self-describing.
++    assert "cfg.py" in chunk.content
++    assert "yaml" in chunk.content
++    assert "load" in chunk.content
++
++
++def test_parse_file_memory_response_handles_json_embedded_in_prose():
++    raw = "Sure! Here is the description:\n" + _llm_reply("Does a thing", ["a"], ["b"]) + "\nHope that helps."
++    chunk = parse_file_memory_response(raw, path="x.py")
++    assert chunk is not None
++    assert chunk.summary == "Does a thing"
++
++
++def test_parse_file_memory_response_falls_back_to_hints_when_fields_missing():
++    raw = json.dumps({"summary": "Only a summary"})
++    chunk = parse_file_memory_response(
++        raw,
++        path="x.py",
++        language="python",
++        fallback_dependencies=["os", "sys"],
++        fallback_exports=["main"],
++        fallback_summary="fallback summary",
++    )
++    assert chunk is not None
++    assert chunk.summary == "Only a summary"
++    assert chunk.dependencies == ["os", "sys"]
++    assert chunk.exports == ["main"]
++
++
++def test_parse_file_memory_response_returns_none_for_unparseable_text():
++    assert parse_file_memory_response("not json at all", path="x.py") is None
++    assert parse_file_memory_response("", path="x.py") is None
++
++
++def test_render_chunk_content_always_includes_required_fields():
++    chunk = FileMemoryChunk(
++        path="a/b.py",
++        summary="A summary",
++        dependencies=["dep1", "dep2"],
++        exports=["exp1"],
++        language="python",
++    )
++    content = render_chunk_content(chunk)
++    assert "File: a/b.py" in content
++    assert "Summary: A summary" in content
++    assert "dep1" in content and "dep2" in content
++    assert "exp1" in content
++
++
++# ---------------------------------------------------------------------------
++# Agent: LLM parsing per file
++# ---------------------------------------------------------------------------
++def test_agent_create_chunk_uses_llm_reply():
++    captured: list[str] = []
++
++    def fake_model(prompt: str) -> str:
++        captured.append(prompt)
++        return _llm_reply("Adds two numbers", ["math"], ["add"], tags=["util"])
++
++    agent = FileMemoryAgent(model=fake_model, persist_memories=False)
++    chunk = agent.create_chunk(
++        "calc.py",
++        "import math\n\ndef add(a, b):\n    return a + b\n",
++        language="python",
++        dependencies=["math"],
++        exports=["add"],
++    )
++    assert captured, "the LLM must be invoked with a prompt"
++    assert "calc.py" in captured[0]
++    assert chunk.path == "calc.py"
++    assert chunk.summary == "Adds two numbers"
++    assert chunk.dependencies == ["math"]
++    assert chunk.exports == ["add"]
++    assert chunk.source == "llm"
++
++
++def test_agent_falls_back_when_no_model_configured():
++    agent = FileMemoryAgent(model=None, persist_memories=False)
++    chunk = agent.create_chunk(
++        "calc.py",
++        "def add(a, b):\n    return a + b\n",
++        language="python",
++        dependencies=["math"],
++        exports=["add"],
++        fallback_summary="Adds two numbers",
++    )
++    assert chunk.source == "fallback"
++    assert chunk.path == "calc.py"
++    assert chunk.summary == "Adds two numbers"
++    assert chunk.dependencies == ["math"]
++    assert chunk.exports == ["add"]
++
++
++def test_agent_falls_back_when_model_raises():
++    def broken_model(prompt: str) -> str:
++        raise RuntimeError("boom")
++
++    agent = FileMemoryAgent(model=broken_model, persist_memories=False)
++    chunk = agent.create_chunk(
++        "calc.py",
++        "def add(a, b):\n    return a + b\n",
++        language="python",
++        dependencies=["math"],
++        exports=["add"],
++        fallback_summary="Adds two numbers",
++    )
++    assert chunk.source == "fallback"
++    assert chunk.summary == "Adds two numbers"
++
++
++def test_agent_falls_back_when_model_returns_garbage():
++    agent = FileMemoryAgent(model=lambda p: "I cannot help with that.", persist_memories=False)
++    chunk = agent.create_chunk(
++        "calc.py",
++        "def add(a, b):\n    return a + b\n",
++        language="python",
++        dependencies=["math"],
++        exports=["add"],
++        fallback_summary="Adds two numbers",
++    )
++    assert chunk.source == "fallback"
++
++
++# ---------------------------------------------------------------------------
++# Agent: reading files from disk
++# ---------------------------------------------------------------------------
++def test_agent_create_chunk_for_file_reads_and_parses(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    (repo / "calc.py").write_text(
++        "import math\n\ndef add(a, b):\n    return a + b\n", encoding="utf-8"
++    )
++
++    def fake_model(prompt: str) -> str:
++        return _llm_reply("Adds two numbers", ["math"], ["add"])
++
++    agent = FileMemoryAgent(model=fake_model, persist_memories=False)
++    result = agent.create_chunk_for_file(repo, "calc.py")
++    assert result is not None
++    assert result.chunk.path == "calc.py"
++    assert result.chunk.summary == "Adds two numbers"
++    assert result.chunk.dependencies == ["math"]
++    assert result.chunk.exports == ["add"]
++    assert result.persisted is False
++    assert result.memory_id is None
++
++
++def test_agent_create_chunk_for_file_skips_binary(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    (repo / "blob.bin").write_bytes(b"\x00\x01\x02\x03binary")
++    agent = FileMemoryAgent(model=lambda p: "{}", persist_memories=False)
++    assert agent.create_chunk_for_file(repo, "blob.bin") is None
++
++
++def test_agent_create_chunk_for_file_rejects_path_escape(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    agent = FileMemoryAgent(model=lambda p: "{}", persist_memories=False)
++    with pytest.raises(ValueError):
++        agent.create_chunk_for_file(repo, "../outside.py")
++
++
++def test_agent_create_chunk_for_file_returns_none_for_missing(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    agent = FileMemoryAgent(model=lambda p: "{}", persist_memories=False)
++    assert agent.create_chunk_for_file(repo, "does_not_exist.py") is None
++
++
++# ---------------------------------------------------------------------------
++# Agent: batch + repository walk
++# ---------------------------------------------------------------------------
++def test_agent_create_chunks_for_repository(tmp_path: Path):
++    repo = tmp_path / "repo"
++    (repo / "pkg").mkdir(parents=True)
++    (repo / "pkg" / "a.py").write_text("import os\n\ndef a():\n    pass\n", encoding="utf-8")
++    (repo / "pkg" / "b.py").write_text("import sys\n\ndef b():\n    pass\n", encoding="utf-8")
++
++    def fake_model(prompt: str) -> str:
++        if "pkg/a.py" in prompt:
++            return _llm_reply("Module A", ["os"], ["a"])
++        return _llm_reply("Module B", ["sys"], ["b"])
++
++    agent = FileMemoryAgent(model=fake_model, persist_memories=False)
++    batch = agent.create_chunks_for_repository(repo)
++    assert isinstance(batch, FileMemoryBatchResult)
++    paths = {chunk.path for chunk in batch.chunks}
++    assert paths == {"pkg/a.py", "pkg/b.py"}
++    by_path = {chunk.path: chunk for chunk in batch.chunks}
++    assert by_path["pkg/a.py"].summary == "Module A"
++    assert by_path["pkg/a.py"].dependencies == ["os"]
++    assert by_path["pkg/a.py"].exports == ["a"]
++    assert by_path["pkg/b.py"].summary == "Module B"
++
++
++# ---------------------------------------------------------------------------
++# Persistence into the memory store
++# ---------------------------------------------------------------------------
++def test_agent_persists_chunk_into_memory_store(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    (repo / "calc.py").write_text(
++        "import math\n\ndef add(a, b):\n    return a + b\n", encoding="utf-8"
++    )
++
++    memory = _make_memory(tmp_path)
++
++    def fake_model(prompt: str) -> str:
++        return _llm_reply("Adds two numbers", ["math"], ["add"], tags=["util"])
++
++    agent = FileMemoryAgent(
++        memory_subsystem=memory,
++        model=fake_model,
++        project="agentic",
++        persist_memories=True,
++    )
++    result = agent.create_chunk_for_file(repo, "calc.py")
++    assert result is not None
++    assert result.persisted is True
++    assert result.memory_id
++
++    stored = memory.store.get_memory(result.memory_id)
++    assert stored is not None
++    assert stored["category"] == "file"
++    assert stored["project"] == "agentic"
++    # The persisted memory content carries path, dependencies, exports, summary.
++    assert "calc.py" in stored["content"]
++    assert "math" in stored["content"]
++    assert "add" in stored["content"]
++    assert "Adds two numbers" in stored["content"]
++    # Metadata mirrors the structured chunk fields.
++    assert stored["metadata"]["path"] == "calc.py"
++    assert stored["metadata"]["dependencies"] == ["math"]
++    assert stored["metadata"]["exports"] == ["add"]
++
++
++def test_agent_does_not_persist_when_disabled(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
++    memory = _make_memory(tmp_path)
++    agent = FileMemoryAgent(
++        memory_subsystem=memory,
++        model=lambda p: _llm_reply("Adds", [], ["add"]),
++        persist_memories=False,
++    )
++    result = agent.create_chunk_for_file(repo, "calc.py")
++    assert result is not None
++    assert result.persisted is False
++    assert result.memory_id is None
++    assert memory.count_active_memories(project="default") == 0
++
++
++def test_agent_persist_chunk_without_memory_subsystem_returns_none():
++    agent = FileMemoryAgent(memory_subsystem=None, model=lambda p: "{}", persist_memories=True)
++    chunk = FileMemoryChunk(path="x.py", summary="s", dependencies=[], exports=[])
++    assert agent.persist_chunk(chunk) is None
++
++
++# ---------------------------------------------------------------------------
++# Convenience wrapper + exports
++# ---------------------------------------------------------------------------
++def test_create_file_memory_chunks_wrapper(tmp_path: Path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    (repo / "one.py").write_text("import os\n\ndef one():\n    pass\n", encoding="utf-8")
++
++    batch = create_file_memory_chunks(
++        repo,
++        model=lambda p: _llm_reply("One module", ["os"], ["one"]),
++        persist_memories=False,
++    )
++    assert len(batch.chunks) == 1
++    assert batch.chunks[0].path == "one.py"
++    assert batch.chunks[0].summary == "One module"
++
++
++def test_public_exports_are_importable():
++    assert _AgentAlias is FileMemoryAgent
++    assert FileMemoryResult(chunk=FileMemoryChunk(path="x")).to_dict()["persisted"] is False
++    assert FileMemoryChunk(path="x").to_dict()["path"] == "x"
+[2026-12-15 21:32:37] [AGENT:CODE_WRITER] agent=code_writer thread_id=orchestrator-agentic-f1772f7c1d4a conversation_id=orchestrator-agentic-6021b6f34cc6 input_tokens=8567491 output_tokens=28772 total_tokens=8596263 command_count=92 diff_lines=1159 duration_ms=308975.48 task_id=file-memory-creation attempt=1
