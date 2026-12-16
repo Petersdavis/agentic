@@ -38763,3 +38763,4139 @@ index 0000000..34a1459
 +  the legacy graph.
 [2026-12-12 16:52:41] [WORKER] [MEMORY] {"content": "dag_schema.load_ui_document() raises UiValidationError with 'Unknown predicate' unless called with registry=default_predicate_registry() and custom_nodes=orchestrator_custom_nodes(); the bare ui.to_dict() round-trip is not self-validating.", "category": "gotcha", "summary": "load_ui_document requires registry and custom_nodes", "tags": ["dag_schema", "ui", "validation"], "scope": "project", "metadata": {}}
 [2026-12-12 16:52:41] [WORKER] [MEMORY] {"content": "tests/test_dag_schema_handlers.py::test_memory_lookup_retrieves_and_formats fails on the clean baseline (asserts 'use pytest' in memory_context but format_memories_for_prompt renders the 'content' field); it is unrelated to documentation changes.", "category": "test", "summary": "Pre-existing handler test failure on baseline", "tags": ["testing", "memory", "pre-existing"], "scope": "project", "metadata": {}}
+[2026-12-15 21:14:12] [WORKER] Starting work on 'repository-ingestion-agent' (Attempt 1). Worktree: /home/pdavis/dev/agentic/worktrees/repository-ingestion-agent.
+[2026-12-15 21:14:13] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-15 21:14:13] [WORKER] [Tool Call 1] list_directory -> .shared_orchestrator/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/nodes/
+.shared_orchestrator/roles/
+.shared_orchestrator/tools/
+.shared_orchestrator/circuit_breaker.py
+.shared_orc
+[2026-12-15 21:14:14] [WORKER] [Tool Call 2] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-15 21:14:14] [WORKER] [Tool Call 2] read_file -> """Production memory subsystem: quantized E5 embeddings, sqlite-vec search, and log parsing.
+
+Key architectural properties:
+  - Uses `intfloat/e5-base-v2` in an 8-bit quantized ONNX configuration (`int8`, 768-d).
+  - Uses `sqlite-vec` (`vec0` virtual tables with cosine distance) for KNN vector searc
+[2026-12-15 21:14:15] [WORKER] [Tool Call 3] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__)
+[2026-12-15 21:14:15] [WORKER] [Tool Call 3] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-15 21:14:17] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+total 372
+drwxrwxr-x  5 agent agent  4096 Dec 16 02:14 .
+drwxrwxr-x 10 agent agent  4096 Dec 16 02:14 ..
+-rw-rw-r--  1 agent agent  1216 Dec 16 02:14 circuit_breaker.py
+-rw-rw-r--  1 agent agent  6462 Dec 16 02:14 config.py
+-rw-rw-r--  1 agent agent  8968 Dec 16 02:14 feedback_parser.py
+-rw-
+[2026-12-15 21:14:17] [WORKER] [Tool Call 4] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-15 21:14:19] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+1c56ef8 chore(plan): update plan status
+361fb75 Merge task/task_11 into main
+3948496 chore(plan): pre-merge state for 'task_11'
+723e657 docs(dag_schema): add co
+[2026-12-15 21:14:19] [WORKER] [Tool Call 5] read_file -> [project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langchain-open
+[2026-12-15 21:14:21] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+./docs/dag_schema_quickstart.md
+./docs/dag_schema.md
+./docs/migration/verbs.md
+./docs/migration/llm_conversion_prompt.md
+./docs/frontend_contract.md
+./tests/test_graph.py
+./pipelines/orchestrator.yaml
+./README.md
+
+EXIT CODE: 0
+[2026-12-15 21:14:21] [WORKER] [Tool Call 6] read_file -> """Primary SQLite store, migration-safe schema versioning, and canonical memory persistence.
+
+Provides deterministic first-run database bootstrap, WAL + foreign-key PRAGMA
+enforcement, checksummed forward migrations, and CRUD operations for:
+  - memories
+  - memory_embeddings
+  - memory_provenance
+[2026-12-15 21:14:23] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+28:    evaluated by ``dag_schema`` predicates.  See
+29:    ``tests/test_dag_schema_routing.py`` for the isolated predicate/routing-API
+---
+conftest.py
+test_circuit_breaker.py
+test_cli_planning_agent.py
+test_config.py
+test_dependency_validation.py
+test_e2e_autonomous.py
+test_feedback.py
+test_
+[2026-12-15 21:14:23] [WORKER] [Tool Call 7] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-15 21:14:25] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+total 372
+drwxrwxr-x  5 agent agent  4096 Dec 16 02:14 .
+drwxrwxr-x 10 agent agent  4096 Dec 16 02:14 ..
+-rw-rw-r--  1 agent agent  1216 Dec 16 02:14 circuit_breaker.py
+-rw-rw-r--  1 agent agent  6462 Dec 16 02:14 config.py
+-rw-rw-r--  1 agent agent  8968 Dec 16 02:14 feedback_parser.py
+-rw-
+[2026-12-15 21:14:26] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+247d9b5 feat(task_9): implement task requirements (attempt 3)
+d79f2cb feat(d
+[2026-12-15 21:14:27] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+commit b4454c3e6d9cbed59f6db5ad6dc9ec532e0c0012
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Mon Dec 14 14:11:39 2026 -0500
+
+    fixed broken tests
+
+ .shared_orchestrator/dag_schema/handlers.py | 57 +++++++++++++++++++++++++----
+ .shared_orchestrator/memory.py              |  2 +-
+ pi
+[2026-12-15 21:14:28] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+commit aed3a1b4882b975dfc7828c8e9c23cd58af9ad78
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Mon Dec 14 12:59:57 2026 -0500
+
+    added observability with lgtm stack
+
+ .gitignore                                  |   2 +-
+ .shared_orchestrator/dag_schema/compiler.py |  67 +++--
+ .shared
+[2026-12-15 21:14:30] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+.shared_orchestrator/circuit_breaker.py
+.shared_orchestrator/config.py
+.shared_orchestrator/feedback_parser.py
+.shared_orchestrator/graph.py
+.shared_orchestrator/groomer.py
+.shared_orchestrator/main.py
+.shared_orchestrator/memory.py
+.shared_orchestrator/memory_agent.py
+.shared_orchestrator/m
+[2026-12-15 21:14:31] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+ .shared_orchestrator/config.py                     |   9 +-
+ .shared_orchestrator/dag_schema/__init__
+[2026-12-15 21:14:33] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+tests/test_dag_schema_context.py                   | 145 -----
+ tests/test_dag_schema_contract.py                  | 309 ---------
+ tests/test_dag_schema_custom_nodes.py              | 117 ----
+ tests/test_dag_schema_handlers.py                  | 345 ----------
+ tests/test_dag_schema_loader
+[2026-12-15 21:14:35] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/config.py b/.shared_orchestrator/config.py
+index 27e3537..d171f38 10
+[2026-12-15 21:14:36] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/pipelines/orchestrator.yaml b/pipelines/orchestrator.yaml
+index 9567e92..7b77a8e 100644
+-
+[2026-12-15 21:14:37] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+ .shared_orchestrator/config.py                     |   9 +-
+ .shared_orchestrator/dag_schema/__init__
+[2026-12-15 21:14:39] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/graph.py b/.shared_orchestrator/graph.py
+index 9df2678..5ab8158 1006
+[2026-12-15 21:14:40] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+-    and invokes it with the rendered messages.  When no API key is configured
+-    for the role (offline / tests) it returns an empty string so the verb
+-    degrades gracefully instead of raising.
+-    """
+-    from config import config
+-    from models import get_model_for_role
+-
+-    rol
+[2026-12-15 21:14:42] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+-    for name, handler in engine.node_handlers().items():
+-        contract.register_custom_handler(name, handler)
+-
+-    return DagCompiler(
+-        dag,
+-        contract=contract,
+-        services=services,
+-        repo_root=context_root,
+-        interactive=interactive,
+-        chec
+[2026-12-15 21:14:44] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/memory.py b/.shared_orchestrator/memory.py
+index b89e274..d93bcd5 10
+[2026-12-15 21:14:45] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/nodes/reviewer.py b/.shared_orchestrator/nodes/reviewer.py
+index ee7
+[2026-12-15 21:14:47] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/planning_agent.py b/.shared_orchestrator/planning_agent.py
+index 4d6
+[2026-12-15 21:14:49] [WORKER] [Tool Call 21] execute_command -> STDOUT:
++        base_task.setdefault("requirements", [task.get("title") or task.get("id") or user_intent])
++        base_task.setdefault("context", ["**"])
++        base_task.setdefault("depends_on", [])
++
++        if not config.validate_keys(["groomer"]).get("groomer", False):
++            return
+[2026-12-15 21:14:50] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/telemetry.py b/.shared_orchestrator/telemetry.py
+index 4dd657d..f7c9
+[2026-12-15 21:14:52] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/groomer.py b/.shared_orchestrator/groomer.py
+index eab2f33..6202834
+[2026-12-15 21:14:54] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/main.py b/.shared_orchestrator/main.py
+index 34207ee..e4d2e9c 100644
+[2026-12-15 21:14:55] [WORKER] [Tool Call 25] execute_command -> STDOUT:
++        "base_branch": ws.base_branch,
++        "attempt_count": 0,
++        "review_status": "PENDING",
++        "feedback": "",
++        "retrieved_memories": retrieved_memories,
++        "memory_context": memory_context,
++        "suggested_skills": suggested_skill_ids,
++        "logs":
+[2026-12-15 21:14:57] [WORKER] [Tool Call 26] execute_command -> STDOUT:
++    # Orchestrator-level memory retrieval & context preparation
++    project_name = str(data.get("project") or workspace_manager.repo_root.name or "default")
++    retrieved_memories = []
++    memory_context = ""
++    if memory_subsystem is not None:
++        try:
++            retrieved_memo
+[2026-12-15 21:14:59] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 16ef1ad..0b03f1b 100644
+--- a/tests/conftest.
+[2026-12-15 21:15:01] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/roles/delegator.md b/.shared_orchestrator/roles/delegator.md
+new fil
+[2026-12-15 21:15:03] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/roles/memory-curator.AGENTS.md b/.shared_orchestrator/roles/memory-c
+[2026-12-15 21:15:04] [WORKER] [Tool Call 30] execute_command -> EXIT CODE: 0
+[2026-12-15 21:15:06] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+566
+-        if raw_proposed is not None:
+-            return self.normalize_proposed_tasks(raw_proposed, existing_tasks)
++            groomed_tasks.append(reviewed)
++            session.groomed_tasks = list(groomed_tasks)
++            if stop_after_current:
++                for remaining_id
+[2026-12-15 21:15:08] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+11:@@ -23,13 +23,14 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
+27:@@ -42,6 +43,9 @@ class PlanningSessionResult:
+37:@@ -165,10 +169,12 @@ class PlanningAgent:
+50:@@ -560,13 +566,12 @@ class PlanningAgent:
+67:@@ -575,11 +580,10 @@ class PlanningAgent:
+[2026-12-15 21:15:10] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+5:-    def generate_plan_entries(
+6:+    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
+20:+    def _retrieve_request_memories(
+45:+    def _chunk_request_into_tasks(
+87:+    def _groom_task_with_llm(
+162:+    def _groom_task_deterministical
+[2026-12-15 21:15:12] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+@@ -689,34 +690,336 @@ class PlanningAgent:
+             )
+         return normalized
+ 
+-    def generate_plan_entries(
++    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
++        project_id = str(project.get("id") or project.get("plan_id")
+[2026-12-15 21:15:13] [WORKER] [Tool Call 35] execute_command -> STDOUT:
++            model = self.agent_model or get_model_for_role("task_chunker", temperature=0.0)
++            existing_summary = [
++                {"id": t["id"], "title": t.get("title"), "status": t.get("status")}
++                for t in existing_tasks
++            ]
++            prompt = (
+[2026-12-15 21:15:15] [WORKER] [Tool Call 36] execute_command -> STDOUT:
++        user_intent: str,
++        request_memories: Sequence[Dict[str, Any]],
++        input_fn: Callable[[str], str],
++        output_fn: Callable[[str], None],
++        existing_tasks: Sequence[Dict[str, Any]],
++    ) -> tuple[Dict[str, Any], bool]:
++        current = dict(task)
++
+[2026-12-15 21:15:18] [WORKER] [Tool Call 37] execute_command -> STDOUT:
++        project: Dict[str, Any],
++    ) -> List[Dict[str, Any]]:
++        """Translate user intent into prioritized pending task entries without persisting yet."""
++        if not user_intent or not user_intent.strip():
++            return []
++
++        plan_id = str(project.get("plan_id")
+[2026-12-15 21:15:21] [WORKER] [Tool Call 38] execute_command -> STDOUT:
++            if task["id"] not in session.mutated_task_ids:
++                session.mutated_task_ids.append(task["id"])
++
++        output_fn(f"\n✅ Saved {len(persisted)} groomed task(s) to plan '{plan_id}'.")
++        output_fn(format_plan_tasks_table(self.plan_store.list_tasks(plan_id), se
+[2026-12-15 21:15:22] [WORKER] [Tool Call 39] execute_command -> STDOUT:
++                            request_memories=request_memories,
++                        )
++                    groomed_tasks.append(auto_groomed)
++                    session.groomed_tasks = list(groomed_tasks)
++                break
+ 
+-        return self._propose_deterministically(
+-
+[2026-12-15 21:15:24] [WORKER] [Tool Call 40] execute_command -> STDOUT:
++                output_fn=output_fn,
++                existing_tasks=existing_tasks + groomed_tasks,
+             )
+-        if raw_proposed is not None:
+-            return self.normalize_proposed_tasks(raw_proposed, existing_tasks)
++            groomed_tasks.append(reviewed)
++
+[2026-12-15 21:15:26] [WORKER] [Tool Call 41] execute_command -> STDOUT:
++                project=project,
++                user_intent=user_intent,
++                request_memories=request_memories,
++                existing_tasks=existing_tasks + groomed_tasks,
++                step_index=idx,
+             )
+-        if raw_proposed is None:
+-            raw_p
+[2026-12-15 21:15:28] [WORKER] [Tool Call 42] execute_command -> STDOUT:
++    ) -> List[Dict[str, Any]]:
++        """Chunk the request, groom each task, and iteratively collect human approval."""
++        plan_id = session.plan_id
+         existing_tasks = self.plan_store.list_tasks(plan_id)
++        request_memories = self._retrieve_request_memories(project, use
+[2026-12-15 21:15:30] [WORKER] [Tool Call 43] execute_command -> STDOUT:
++                current,
++                project=project,
++                user_intent=user_intent,
++                request_memories=request_memories,
++                existing_tasks=existing_tasks,
++                feedback=review_input,
++                step_index=len(existing_tasks) +
+[2026-12-15 21:15:32] [WORKER] [Tool Call 44] execute_command -> STDOUT:
++        user_intent: str,
++        request_memories: Sequence[Dict[str, Any]],
++        input_fn: Callable[[str], str],
++        output_fn: Callable[[str], None],
++        existing_tasks: Sequence[Dict[str, Any]],
++    ) -> tuple[Dict[str, Any], bool]:
++        current = dict(task)
++
+[2026-12-15 21:15:33] [WORKER] [Tool Call 45] execute_command -> STDOUT:
++        return base_task
++
++    def _groom_task_deterministically(
++        self,
++        task: Dict[str, Any],
++        *,
++        feedback: str = "",
++        request_memories: Sequence[Dict[str, Any]] = (),
++    ) -> Dict[str, Any]:
++        groomed = dict(task)
++        reqs = [str(r)
+[2026-12-15 21:15:35] [WORKER] [Tool Call 46] execute_command -> STDOUT:
++            "project": {
++                "id": project.get("id"),
++                "name": project.get("name"),
++                "path": project.get("path"),
++                "description": project.get("description"),
++            },
++            "user_request": user_intent,
++            "
+[2026-12-15 21:15:37] [WORKER] [Tool Call 47] execute_command -> STDOUT:
++        )
++
++    def _groom_task_with_llm(
++        self,
++        task: Dict[str, Any],
++        *,
++        project: Dict[str, Any],
++        user_intent: str,
++        request_memories: Sequence[Dict[str, Any]],
++        existing_tasks: Sequence[Dict[str, Any]],
++        feedback: str =
+[2026-12-15 21:15:39] [WORKER] [Tool Call 48] execute_command -> STDOUT:
++            )
++        except Exception:
+             return []
+ 
+-        plan_id = str(project.get("plan_id") or project["id"])
++    def _chunk_request_into_tasks(
++        self,
++        user_intent: str,
++        project: Dict[str, Any],
++        existing_tasks: Sequence[Dict[str, Any]]
+[2026-12-15 21:15:41] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+@@ -689,34 +690,336 @@ class PlanningAgent:
+             )
+         return normalized
+ 
+-    def generate_plan_entries(
++    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
++        project_id = str(project.get("id") or project.get("plan_id")
+[2026-12-15 21:15:43] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+@@ -689,34 +690,336 @@ class PlanningAgent:
+             )
+         return normalized
+ 
+-    def generate_plan_entries(
++    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
++        project_id = str(project.get("id") or project.get("plan_id")
+[2026-12-15 21:15:45] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+@@ -689,34 +690,336 @@ class PlanningAgent:
+             )
+         return normalized
+ 
+-    def generate_plan_entries(
++    def _memory_scope_for_request(self, project: Dict[str, Any], user_intent: str) -> Dict[str, Any]:
++        project_id = str(project.get("id") or project.get("plan_id")
+[2026-12-15 21:15:46] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+-        """Translate user intent into prioritized pending task entries without persisting yet."""
+-        if not user_intent or not user_intent.strip():
++        if self.memory_subsystem is None:
++            return []
++        try:
++            query_spec = task_spec or self._memory_scope
+[2026-12-15 21:15:48] [WORKER] [Tool Call 53] execute_command -> STDOUT:
++    ) -> List[Dict[str, Any]]:
++        """Chunk a free-form request into a semantically ordered task array."""
++        request_memories = self._retrieve_request_memories(project, user_intent)
++        if self.llm_generator is not None:
++            raw_tasks = self.llm_generator(user_inte
+[2026-12-15 21:15:50] [WORKER] [Tool Call 54] execute_command -> STDOUT:
++                f"USER REQUEST:\n{user_intent}\n\n"
++                + 'Return JSON only in the form {"tasks": [{"id": "...", "title": "...", "phase": "...", "status": "pending", "requirements": [], "context": [], "depends_on": [], "notes": "..."}]}. '
++                "Keep the list semant
+[2026-12-15 21:15:52] [WORKER] [Tool Call 55] execute_command -> STDOUT:
++        *,
++        project: Dict[str, Any],
++        user_intent: str,
++        request_memories: Sequence[Dict[str, Any]],
++        existing_tasks: Sequence[Dict[str, Any]],
++        feedback: str = "",
++        step_index: int = 1,
++    ) -> Dict[str, Any]:
++        """Refine a single ch
+[2026-12-15 21:15:54] [WORKER] [Tool Call 56] execute_command -> STDOUT:
++        if not config.validate_keys(["groomer"]).get("groomer", False):
++            return base_task
++
++        system_prompt = load_role_prompt("groomer")
++        model = self.agent_model or get_model_for_role("groomer", temperature=0.0)
++        existing_summary = [
++            {"id":
+[2026-12-15 21:15:56] [WORKER] [Tool Call 57] execute_command -> STDOUT:
++            "feedback": feedback,
++        }
++        request_memory_block = format_memories_for_prompt(request_memories)
++        prompt = (
++            "Groom the current planning chunk into a final task spec for human review.\n\n"
++            f"STEP INDEX: {step_index}\n\n"
++
+[2026-12-15 21:15:58] [WORKER] [Tool Call 58] execute_command -> STDOUT:
++            raw_text = str(resp.content) if hasattr(resp, "content") else str(resp)
++            parsed = _extract_json_tasks_from_response(raw_text)
++            if parsed:
++                normalized = self.normalize_proposed_tasks(parsed, existing_tasks)
++                if normalized:
++
+[2026-12-15 21:16:00] [WORKER] [Tool Call 59] execute_command -> STDOUT:
++            if memory_context and memory_context not in groomed.get("notes", ""):
++                groomed["notes"] = (str(groomed.get("notes") or "").strip() + "\n" + memory_context).strip()
++        if feedback_text:
++            feedback_context = f"Human review instructions: {feedback_t
+[2026-12-15 21:16:02] [WORKER] [Tool Call 60] execute_command -> STDOUT:
++        user_intent: str,
++        request_memories: Sequence[Dict[str, Any]],
++        input_fn: Callable[[str], str],
++        output_fn: Callable[[str], None],
++        existing_tasks: Sequence[Dict[str, Any]],
++    ) -> tuple[Dict[str, Any], bool]:
++        current = dict(task)
++
+[2026-12-15 21:16:03] [WORKER] [Tool Call 61] execute_command -> STDOUT:
++                current,
++                project=project,
++                user_intent=user_intent,
++                request_memories=request_memories,
++                existing_tasks=existing_tasks,
++                feedback=review_input,
++                step_index=len(existing_tasks) +
+[2026-12-15 21:16:05] [WORKER] [Tool Call 62] execute_command -> STDOUT:
++        draft_tasks = self._chunk_request_into_tasks(user_intent, project, existing_tasks)
++        session.current_request = user_intent
++        session.draft_tasks = list(draft_tasks)
++        session.groomed_tasks = []
++
++        if not draft_tasks:
++            output_fn("No tasks coul
+[2026-12-15 21:16:07] [WORKER] [Tool Call 63] execute_command -> STDOUT:
++                groomed = self._groom_task_deterministically(
++                    draft,
++                    request_memories=request_memories,
++                )
++            reviewed, stop_after_current = self._review_groomed_task(
++                groomed,
++                project=proj
+[2026-12-15 21:16:09] [WORKER] [Tool Call 64] execute_command -> STDOUT:
++                            request_memories=request_memories,
++                        )
++                    groomed_tasks.append(auto_groomed)
++                    session.groomed_tasks = list(groomed_tasks)
++                break
+ 
+-        return self._propose_deterministically(
+-
+[2026-12-15 21:16:11] [WORKER] [Tool Call 65] execute_command -> STDOUT:
++            project,
++            existing_tasks,
+         )
+ 
+     def commit_plan_entries(
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:13] [WORKER] [Tool Call 66] execute_command -> EXIT CODE: 0
+[2026-12-15 21:16:15] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:17] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+@@ -974,6 +1277,17 @@ class PlanningAgent:$
+             return True$
+
+EXIT CODE: 0
+[2026-12-15 21:16:19] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+2
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:20] [WORKER] [Tool Call 70] execute_command -> STDOUT:
++            project,
++            existing_tasks,
+         )
+ 
+     def commit_plan_entries(
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:22] [WORKER] [Tool Call 71] execute_command -> EXIT CODE: 0
+[2026-12-15 21:16:24] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:26] [WORKER] [Tool Call 73] execute_command -> EXIT CODE: 0
+[2026-12-15 21:16:28] [WORKER] [Tool Call 74] execute_command -> EXIT CODE: 0
+[2026-12-15 21:16:30] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+0
+
+EXIT CODE: 0
+[2026-12-15 21:16:31] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+@@ -974,6 +1277,17 @@ class PlanningAgent:$
+             return True$
+
+EXIT CODE: 0
+[2026-12-15 21:16:33] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+0000000   @   @       -   9   7   4   ,   6       +   1   2   7   7   ,
+0000020   1   7       @   @       c   l   a   s   s       P   l   a   n
+0000040   n   i   n   g   A   g   e   n   t   :  \n                    
+0000060                                   r   e   t   u   r   n       T
+0000
+[2026-12-15 21:16:35] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+68
+0000000   @   @       -   9   7   4   ,   6       +   1   2   7   7   ,
+0000020   1   7       @   @       c   l   a   s   s       P   l   a   n
+0000040   n   i   n   g   A   g   e   n   t   :  \n                    
+0000060                                   r   e   t   u   r   n       T
+0
+[2026-12-15 21:16:37] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+2
+---
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:39] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+2
+===
+@@ -974,6 +1277,17 @@ class PlanningAgent:
+             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:41] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:43] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:45] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:47] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:49] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:51] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:53] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:55] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:57] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:16:59] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:01] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:03] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:05] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:07] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:09] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:11] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:13] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:15] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:17] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:19] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:21] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:23] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:25] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:27] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:29] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:31] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:34] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:36] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:38] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:39] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:41] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:43] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:45] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:48] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:50] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:52] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:54] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:56] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:17:58] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:18:01] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+2
+===
+     1	@@ -974,6 +1277,17 @@ class PlanningAgent:
+     2	             return True
+
+EXIT CODE: 0
+[2026-12-15 21:18:01] [WORKER] Attempt 1 completed for 'repository-ingestion-agent'. Validation output:
+I'll start by exploring the repository structure and reading the collaboration rules.
+
+Let me explore the key orchestrator modules to understand the architecture.
+
+Now let me look at the graph, nodes, and existing agent patterns.
+
+Now let me look at the dag_schema package and the store module.
+No git diff produced.
+[2026-12-15 21:18:01] [AGENT:CODE_WRITER] agent=code_writer thread_id=orchestrator-agentic-f1772f7c1d4a conversation_id=orchestrator-agentic-6021b6f34cc6 input_tokens=8522316 output_tokens=14511 total_tokens=8536827 command_count=120 diff_lines=0 duration_ms=228820.2 task_id=repository-ingestion-agent attempt=1
+[2026-12-15 21:18:01] [WORKER] Starting work on 'repository-ingestion-agent' (Attempt 2). Worktree: /home/pdavis/dev/agentic/worktrees/repository-ingestion-agent.
+Prior Feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-15 21:18:02] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-15 21:18:02] [WORKER] [Tool Call 1] list_directory -> .shared_orchestrator/
+.venv/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/nodes/
+.shared_orchestrator/roles/
+.shared_orchestrator/tools/
+.shared_orchestrator/circuit_breaker.py
+.sha
+[2026-12-15 21:18:03] [WORKER] [Tool Call 2] read_file -> """Production memory subsystem: quantized E5 embeddings, sqlite-vec search, and log parsing.
+
+Key architectural properties:
+  - Uses `intfloat/e5-base-v2` in an 8-bit quantized ONNX configuration (`int8`, 768-d).
+  - Uses `sqlite-vec` (`vec0` virtual tables with cosine distance) for KNN vector searc
+[2026-12-15 21:18:03] [WORKER] [Tool Call 2] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-15 21:18:04] [WORKER] [Tool Call 3] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-15 21:18:04] [WORKER] [Tool Call 3] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-15 21:18:05] [WORKER] [Tool Call 4] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__)
+[2026-12-15 21:18:06] [WORKER] [Tool Call 5] read_file -> """Primary SQLite store, migration-safe schema versioning, and canonical memory persistence.
+
+Provides deterministic first-run database bootstrap, WAL + foreign-key PRAGMA
+enforcement, checksummed forward migrations, and CRUD operations for:
+  - memories
+  - memory_embeddings
+  - memory_provenance
+[2026-12-15 21:18:08] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+1c56ef8 chore(plan): update plan status
+361fb75 Merge task/task_11 into main
+3948496 chore(plan): pre-merge state for 'task_11'
+723e657 docs(dag_schema): add co
+[2026-12-15 21:18:08] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+[project]
+name = "agentic"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Peter Davis",email = "petersdavis@gmail.com"},
+]
+dependencies = ["langchain-core>=1.6.10", "langchain-anthropic>=1.7.6", "langgraph>=1.2.15", "python-dotenv>=1.2.4", "langch
+[2026-12-15 21:18:10] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+total 372
+drwxrwxr-x  5 agent agent  4096 Dec 16 02:14 .
+drwxrwxr-x 10 agent agent  4096 Dec 16 02:14 ..
+-rw-rw-r--  1 agent agent  1216 Dec 16 02:14 circuit_breaker.py
+-rw-rw-r--  1 agent agent  6462 Dec 16 02:14 config.py
+-rw-rw-r--  1 agent agent  8968 Dec 16 02:14 feedback_parser.py
+-rw-
+[2026-12-15 21:18:11] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+sh: 1: sqlite3: not found
+
+EXIT CODE: 0
+[2026-12-15 21:18:13] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    for r in c.execute("SELECT plan_id, id, position, title, status, phase, requirements_json, context_json FROM tasks WHERE title LIKE '%ingest%' OR id LIKE '%ingest%'"):
+             ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[2026-12-15 21:18:15] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+[]
+total 16
+drwxrwxr-x  3 agent agent 4096 Dec 16 02:18 .
+drwxrwxr-x 10 agent agent 4096 Dec 16 02:14 ..
+-rw-rw-r--  1 agent agent 2006 Dec 16 02:14 AGENTS.md
+drwxrwxr-x  2 agent agent 4096 Dec 16 02:14 logs
+-rw-r--r--  1 agent agent    0 Dec 16 02:18 orchestrator.db
+
+EXIT CODE: 0
+[2026-12-15 21:18:16] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+total 16
+drwxrwxr-x  3 agent agent 4096 Dec 16 02:18 .
+drwxrwxr-x 10 agent agent 4096 Dec 16 02:14 ..
+-rw-rw-r--  1 agent agent 2006 Dec 16 02:14 AGENTS.md
+drwxrwxr-x  2 agent agent 4096 Dec 16 02:14 logs
+-rw-r--r--  1 agent agent    0 Dec 16 02:18 orchestrator.db
+
+EXIT CODE: 0
+[2026-12-15 21:18:16] [WORKER] [Tool Call 10] read_file -> """SQLite-backed Project Registry and workspace project discovery for the CLI."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from plan_store import PlanStore, derive_plan_id
+from store import OrchestratorStore, bo
+[2026-12-15 21:18:18] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+plan/AGENTS.md
+plan/logs/container.log
+plan/logs/memory.log
+plan/logs/orchestrator.log
+plan/logs/worker.log
+
+EXIT CODE: 0
+[2026-12-15 21:18:18] [WORKER] [Tool Call 11] read_file -> """Curated local worker skill discovery and orchestrator-side task skill inference.
+
+Loads high-level skill markdown files from `.shared_orchestrator/roles/skills/`
+(without any database registry yet) so the orchestrator can infer and log likely
+useful skills for each task prior to worker execution.
+[2026-12-15 21:18:20] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+./.shared_orchestrator/memory_agent.py:565:    def ingest_logs(
+./dag_plan.md:111:- Refactor prompt/context handling so generic nodes can ingest extra files or blobs.
+./tests/test_memory_subsystem.py:162:    res_1 = agent.ingest_logs(log_pass_1, project="agentic", task_id="task-a", attempt=1
+[2026-12-15 21:18:20] [WORKER] [Tool Call 12] read_file -> # Canonical YAML DAG for the agentic orchestrator pipeline.
+#
+# This file describes the *current* LangGraph workflow implemented in
+# `.shared_orchestrator/graph.py::create_orchestrator_graph()` using the
+# generic verb vocabulary from `dag_schema.verbs`.
+#
+# Execution metadata lives at the top leve
+[2026-12-15 21:18:21] [WORKER] [Tool Call 13] read_file ->         proj,
+    )
+    saved = agent.commit_plan_entries(proj, proposed)
+
+    assert len(saved) == 2
+    assert saved[0]["depends_on"] == []
+    assert saved[1]["depends_on"] == [saved[0]["id"]]
+    assert saved[0]["context"] == []
+    assert saved[1]["context"] == []
+    assert "database schema" i
+[2026-12-15 21:18:22] [WORKER] [Tool Call 14] read_file -> """CLI Entrypoint for the agentic LangGraph Orchestrator.
+
+Usage:
+    python .shared_orchestrator/main.py                  # Interactive project selection & planning
+    python .shared_orchestrator/main.py [PROJECT_PATH]   # Target specific project
+    pdm run python .shared_orchestrator/main.py pro
+[2026-12-15 21:18:23] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+activate
+activate.csh
+activate.fish
+activate.nu
+activate.ps1
+activate.xsh
+activate_this.py
+distro
+dotenv
+f2py
+hf
+httpx
+httpx2
+idna
+jsondiff
+jsonpatch
+jsonpointer
+normalizer
+numpy-config
+onnxruntime_test
+3.14.8 (main, Oct  6 2026, 01:59:23) [GCC 14.2.0]
+
+EXIT CODE: 0
+[2026-12-15 21:18:24] [WORKER] [Tool Call 15] execute_command -> STDOUT:
+"""Tests for the production memory subsystem: parsing, quantized E5 + sqlite-vec retrieval,
+minimal-context memory agent CREATE/UPDATE/NOOP curation, and orchestrator prompt injection.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import tempfile
+from pat
+[2026-12-15 21:18:46] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+ws = EphemeralWorkspace(task_id='container-calc', repo_root=PosixPath('/home/agent/.cache/tmpmepimzhz/repo'), worktree_path...calc', base_branch='main', docker_image='agentic-pdm:latest', container_mount_target='/workspace', agents_md_path=None)
+spec = {'id': 'container-calc', 'title': 'Comp
+[2026-12-15 21:19:15] [WORKER] [Tool Call 17] execute_command -> STDOUT:
+try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+    
+                status_out = mgr.run_in_container(ws, "git status --porcelain")
+>               assert "EXIT CODE: 0" i
+[2026-12-15 21:19:18] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+---
+./tests/test_cli_planning_agent.py:177:        "Can you specify the filepath of the new ingestion_agent and can you specify that the agent is executable from the cli entrypoint main.py. At this stage it should simply collect files and folders, log a count of the ingested quantity, and re
+[2026-12-15 21:19:18] [WORKER] [Tool Call 18] read_file -> """Worker / Code Writer node execution logic."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+
+from config import config
+from models
+[2026-12-15 21:19:19] [WORKER] [Tool Call 19] execute_command -> EXIT CODE: 0
+[2026-12-15 21:19:21] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+[2026-12-12 15:47:28] [ORCHESTRATOR] [Skill Suggestions] Task 'task_8': none matched from local curated skills.
+[2026-12-12 15:51:59] [ORCHESTRATOR] Reviewer evaluating 'task_8' (Attempt 1).
+[2026-12-12 15:51:59] [ORCHESTRATOR] Task 'task_8' REJECTED on attempt 1. Rework feedback:
+REJECTED:
+[2026-12-15 21:19:23] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:25] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+./tests/test_cli_planning_agent.py:163:        "id": "repo-ingestion-agent",
+./tests/test_cli_planning_agent.py:177:        "Can you specify the filepath of the new ingestion_agent and can you specify that the agent is executable from the cli entrypoint main.py. At this stage it should simpl
+[2026-12-15 21:19:26] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+---
+---
+total 4800
+drwxrwxr-x 2 agent agent    4096 Dec 16 02:14 .
+drwxrwxr-x 3 agent agent    4096 Dec 16 02:18 ..
+-rw-rw-r-- 1 agent agent 2949136 Dec 16 02:14 container.log
+-rw-rw-r-- 1 agent agent    4341 Dec 16 02:14 memory.log
+-rw-rw-r-- 1 agent agent  348793 Dec 16 02:14 orchestrator.
+[2026-12-15 21:19:28] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+===
+64089
+
+EXIT CODE: 0
+[2026-12-15 21:19:30] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:32] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:34] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:36] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:38] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:40] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:41] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:44] [WORKER] [Tool Call 32] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:46] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:47] [WORKER] [Tool Call 34] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:49] [WORKER] [Tool Call 35] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:51] [WORKER] [Tool Call 36] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:53] [WORKER] [Tool Call 37] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:55] [WORKER] [Tool Call 38] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:57] [WORKER] [Tool Call 39] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:19:59] [WORKER] [Tool Call 40] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:01] [WORKER] [Tool Call 41] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:03] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:05] [WORKER] [Tool Call 43] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:06] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:09] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:11] [WORKER] [Tool Call 46] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:12] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:14] [WORKER] [Tool Call 48] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:16] [WORKER] [Tool Call 49] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:18] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:20] [WORKER] [Tool Call 51] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:22] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:24] [WORKER] [Tool Call 53] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:26] [WORKER] [Tool Call 54] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:28] [WORKER] [Tool Call 55] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:30] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:31] [WORKER] [Tool Call 57] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:33] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:35] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:37] [WORKER] [Tool Call 60] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:39] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:41] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:43] [WORKER] [Tool Call 63] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:45] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:47] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:48] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:50] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:52] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:54] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:56] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:20:58] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:01] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:03] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:04] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:06] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:08] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:10] [WORKER] [Tool Call 77] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:13] [WORKER] [Tool Call 78] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:15] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:16] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:19] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:21] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:23] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:25] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:27] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:28] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:31] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:32] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:34] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:36] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:38] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:40] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:42] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:44] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:46] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:49] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:51] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:53] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:55] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:57] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:21:59] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:01] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:02] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:04] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:07] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:09] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:11] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:13] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:15] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:17] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:19] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:21] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:23] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:24] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:26] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:28] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:30] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:32] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:34] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:36] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+===
+===
+===
+
+EXIT CODE: 0
+[2026-12-15 21:22:36] [WORKER] Attempt 2 completed for 'repository-ingestion-agent'. Validation output:
+I'll start by exploring the workspace and understanding the project structure.
+No git diff produced.
+[2026-12-15 21:22:36] [AGENT:CODE_WRITER] agent=code_writer thread_id=orchestrator-agentic-f1772f7c1d4a conversation_id=orchestrator-agentic-6021b6f34cc6 input_tokens=6529220 output_tokens=16416 total_tokens=6545636 command_count=116 diff_lines=0 duration_ms=275047.54 task_id=repository-ingestion-agent attempt=2
+[2026-12-15 21:22:36] [WORKER] Starting work on 'repository-ingestion-agent' (Attempt 3). Worktree: /home/pdavis/dev/agentic/worktrees/repository-ingestion-agent.
+Prior Feedback:
+REJECTED: No git diff or code modifications were produced in the workspace.
+[2026-12-15 21:22:37] [WORKER] [Tool Call 1] read_file -> # AGENTS.md — Agent Operations & Orchestration Guide
+
+Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+
+---
+
+## 🧭 Repository Map
+
+| Path | Purpose | Ownership / Access |
+|---|---|---|
+| [`.sha
+[2026-12-15 21:22:37] [WORKER] [Tool Call 1] list_directory -> .pytest_cache/
+.shared_orchestrator/
+.venv/
+docker/
+docs/
+pipelines/
+plan/
+projects/
+tests/
+.env.example
+.git
+.gitignore
+.roomodes
+AGENTS.md
+README.md
+dag_plan.md
+pdm.lock
+pyproject.toml
+.shared_orchestrator/__pycache__/
+.shared_orchestrator/nodes/
+.shared_orchestrator/roles/
+.shared_orchestrator/to
+[2026-12-15 21:22:38] [WORKER] [Tool Call 2] read_file -> """Minimal-context memory curation agent for orchestration log discoveries.
+
+Operates strictly on:
+  1. Structured `[MEMORY]` candidate objects parsed from worker / orchestrator logs.
+  2. Top-K nearest existing memories retrieved via `sqlite-vec` cosine search.
+
+Never receives repository files, git
+[2026-12-15 21:22:38] [WORKER] [Tool Call 2] read_file -> """Production memory subsystem: quantized E5 embeddings, sqlite-vec search, and log parsing.
+
+Key architectural properties:
+  - Uses `intfloat/e5-base-v2` in an 8-bit quantized ONNX configuration (`int8`, 768-d).
+  - Uses `sqlite-vec` (`vec0` virtual tables with cosine distance) for KNN vector searc
+[2026-12-15 21:22:39] [WORKER] [Tool Call 3] list_directory -> __pycache__/
+nodes/
+roles/
+tools/
+circuit_breaker.py
+config.py
+feedback_parser.py
+graph.py
+groomer.py
+main.py
+memory.py
+memory_agent.py
+models.py
+plan_manager.py
+plan_store.py
+planning_agent.py
+project_registry.py
+skills.py
+state.py
+store.py
+telemetry.py
+workspace.py
+__pycache__/circuit_breaker.cpyt
+[2026-12-15 21:22:39] [WORKER] [Tool Call 3] read_file -> """State definition for LangGraph orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, TypedDict
+
+
+class AgentState(TypedDict, total=False):
+    """Execution state schema passed across nodes in the StateGraph."""
+    tasks: List[dict]
+    target_task_ids: List[st
+[2026-12-15 21:22:41] [WORKER] [Tool Call 4] execute_command -> STDOUT:
+total 376
+drwxrwxr-x  6 agent agent  4096 Dec 16 02:18 .
+drwxrwxr-x 11 agent agent  4096 Dec 16 02:18 ..
+drwxr-xr-x  2 agent agent  4096 Dec 16 02:18 __pycache__
+-rw-rw-r--  1 agent agent  1216 Dec 16 02:14 circuit_breaker.py
+-rw-rw-r--  1 agent agent  6462 Dec 16 02:14 config.py
+-rw-rw-r--
+[2026-12-15 21:22:41] [WORKER] [Tool Call 4] read_file -> import sys
+from pathlib import Path
+import pytest
+
+# Add .shared_orchestrator to sys.path for test discovery
+orchestrator_path = str(Path(__file__).resolve().parent.parent / ".shared_orchestrator")
+if orchestrator_path not in sys.path:
+    sys.path.insert(0, orchestrator_path)
+
+
+@pytest.fixture(auto
+[2026-12-15 21:22:43] [WORKER] [Tool Call 5] execute_command -> STDOUT:
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+1c56ef8 chore(plan): update plan status
+361fb75 Merge task/task_11 into main
+3948496 chore(plan): pre-merge state for 'task_11'
+723e657 docs(dag_schema): add co
+[2026-12-15 21:22:43] [WORKER] [Tool Call 5] read_file -> # YAML DAG Schema (v1)
+
+The canonical pipeline format for the agentic orchestrator is a single YAML
+document. It is parsed and validated by the `dag_schema` package in
+`.shared_orchestrator/dag_schema/` and (in later tasks) compiled into a
+LangGraph `StateGraph`.
+
+A complete, working example that re
+[2026-12-15 21:22:45] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+total 376
+drwxrwxr-x  6 agent agent  4096 Dec 16 02:18 .
+drwxrwxr-x 11 agent agent  4096 Dec 16 02:18 ..
+drwxr-xr-x  2 agent agent  4096 Dec 16 02:18 __pycache__
+-rw-rw-r--  1 agent agent  1216 Dec 16 02:14 circuit_breaker.py
+-rw-rw-r--  1 agent agent  6462 Dec 16 02:14 config.py
+-rw-rw-r--
+[2026-12-15 21:22:45] [WORKER] [Tool Call 6] execute_command -> STDOUT:
+.shared_orchestrator/dag_schema/__init__.py
+.shared_orchestrator/dag_schema/compiler.py
+.shared_orchestrator/dag_schema/conditions.py
+.shared_orchestrator/dag_schema/context.py
+.shared_orchestrator/dag_schema/contract.py
+.shared_orchestrator/dag_schema/custom_nodes.py
+.shared_orchestrator/da
+[2026-12-15 21:22:48] [WORKER] [Tool Call 7] execute_command -> STDOUT:
+.env.example
+.gitignore
+.roomodes
+.shared_orchestrator/circuit_breaker.py
+.shared_orchestrator/config.py
+.shared_orchestrator/feedback_parser.py
+.shared_orchestrator/graph.py
+.shared_orchestrator/groomer.py
+.shared_orchestrator/main.py
+.shared_orchestrator/memory.py
+.shared_orchestrator/memo
+[2026-12-15 21:22:49] [WORKER] [Tool Call 8] execute_command -> STDOUT:
+docs/frontend_contract.md
+docs/migration/llm_conversion_prompt.md
+docs/migration/verbs.md
+docs/pdm.AGENTS.md
+docs/rust.md
+pdm.lock
+pipelines/orchestrator.yaml
+plan/AGENTS.md
+plan/logs/container.log
+plan/logs/memory.log
+plan/logs/orchestrator.log
+plan/logs/worker.log
+projects/AGENTS.md
+pyproj
+[2026-12-15 21:22:51] [WORKER] [Tool Call 9] execute_command -> STDOUT:
+ca77b8d chore(plan): start task 'repository-ingestion-agent'
+b4454c3 fixed broken tests
+aed3a1b added observability with lgtm stack
+a2100dd feat(dag_schema): define frontend-editable UI contract for the DAG pipeline
+247d9b5 feat(task_9): implement task requirements (attempt 3)
+d79f2cb feat(d
+[2026-12-15 21:22:53] [WORKER] [Tool Call 10] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+ .shared_orchestrator/config.py                     |   9 +-
+ .shared_orchestrator/dag_schema/__init__
+[2026-12-15 21:22:55] [WORKER] [Tool Call 11] execute_command -> STDOUT:
+.shared_orchestrator/models.py                     |   4 +-
+ .../nodes/{planner.py => delegator.py}             |  56 +-
+ .shared_orchestrator/nodes/reviewer.py             |  14 +-
+ .shared_orchestrator/nodes/worker.py               |   4 +-
+ .shared_orchestrator/observability.py
+[2026-12-15 21:22:57] [WORKER] [Tool Call 12] execute_command -> STDOUT:
+commit ca77b8d0b91439738ca6a38218660fd640495ed9
+Author: Peter Davis <petersdavis@gmail.com>
+Date:   Tue Dec 15 21:14:11 2026 -0500
+
+    chore(plan): start task 'repository-ingestion-agent'
+
+diff --git a/.shared_orchestrator/config.py b/.shared_orchestrator/config.py
+index 27e3537..d171f38 10
+[2026-12-15 21:22:57] [WORKER] [Tool Call 12] read_file -> """Production LangGraph StateGraph implementation for agentic orchestrator."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+# Ensure package directory is on sys.path for direct module imports
+pkg_dir = str(Path(__file__)
+[2026-12-15 21:22:58] [WORKER] [Tool Call 13] execute_command -> STDOUT:
+sh: 1: sqlite3: not found
+=== tasks:
+sh: 1: sqlite3: not found
+
+EXIT CODE: 0
+[2026-12-15 21:23:00] [WORKER] [Tool Call 14] execute_command -> STDOUT:
+schema_migrations
+memories
+memory_embeddings
+sqlite_sequence
+memory_provenance
+memory_update_lineage
+plans
+tasks
+task_dependencies
+task_notes
+plan_migration_provenance
+projects
+
+EXIT CODE: 0
+[2026-12-15 21:23:02] [WORKER] [Tool Call 15] execute_command -> EXIT CODE: 0
+[2026-12-15 21:23:04] [WORKER] [Tool Call 16] execute_command -> STDOUT:
+[]
+
+EXIT CODE: 0
+[2026-12-15 21:23:06] [WORKER] [Tool Call 17] execute_command -> EXIT CODE: 0
+[2026-12-15 21:23:08] [WORKER] [Tool Call 18] execute_command -> STDOUT:
+(0,)
+(0,)
+(0,)
+
+EXIT CODE: 0
+[2026-12-15 21:23:10] [WORKER] [Tool Call 19] execute_command -> STDOUT:
+# YAML DAG Migration Task Plan
+
+This plan breaks the migration into work items another agent can execute.
+
+## Scope and approach
+
+- Use a YAML DAG as the canonical pipeline definition.
+- Do **not** build a legacy exporter from the current codebase.
+- Instead, use an LLM-assisted conversion s
+[2026-12-15 21:23:12] [WORKER] [Tool Call 20] execute_command -> STDOUT:
+**Work:**
+- Create a prompt/process that has an LLM convert the current Python workflow into the YAML schema.
+- Review the generated YAML manually or with validation.
+- Use the validator to enforce correctness.
+- Treat this as a one-time migration aid, not a permanent exporter.
+
+**Acceptance
+[2026-12-15 21:23:13] [WORKER] [Tool Call 21] execute_command -> STDOUT:
+"""Node implementations for orchestrator workflow."""
+=== delegator head
+"""Task delegator node execution logic."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+try:
+    from memory import format_memories_for_prompt
+    from plan
+[2026-12-15 21:23:15] [WORKER] [Tool Call 22] execute_command -> STDOUT:
+"""Primary SQLite store, migration-safe schema versioning, and canonical memory persistence.
+
+Provides deterministic first-run database bootstrap, WAL + foreign-key PRAGMA
+enforcement, checksummed forward migrations, and CRUD operations for:
+  - memories
+  - memory_embeddings
+  - memory_prov
+[2026-12-15 21:23:16] [WORKER] [Tool Call 23] execute_command -> STDOUT:
+32:class SchemaMigration:
+41:    def checksum(self) -> str:
+243:def register_builtin_migration(migration: SchemaMigration) -> None:
+252:def utc_now_iso() -> str:
+258:def pack_f32_vector(vector: Sequence[float]) -> tuple[bytes, float]:
+268:def unpack_f32_vector(blob: bytes) -> List[float]:
+27
+[2026-12-15 21:23:18] [WORKER] [Tool Call 24] execute_command -> STDOUT:
+"""Delete a memory (cascading to embeddings, provenance, and lineage)."""
+        with self.transaction() as conn:
+            cur = conn.execute("DELETE FROM memories WHERE id = ?;", (memory_id,))
+            return cur.rowcount > 0
+
+    def list_memories(
+        self,
+        *,
+        p
+[2026-12-15 21:23:20] [WORKER] [Tool Call 25] execute_command -> STDOUT:
+"""Tests for the production memory subsystem: parsing, quantized E5 + sqlite-vec retrieval,
+minimal-context memory agent CREATE/UPDATE/NOOP curation, and orchestrator prompt injection.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import tempfile
+from pat
+[2026-12-15 21:23:22] [WORKER] [Tool Call 26] execute_command -> STDOUT:
+3.14.8 (main, Oct  6 2026, 01:59:23) [GCC 14.2.0]
+/usr/local/bin/pdm
+/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.venv/bin/python3
+/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.venv/bin/pytest
+activate
+activate.csh
+activate.fish
+activate.nu
+activate.ps1
+act
+[2026-12-15 21:23:54] [WORKER] [Tool Call 27] execute_command -> STDOUT:
+mgr = WorkspaceManager(repo_root=repo_dir)
+            ws = mgr.provision(task_id="git-in-container-task")
+            try:
+                # Make a change so `git status` has something to report.
+                (ws.worktree_path / "change.txt").write_text("hello\n", encoding="utf-8")
+[2026-12-15 21:23:57] [WORKER] [Tool Call 28] execute_command -> STDOUT:
+# ROLE: Minimal-Context Memory Curator Agent
+
+## PRIMARY OBJECTIVE
+You are the orchestrator's memory boundary. You do two jobs:
+
+1. **Prompt enrichment:** receive each agent node's fully rendered prompt and return a stable envelope in the exact order `[system prompt + memories + request]`.
+2
+[2026-12-15 21:23:59] [WORKER] [Tool Call 29] execute_command -> STDOUT:
+"""Model provider harness and role prompt engine for LangGraph agents."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Dict, List, Optional
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import S
+[2026-12-15 21:24:01] [WORKER] [Tool Call 30] execute_command -> STDOUT:
+default_factory=lambda: RoleModelConfig(
+            provider=os.getenv("ROLE_TASK_CHUNKER_PROVIDER", "openai"),
+            model=os.getenv("ROLE_TASK_CHUNKER_MODEL", "gpt-4o"),
+        )
+    )
+    product: RoleModelConfig = field(
+        default_factory=lambda: RoleModelConfig(
+[2026-12-15 21:24:02] [WORKER] [Tool Call 31] execute_command -> STDOUT:
+projects/**
+!projects/AGENTS.md
+
+# Ephemeral git worktrees (created by the orchestrator inside the repo)
+worktrees/
+
+# Python / PDM
+.venv/
+__pycache__/
+*.py[cod]
+.pdm-python
+.pdm-build/
+*.egg-info/
+dist/
+build/
+
+# Environment and Secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases and WAL/
+[2026-12-15 21:24:05] [WORKER] [Tool Call 32] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo conventions (orchestrator modules, memory subsystem, tests, config)
+  design. [~] (in_progress) Design repository ingestion agent module layout (types, scanner, extractors, agent, CLI)
+  stub-types. [ ] (pending) Pass 1: stub repository_inge
+[2026-12-15 21:24:07] [WORKER] [Tool Call 33] execute_command -> STDOUT:
+"""Multi-stream logging and telemetry for agentic orchestrator.
+
+Manages dedicated log files under plan/logs/:
+- orchestrator.log: High-level graph transitions, planner decisions, reviewer evaluations.
+- worker.log: Task prompts, tool invocations, code writing attempts, diff notes.
+- contain
+[2026-12-15 21:24:13] [WORKER] [Tool Call 34] write_file -> Successfully wrote 7148 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/types.py'.
+[2026-12-15 21:24:18] [WORKER] [Tool Call 35] write_file -> Successfully wrote 5631 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/scanner.py'.
+[2026-12-15 21:24:22] [WORKER] [Tool Call 36] write_file -> Successfully wrote 3738 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:24:26] [WORKER] [Tool Call 37] write_file -> Successfully wrote 5600 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/agent.py'.
+[2026-12-15 21:24:29] [WORKER] [Tool Call 38] write_file -> Successfully wrote 1439 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/__init__.py'.
+[2026-12-15 21:24:31] [WORKER] [Tool Call 39] write_file -> Successfully wrote 1124 characters to '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/cli.py'.
+[2026-12-15 21:24:33] [WORKER] [Tool Call 40] todo_write -> Current Todo List:
+  explore. [x] (completed) Explore repo conventions (orchestrator modules, memory subsystem, tests, config)
+  design. [x] (completed) Design repository ingestion agent module layout (types, scanner, extractors, agent, CLI)
+  stub-types. [x] (completed) Pass 1: stub repository_inge
+[2026-12-15 21:24:37] [WORKER] [Tool Call 41] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/scanner.py'.
+[2026-12-15 21:24:39] [WORKER] [Tool Call 42] execute_command -> STDOUT:
+folders 19 files 89 skipped 13
+['.env.example', '.git', '.gitignore', '.roomodes', '.shared_orchestrator/circuit_breaker.py', '.shared_orchestrator/config.py', '.shared_orchestrator/feedback_parser.py', '.shared_orchestrator/graph.py', '.shared_orchestrator/groomer.py', '.shared_orchestrator
+[2026-12-15 21:24:40] [WORKER] [Tool Call 43] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/scanner.py'.
+[2026-12-15 21:24:42] [WORKER] [Tool Call 44] execute_command -> STDOUT:
+folders 19 files 89 skipped 13
+['.env.example', '.git', '.gitignore', '.roomodes', '.shared_orchestrator/circuit_breaker.py', '.shared_orchestrator/config.py']
+skipped sample: ['.pytest_cache', '.shared_orchestrator/__pycache__', '.shared_orchestrator/nodes/__pycache__', '.shared_orchestrato
+[2026-12-15 21:24:44] [WORKER] [Tool Call 45] execute_command -> STDOUT:
+-rw-rw-r-- 1 agent agent 75 Dec 16 02:14 .git
+is_symlink False is_file True is_dir False
+
+EXIT CODE: 0
+[2026-12-15 21:24:46] [WORKER] [Tool Call 46] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/scanner.py'.
+[2026-12-15 21:24:48] [WORKER] [Tool Call 47] execute_command -> STDOUT:
+folders 19 files 88 skipped 14
+['.env.example', '.gitignore', '.roomodes', '.shared_orchestrator/circuit_breaker.py', '.shared_orchestrator/config.py', '.shared_orchestrator/feedback_parser.py']
+skipped sample: ['.git', '.pytest_cache', '.shared_orchestrator/__pycache__', '.shared_orchestrat
+[2026-12-15 21:24:59] [WORKER] [Tool Call 48] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:25:00] [WORKER] [Tool Call 49] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:25:02] [WORKER] [Tool Call 50] execute_command -> STDOUT:
+== .shared_orchestrator/memory.py python
+  deps: ['__future__', '__future__.annotations', 'dataclasses', 'json', 'math', 're']
+  exports: ['VALID_MEMORY_CATEGORIES', 'VALID_MEMORY_SCOPES', 'MemoryEmbedder', 'E5BaseV2QuantizedEmbedder', 'get_default_embedder', 'CandidateMemory', 'parse_struct
+[2026-12-15 21:25:04] [WORKER] [Tool Call 51] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:25:06] [WORKER] [Tool Call 52] execute_command -> STDOUT:
+.shared_orchestrator/memory.py -> Production memory subsystem: quantized E5 embeddings, sqlite-vec search, and log parsing.
+.shared_orchestrator/store.py -> Primary SQLite store, migration-safe schema versioning, and canonical memory persistence.
+
+EXIT CODE: 0
+[2026-12-15 21:25:14] [WORKER] [Tool Call 53] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/agent.py'.
+[2026-12-15 21:25:16] [WORKER] [Tool Call 54] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/agent.py'.
+[2026-12-15 21:25:17] [WORKER] [Tool Call 55] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/agent.py'.
+[2026-12-15 21:25:19] [WORKER] [Tool Call 56] execute_command -> STDOUT:
+{'root': '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent', 'file_count': 88, 'folder_count': 19, 'skipped_count': 14, 'total_bytes': 748156, 'languages': {'markdown': 29, 'python': 50, 'shell': 4, 'text': 3, 'toml': 1, 'yaml': 1}, 'ingested_at': '2026-12-16T02:25:19.558798Z'}
+[2026-12-15 21:25:22] [WORKER] [Tool Call 57] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/cli.py'.
+[2026-12-15 21:25:25] [WORKER] [Tool Call 58] execute_command -> STDOUT:
+['files', 'folders', 'ingested_at', 'root', 'skipped']
+88 19
+{
+  "dependencies": [],
+  "docstring": "",
+  "exports": [],
+  "folder": "",
+  "is_binary": false,
+  "language": "text",
+  "line_count": 35,
+  "name": ".env.example",
+  "path": ".env.example",
+  "size_bytes": 1039,
+  "summary": "===
+[2026-12-15 21:25:26] [WORKER] [Tool Call 59] execute_command -> STDOUT:
+# ==============================================================================
+# Agentic Orchestrator - Environment Configuration Template
+# Copy this file to .env and provide your API keys.
+# ==============================================================================
+
+# --- Model Provi
+[2026-12-15 21:25:28] [WORKER] [Tool Call 60] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:25:30] [WORKER] [Tool Call 61] execute_command -> STDOUT:
+.env.example -> Agentic Orchestrator - Environment Configuration Template
+.gitignore -> text file .gitignore
+.roomodes -> text file .roomodes
+README.md -> Agentic
+pdm.lock -> SKIPPED
+
+EXIT CODE: 0
+[2026-12-15 21:25:32] [WORKER] [Tool Call 62] execute_command -> STDOUT:
+# Agentic
+
+An agentic orchestration wrapper for **multi-agent, multi-project workflows**.
+
+This repository manages automated software engineering across multiple sub-projects (`./projects/*`). An orchestrator drives execution 100% serially through a bespoke JSON-based plan and task graph, de
+[2026-12-15 21:25:34] [WORKER] [Tool Call 63] replace_file_content -> Successfully updated '/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/extractors.py'.
+[2026-12-15 21:25:36] [WORKER] [Tool Call 64] execute_command -> STDOUT:
+README.md -> An agentic orchestration wrapper for **multi-agent, multi-project workflows**.
+AGENTS.md -> Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this rep
+docs/dag_schema.md -> The canonical pipeline format for the agentic orchestr
+[2026-12-15 21:25:39] [WORKER] [Tool Call 65] execute_command -> STDOUT:
+File "/home/pdavis/dev/agentic/worktrees/repository-ingestion-agent/.shared_orchestrator/repository_ingestion/agent.py", line 96, in ingest
+    memory_ids, summary_memory_id = self.persist_snapshot(
+                                    ~~~~~~~~~~~~~~~~~~~~~^
+        snapshot, project=project
+[2026-12-15 21:25:41] [WORKER] [Tool Call 66] execute_command -> STDOUT:
+46:MIGRATION_001_CORE_MEMORY_SQL = """
+53:        CHECK (category IN ('discovery', 'architecture', 'convention', 'gotcha', 'dependency', 'test', 'general')),
+130:MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL = """
+206:MIGRATION_003_PROJECT_REGISTRY_SQL = """
+228:        sql=MIGRATION_001_CORE_MEMORY
+[2026-12-15 21:25:43] [WORKER] [Tool Call 67] execute_command -> STDOUT:
+CREATE INDEX IF NOT EXISTS idx_task_notes_plan_task
+    ON task_notes(plan_id, task_id, id ASC);
+CREATE INDEX IF NOT EXISTS idx_plan_migration_prov_plan
+    ON plan_migration_provenance(plan_id, id ASC);
+"""
+
+MIGRATION_003_PROJECT_REGISTRY_SQL = """
+CREATE TABLE IF NOT EXISTS projects (
+[2026-12-15 21:25:44] [WORKER] [Tool Call 68] execute_command -> STDOUT:
+def bootstrap(self) -> int:
+        """Deterministically initialize database file, schema_migrations table, and pending migrations.
+
+        Returns the resulting current schema version.
+        """
+        migrations = sorted(
+            self._migrations if self._migrations else list(BUILT
+[2026-12-15 21:25:46] [WORKER] [Tool Call 69] execute_command -> STDOUT:
+return data
+
+
+def _split_sql_statements(sql: str) -> List[str]:
+    """Split a SQL script into individual executable statements safely."""
+    statements: List[str] = []
+    buffer: List[str] = []
+    for line in sql.splitlines():
+        stripped = line.strip()
+        if not stripped or st
+[2026-12-15 21:25:48] [WORKER] [Tool Call 70] execute_command -> STDOUT:
+46:        "idx_memories_category",
+80:        category="convention",
+149:    matches = store.list_memories(project="agentic", category="convention")
+158:    # Invalid category CHECK constraint
+160:        store.create_memory("Invalid category", category="not-a-category")
+=== memory tests
+38
+[2026-12-15 21:25:50] [WORKER] [Tool Call 71] execute_command -> STDOUT:
+assert len(matches) == 1
+    assert matches[0]["id"] == "mem-pytest-target"
+    assert store.list_memories(project="other-project") == []
+
+
+def test_constraints_and_foreign_key_cascades(tmp_path: Path):
+    store = OrchestratorStore(db_path=tmp_path / "constraints.db")
+
+    # Invalid categor
+[2026-12-15 21:25:51] [WORKER] [Tool Call 72] execute_command -> STDOUT:
+@property
+    def checksum(self) -> str:
+        normalized = "\n".join(line.rstrip() for line in self.sql.strip().splitlines())
+        return hashlib.sha256(f"{self.version}:{self.name}:{normalized}".encode("utf-8")).hexdigest()
+
+
+MIGRATION_001_CORE_MEMORY_SQL = """
+CREATE TABLE IF NOT EXI
+[2026-12-15 21:25:53] [WORKER] [Tool Call 73] execute_command -> STDOUT:
+tests/conftest.py:23:        "schema_version": 1,
+tests/test_sqlite_store.py:15:    BUILTIN_MIGRATIONS,
+tests/test_sqlite_store.py:31:    assert store.get_schema_version() >= 1
+tests/test_sqlite_store.py:65:    applied_before = store.list_applied_migrations()
+tests/test_sqlite_store.py:67:
+[2026-12-15 21:25:55] [WORKER] [Tool Call 74] execute_command -> STDOUT:
+assert child_lineage[0]["parent_memory_id"] is None
+
+    # Deleting child cascades to embeddings and provenance
+    store.add_provenance("mem-child", source_type="manual", raw_excerpt="note")
+    assert store.delete_memory("mem-child") is True
+    assert store.get_embedding("mem-child") is N
+[2026-12-15 21:25:57] [WORKER] [Tool Call 75] execute_command -> STDOUT:
+"""Tests for the primary SQLite store, schema versioning, constraints, and persistence."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from graph import OrchestratorEngine
+from store import (
+    B
+[2026-12-15 21:26:00] [WORKER] [Tool Call 76] execute_command -> STDOUT:
+.shared_orchestrator/memory_agent.py:34:    category: str = "discovery"
+.shared_orchestrator/memory_agent.py:69:        "category": candidate.category,
+.shared_orchestrator/memory_agent.py:78:            "category": n.get("category", "discovery"),
+.shared_orchestrator/memory_agent.py:184:
+[2026-12-15 21:26:02] [WORKER] [Tool Call 77] execute_command -> EXIT CODE: 0
+[2026-12-15 21:26:03] [WORKER] [Tool Call 78] execute_command -> EXIT CODE: 0
+[2026-12-15 21:26:05] [WORKER] [Tool Call 79] execute_command -> STDOUT:
+38:[2026-12-01 22:10:05] [WORKER] [MEMORY] {"category": "convention", "summary": "Target ./tests in pytest", "content": "Always run pdm run pytest ./tests so subprojects under projects/ are not collected.", "tags": ["pytest", "pdm"]}
+40:MEMORY_DISCOVERY: {"category": "gotcha", "content": "SQ
+[2026-12-15 21:26:07] [WORKER] [Tool Call 80] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+
+EXIT CODE: 0
+[2026-12-15 21:26:10] [WORKER] [Tool Call 81] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+
+EXIT CODE: 0
+[2026-12-15 21:26:12] [WORKER] [Tool Call 82] execute_command -> STDOUT:
+1
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+
+EXIT CODE: 0
+[2026-12-15 21:26:14] [WORKER] [Tool Call 83] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+1596
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summ
+[2026-12-15 21:26:15] [WORKER] [Tool Call 84] execute_command -> STDOUT:
+1
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`
+
+EXIT CODE: 0
+[2026-12-15 21:26:17] [WORKER] [Tool Call 85] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEGER, created_at TEXT, updated_at TEXT)`$
+---
+1
+
+EXIT CODE: 0
+[2026-12-15 21:26:19] [WORKER] [Tool Call 86] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:21] [WORKER] [Tool Call 87] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:23] [WORKER] [Tool Call 88] execute_command -> STDOUT:
+1
+
+EXIT CODE: 0
+[2026-12-15 21:26:25] [WORKER] [Tool Call 89] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:27] [WORKER] [Tool Call 90] execute_command -> STDOUT:
+151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:29] [WORKER] [Tool Call 91] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:31] [WORKER] [Tool Call 92] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:32] [WORKER] [Tool Call 93] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:34] [WORKER] [Tool Call 94] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:36] [WORKER] [Tool Call 95] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:38] [WORKER] [Tool Call 96] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:40] [WORKER] [Tool Call 97] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:42] [WORKER] [Tool Call 98] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:44] [WORKER] [Tool Call 99] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:45] [WORKER] [Tool Call 100] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:47] [WORKER] [Tool Call 101] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:49] [WORKER] [Tool Call 102] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:51] [WORKER] [Tool Call 103] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:53] [WORKER] [Tool Call 104] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:55] [WORKER] [Tool Call 105] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:57] [WORKER] [Tool Call 106] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:26:59] [WORKER] [Tool Call 107] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:01] [WORKER] [Tool Call 108] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:03] [WORKER] [Tool Call 109] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:05] [WORKER] [Tool Call 110] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:07] [WORKER] [Tool Call 111] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:09] [WORKER] [Tool Call 112] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:11] [WORKER] [Tool Call 113] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:13] [WORKER] [Tool Call 114] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:15] [WORKER] [Tool Call 115] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:17] [WORKER] [Tool Call 116] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:19] [WORKER] [Tool Call 117] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:21] [WORKER] [Tool Call 118] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:23] [WORKER] [Tool Call 119] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:25] [WORKER] [Tool Call 120] execute_command -> STDOUT:
+1	151:6. `memories(id TEXT PK, project TEXT, scope TEXT, category TEXT, content TEXT, summary TEXT, tags_json TEXT, metadata_json TEXT, status TEXT, version INTEG
+
+EXIT CODE: 0
+[2026-12-15 21:27:25] [WORKER] Attempt 3 completed for 'repository-ingestion-agent'. Validation output:
+I'll start by exploring the workspace and understanding the project structure.
+
+Let me explore the existing orchestrator architecture to understand conventions.
+
+Now let me look at the DAG schema contract and existing node/verb patterns.
+
+Now I have a clear picture. Let me set up my todo list.
+
+Now 
+Diff:
+diff --git a/.shared_orchestrator/repository_ingestion/__init__.py b/.shared_orchestrator/repository_ingestion/__init__.py
+new file mode 100644
+index 0000000..6803e44
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/__init__.py
+@@ -0,0 +1,56 @@
++"""Repository ingestion agent package.
++
++Public API::
++
++    from repository_ingestion import (
++        RepositoryIngestionAgent, IngestionResult, ingest_repository,
++        RepositorySnapshot, FileRecord, FolderRecord,
++        ScanConfig, analyze_file,
++    )
++
++The agent walks a repository, records every file and folder, and captures each
++file's full path, dependency handles (imports), exports and a short purpose
++summary.  When a :class:`memory.MemorySubsystem` is supplied the snapshot is
++also persisted into orchestrator memory.
++"""
++
++from __future__ import annotations
++
++from repository_ingestion.agent import (
++    IngestionResult,
++    RepositoryIngestionAgent,
++    ingest_repository,
++)
++from repository_ingestion.extractors import FileAnalysis, analyze_file
++from repository_ingestion.scanner import (
++    DEFAULT_IGNORED_DIRS,
++    DEFAULT_IGNORED_FILES,
++    EXTENSION_LANGUAGE_MAP,
++    ScanConfig,
++    detect_language,
++    scan_repository,
++)
++from repository_ingestion.types import (
++    KNOWN_LANGUAGES,
++    FileRecord,
++    FolderRecord,
++    RepositorySnapshot,
++)
++
++__all__ = [
++    "DEFAULT_IGNORED_DIRS",
++    "DEFAULT_IGNORED_FILES",
++    "EXTENSION_LANGUAGE_MAP",
++    "FileAnalysis",
++    "FileRecord",
++    "FolderRecord",
++    "IngestionResult",
++    "KNOWN_LANGUAGES",
++    "RepositoryIngestionAgent",
++    "RepositorySnapshot",
++    "ScanConfig",
++    "analyze_file",
++    "detect_language",
++    "ingest_repository",
++    "scan_repository",
++]
+diff --git a/.shared_orchestrator/repository_ingestion/agent.py b/.shared_orchestrator/repository_ingestion/agent.py
+new file mode 100644
+index 0000000..7694121
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/agent.py
+@@ -0,0 +1,387 @@
++"""Repository ingestion agent: walk a repo and load it into orchestrator memory.
++
++The agent is the single entry point for turning a repository on disk into an
++in-memory :class:`~repository_ingestion.types.RepositorySnapshot` and, optionally,
++into durable orchestrator memories (one ``file``-category memory per ingested
++file, plus a repository-level summary memory).
++
++Design notes
++------------
++* Ingestion never imports or executes repository code — Python is parsed with
++  :mod:`ast`, everything else with regular expressions.
++* Memory persistence is best-effort: when no :class:`MemorySubsystem` is
++  supplied the snapshot is still produced and returned.
++* The agent is deterministic: the same tree yields the same snapshot ordering
++  (folders and files sorted by repository-relative path).
++"""
++
++from __future__ import annotations
++
++import datetime
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Optional, Sequence, Tuple
++
++from repository_ingestion.extractors import FileAnalysis, analyze_file
++from repository_ingestion.scanner import (
++    ScanConfig,
++    ScannedFile,
++    detect_language,
++    scan_repository,
++)
++from repository_ingestion.types import FileRecord, FolderRecord, RepositorySnapshot
++
++
++@dataclass
++class IngestionResult:
++    """Outcome of a single :meth:`RepositoryIngestionAgent.ingest` call."""
++
++    snapshot: RepositorySnapshot
++    memory_ids: List[str] = field(default_factory=list)
++    """Memory ids created for ingested files (empty when memory is disabled)."""
++
++    summary_memory_id: Optional[str] = None
++    """Memory id of the repository-level summary memory, when created."""
++
++    logs: List[str] = field(default_factory=list)
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping of the ingestion outcome."""
++        return {
++            "snapshot": self.snapshot.to_dict(),
++            "memory_ids": list(self.memory_ids),
++            "summary_memory_id": self.summary_memory_id,
++            "logs": list(self.logs),
++        }
++
++
++class RepositoryIngestionAgent:
++    """Ingests a repository into memory: files, folders, deps, exports, summaries."""
++
++    def __init__(
++        self,
++        memory_subsystem: Optional[Any] = None,
++        *,
++        project: Optional[str] = None,
++        scan_config: Optional[ScanConfig] = None,
++        persist_memories: bool = True,
++        telemetry: Optional[Any] = None,
++    ) -> None:
++        self.memory = memory_subsystem
++        self.project = project
++        self.scan_config = scan_config or ScanConfig()
++        self.persist_memories = persist_memories
++        self.telemetry = telemetry
++
++    # -- public API ------------------------------------------------------
++    def ingest(
++        self,
++        root: str | Path,
++        *,
++        project: Optional[str] = None,
++        persist_memories: Optional[bool] = None,
++    ) -> IngestionResult:
++        """Ingest the repository at ``root`` and return an :class:`IngestionResult`."""
++        root_path = Path(root).resolve()
++        snapshot = self.build_snapshot(root_path)
++        logs = [
++            f"[Repository Ingestion] Ingested {len(snapshot.files)} file(s) and "
++            f"{len(snapshot.folders)} folder(s) from {snapshot.root}."
++        ]
++
++        should_persist = self.persist_memories if persist_memories is None else persist_memories
++        memory_ids: List[str] = []
++        summary_memory_id: Optional[str] = None
++        if should_persist and self.memory is not None:
++            memory_ids, summary_memory_id = self.persist_snapshot(
++                snapshot, project=project
++            )
++            logs.append(
++                f"[Repository Ingestion] Persisted {len(memory_ids)} file memory record(s) "
++                f"and summary memory '{summary_memory_id}'."
++            )
++        elif should_persist:
++            logs.append(
++                "[Repository Ingestion] No memory subsystem configured; snapshot kept in memory only."
++            )
++
++        if self.telemetry is not None:
++            try:
++                self.telemetry.log_memory(logs[-1])
++            except Exception:  # noqa: BLE001 - telemetry is best effort
++                pass
++
++        return IngestionResult(
++            snapshot=snapshot,
++            memory_ids=memory_ids,
++            summary_memory_id=summary_memory_id,
++            logs=logs,
++        )
++
++    def build_snapshot(self, root: str | Path) -> RepositorySnapshot:
++        """Walk ``root`` and build a :class:`RepositorySnapshot` without touching memory."""
++        root_path = Path(root).resolve()
++        scanned_folders, scanned_files, skipped = scan_repository(root_path, self.scan_config)
++
++        records: List[FileRecord] = []
++        for scanned in scanned_files:
++            record = self._build_file_record(scanned)
++            if record is not None:
++                records.append(record)
++
++        folder_records = self._build_folder_records(scanned_folders, records)
++        return RepositorySnapshot(
++            root=str(root_path),
++            files=records,
++            folders=folder_records,
++            skipped=list(skipped),
++            ingested_at=_utc_now_iso(),
++        )
++
++    def ingest_file(self, root: str | Path, relative_path: str) -> Optional[FileRecord]:
++        """Ingest a single file, returning its :class:`FileRecord` (or ``None`` if skipped)."""
++        root_path = Path(root).resolve()
++        absolute = (root_path / relative_path).resolve()
++        try:
++            absolute.relative_to(root_path)
++        except ValueError:
++            raise ValueError(
++                f"Path '{relative_path}' escapes repository root '{root_path}'."
++            )
++        if not absolute.is_file():
++            return None
++        try:
++            size = absolute.stat().st_size
++        except OSError:
++            return None
++        if size > self.scan_config.max_file_bytes:
++            return None
++        scanned = ScannedFile(
++            path=absolute.relative_to(root_path).as_posix(),
++            absolute_path=absolute,
++            size_bytes=size,
++            language=detect_language(absolute),
++        )
++        return self._build_file_record(scanned)
++
++    # -- memory persistence ---------------------------------------------
++    def persist_snapshot(
++        self,
++        snapshot: RepositorySnapshot,
++        *,
++        project: Optional[str] = None,
++    ) -> Tuple[List[str], Optional[str]]:
++        """Persist one memory per file plus a repository summary memory."""
++        if self.memory is None:
++            return [], None
++
++        resolved_project = project or self.project or Path(snapshot.root).name or "default"
++        memory_ids: List[str] = []
++        for record in snapshot.files:
++            created = self.memory.store_memory(
++                self.file_memory_content(record),
++                project=resolved_project,
++                scope="project",
++                category="file",
++                summary=record.summary or record.path,
++                tags=["repository-ingestion", record.language, record.path],
++                metadata={
++                    "kind": "repository_file",
++                    "path": record.path,
++                    "language": record.language,
++                    "dependencies": list(record.dependencies),
++                    "exports": list(record.exports),
++                    "size_bytes": record.size_bytes,
++                },
++                provenance={
++                    "source_type": "agent",
++                    "project": resolved_project,
++                    "log_stream": "repository_ingestion",
++                    "raw_excerpt": record.path,
++                },
++                reason=f"Ingested repository file '{record.path}'.",
++                actor="repository_ingestion_agent",
++            )
++            memory_ids.append(str(created["id"]))
++
++        summary = self.memory.store_memory(
++            self.summary_memory_content(snapshot),
++            project=resolved_project,
++            scope="project",
++            category="architecture",
++            summary=f"Repository snapshot of {Path(snapshot.root).name}",
++            tags=["repository-ingestion", "snapshot"],
++            metadata={"kind": "repository_snapshot", "stats": snapshot.stats()},
++            provenance={
++                "source_type": "agent",
++                "project": resolved_project,
++                "log_stream": "repository_ingestion",
++                "raw_excerpt": snapshot.root,
++            },
++            reason="Repository-level ingestion summary.",
++            actor="repository_ingestion_agent",
++        )
++        return memory_ids, str(summary["id"])
++
++    def file_memory_content(self, record: FileRecord) -> str:
++        """Render the memory content string for a single :class:`FileRecord`."""
++        lines = [
++            f"File: {record.path}",
++            f"Language: {record.language}",
++            f"Purpose: {record.summary or 'unknown'}",
++        ]
++        if record.dependencies:
++            lines.append(f"Dependencies: {', '.join(record.dependencies)}")
++        if record.exports:
++            lines.append(f"Exports: {', '.join(record.exports)}")
++        return "\n".join(lines)
++
++    def summary_memory_content(self, snapshot: RepositorySnapshot) -> str:
++        """Render the repository-level summary memory content."""
++        stats = snapshot.stats()
++        languages = ", ".join(
++            f"{language}={count}" for language, count in stats["languages"].items()
++        )
++        lines = [
++            f"Repository: {snapshot.root}",
++            f"Files: {stats['file_count']}",
++            f"Folders: {stats['folder_count']}",
++            f"Languages: {languages or 'none'}",
++        ]
++        top_level = sorted(
++            {record.path.split("/", 1)[0] for record in snapshot.files}
++        )
++        if top_level:
++            lines.append(f"Top-level entries: {', '.join(top_level)}")
++        return "\n".join(lines)
++
++    # -- helpers ---------------------------------------------------------
++    def _resolve_project(self, root: Path, project: Optional[str]) -> str:
++        """Resolve the memory project name for an ingested repository."""
++        return project or self.project or root.name or "default"
++
++    def _analyze(self, path: str, text: str, language: str) -> FileAnalysis:
++        """Analyze a file's text, degrading gracefully on extractor failures."""
++        try:
++            return analyze_file(path, text, language)
++        except Exception:  # noqa: BLE001 - ingestion must never fail on one file
++            return FileAnalysis(summary=f"{language} file {Path(path).name}")
++
++    def _build_file_record(self, scanned: ScannedFile) -> Optional[FileRecord]:
++        """Read and analyze a scanned file into a :class:`FileRecord`."""
++        try:
++            raw = scanned.absolute_path.read_bytes()
++        except OSError:
++            return None
++
++        is_binary = b"\x00" in raw[:4096]
++        if is_binary:
++            return FileRecord(
++                path=scanned.path,
++                name=Path(scanned.path).name,
++                folder=_parent_folder(scanned.path),
++                language=scanned.language,
++                size_bytes=scanned.size_bytes,
++                line_count=0,
++                summary=f"Binary {scanned.language} file {Path(scanned.path).name}",
++                is_binary=True,
++            )
++
++        text = raw.decode("utf-8", errors="replace")
++        analysis = self._analyze(scanned.path, text, scanned.language)
++        return FileRecord(
++            path=scanned.path,
++            name=Path(scanned.path).name,
++            folder=_parent_folder(scanned.path),
++            language=scanned.language,
++            size_bytes=scanned.size_bytes,
++            line_count=text.count("\n") + (1 if text and not text.endswith("\n") else 0),
++            dependencies=list(analysis.dependencies),
++            exports=list(analysis.exports),
++            summary=analysis.summary,
++            docstring=analysis.docstring,
++            symbols=list(analysis.symbols),
++        )
++
++    def _build_folder_records(
++        self,
++        folders: Sequence[Any],
++        files: Sequence[FileRecord],
++    ) -> List[FolderRecord]:
++        """Build :class:`FolderRecord` entries with child lists and summaries."""
++        by_folder: Dict[str, List[FileRecord]] = {}
++        for record in files:
++            by_folder.setdefault(record.folder, []).append(record)
++
++        folder_paths = {folder.path for folder in folders}
++        records: List[FolderRecord] = []
++        for folder in folders:
++            path = folder.path
++            direct_files = sorted(record.path for record in by_folder.get(path, []))
++            child_folders = sorted(
++                candidate
++                for candidate in folder_paths
++                if candidate and _parent_folder(candidate) == path
++            )
++            subtree_count = sum(
++                1
++                for record in files
++                if path == "" or record.path.startswith(path + "/")
++            )
++            records.append(
++                FolderRecord(
++                    path=path,
++                    name=Path(path).name if path else Path(folder.absolute_path).name,
++                    files=direct_files,
++                    folders=child_folders,
++                    file_count=subtree_count,
++                    summary=_folder_summary(path, direct_files, child_folders, subtree_count),
++                )
++            )
++        records.sort(key=lambda record: record.path)
++        return records
++
++
++def _parent_folder(path: str) -> str:
++    """Return the repository-relative parent folder of ``path`` (``""`` for root)."""
++    if "/" not in path:
++        return ""
++    return path.rsplit("/", 1)[0]
++
++
++def _folder_summary(
++    path: str,
++    direct_files: Sequence[str],
++    child_folders: Sequence[str],
++    subtree_count: int,
++) -> str:
++    """Build a one-line purpose summary for a folder record."""
++    label = path or "repository root"
++    parts = [f"{label}: {len(direct_files)} file(s)"]
++    if child_folders:
++        parts.append(f"{len(child_folders)} subfolder(s)")
++    parts.append(f"{subtree_count} file(s) in subtree")
++    return ", ".join(parts)
++
++
++def _utc_now_iso() -> str:
++    """Return the current UTC time as an ISO-8601 string."""
++    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
++
++
++def ingest_repository(
++    root: str | Path,
++    *,
++    memory_subsystem: Optional[Any] = None,
++    project: Optional[str] = None,
++    persist_memories: bool = True,
++    scan_config: Optional[ScanConfig] = None,
++) -> IngestionResult:
++    """Convenience wrapper: ingest ``root`` with a default-configured agent."""
++    agent = RepositoryIngestionAgent(
++        memory_subsystem=memory_subsystem,
++        project=project,
++        scan_config=scan_config,
++        persist_memories=persist_memories,
++    )
++    return agent.ingest(root, project=project, persist_memories=persist_memories)
+diff --git a/.shared_orchestrator/repository_ingestion/cli.py b/.shared_orchestrator/repository_ingestion/cli.py
+new file mode 100644
+index 0000000..23bbe43
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/cli.py
+@@ -0,0 +1,119 @@
++"""Command-line entry point for the repository ingestion agent.
++
++Usage::
++
++    PYTHONPATH=.shared_orchestrator python -m repository_ingestion.cli \
++        --root . --out /tmp/snapshot.json
++
++    PYTHONPATH=.shared_orchestrator python -m repository_ingestion.cli \
++        --root . --persist --db plan/orchestrator.db --project agentic
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Any, Dict, List, Optional, Sequence
++
++
++def build_parser() -> argparse.ArgumentParser:
++    """Build the argument parser for the ingestion CLI."""
++    parser = argparse.ArgumentParser(
++        prog="repository_ingestion",
++        description="Ingest a repository into orchestrator memory.",
++    )
++    parser.add_argument(
++        "--root",
++        default=".",
++        help="Repository root to ingest (default: current directory).",
++    )
++    parser.add_argument(
++        "--out",
++        default=None,
++        help="Write the JSON snapshot to this path instead of stdout.",
++    )
++    parser.add_argument(
++        "--persist",
++        action="store_true",
++        help="Persist the snapshot into the orchestrator memory store.",
++    )
++    parser.add_argument(
++        "--db",
++        default=None,
++        help="SQLite database path used when --persist is set.",
++    )
++    parser.add_argument(
++        "--project",
++        default=None,
++        help="Memory project name (defaults to the repository directory name).",
++    )
++    parser.add_argument(
++        "--max-file-bytes",
++        type=int,
++        default=None,
++        help="Skip files larger than this many bytes.",
++    )
++    parser.add_argument(
++        "--quiet",
++        action="store_true",
++        help="Suppress the human-readable summary on stderr.",
++    )
++    return parser
++
++
++def run(argv: Optional[Sequence[str]] = None) -> int:
++    """Execute the CLI and return a process exit code."""
++    args = build_parser().parse_args(list(argv) if argv is not None else None)
++
++    from repository_ingestion.agent import RepositoryIngestionAgent
++    from repository_ingestion.scanner import ScanConfig
++
++    scan_config = ScanConfig()
++    if args.max_file_bytes is not None:
++        scan_config.max_file_bytes = int(args.max_file_bytes)
++
++    memory = None
++    if args.persist:
++        from memory import MemorySubsystem
++
++        memory = MemorySubsystem(db_path=args.db)
++
++    agent = RepositoryIngestionAgent(
++        memory_subsystem=memory,
++        project=args.project,
++        scan_config=scan_config,
++        persist_memories=bool(args.persist),
++    )
++    result = agent.ingest(args.root, project=args.project)
++
++    payload = json.dumps(result.snapshot.to_dict(), indent=2, sort_keys=True)
++    if args.out:
++        Path(args.out).write_text(payload + "\n", encoding="utf-8")
++    else:
++        print(payload)
++
++    if not args.quiet:
++        stats = result.snapshot.stats()
++        print(
++            f"Ingested {stats['file_count']} file(s) and {stats['folder_count']} "
++            f"folder(s) from {stats['root']}",
++            file=sys.stderr,
++        )
++        if result.memory_ids:
++            print(
++                f"Persisted {len(result.memory_ids)} file memory record(s) "
++                f"(summary memory: {result.summary_memory_id})",
++                file=sys.stderr,
++            )
++    return 0
++
++
++def main(argv: Optional[Sequence[str]] = None) -> int:
++    """Console entry point wrapper around :func:`run`."""
++    return run(argv)
++
++
++if __name__ == "__main__":  # pragma: no cover - exercised via subprocess
++    sys.exit(main())
+diff --git a/.shared_orchestrator/repository_ingestion/extractors.py b/.shared_orchestrator/repository_ingestion/extractors.py
+new file mode 100644
+index 0000000..fa93aae
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/extractors.py
+@@ -0,0 +1,394 @@
++"""Per-language extraction of dependencies, exports and purpose summaries.
++
++Each extractor takes the raw text of a file plus its repository-relative path and
++returns a :class:`FileAnalysis`.  Python is analysed with :mod:`ast` (never
++imported); other languages use conservative regular expressions so ingestion
++never executes repository code.
++"""
++
++from __future__ import annotations
++
++import ast
++import json
++import re
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Any, Dict, List, Optional, Sequence, Tuple
++
++
++@dataclass
++class FileAnalysis:
++    """The extracted facts for a single file."""
++
++    dependencies: List[str] = field(default_factory=list)
++    """Import handles / dependency specifiers referenced by the file."""
++
++    exports: List[str] = field(default_factory=list)
++    """Public symbols the file exposes."""
++
++    symbols: List[str] = field(default_factory=list)
++    """Top-level symbols defined in the file."""
++
++    docstring: str = ""
++    """Leading module docstring / header comment."""
++
++    summary: str = ""
++    """One-line summary of the file's purpose."""
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping."""
++        return {
++            "dependencies": list(self.dependencies),
++            "exports": list(self.exports),
++            "symbols": list(self.symbols),
++            "docstring": self.docstring,
++            "summary": self.summary,
++        }
++
++
++#: Maximum length of a generated one-line summary.
++MAX_SUMMARY_CHARS = 200
++
++#: Maximum number of dependency handles / exports kept per file.
++MAX_HANDLES = 200
++
++_PY_DEF_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
++
++
++def _dedupe(items: Sequence[str]) -> List[str]:
++    """Return ``items`` with blanks removed, order preserved, duplicates dropped."""
++    seen: set[str] = set()
++    result: List[str] = []
++    for item in items:
++        cleaned = str(item).strip()
++        if not cleaned or cleaned in seen:
++            continue
++        seen.add(cleaned)
++        result.append(cleaned)
++        if len(result) >= MAX_HANDLES:
++            break
++    return result
++
++
++def _one_line(text: str, limit: int = MAX_SUMMARY_CHARS) -> str:
++    """Collapse whitespace in ``text`` and truncate to ``limit`` characters."""
++    collapsed = " ".join(str(text or "").split())
++    if len(collapsed) <= limit:
++        return collapsed
++    return collapsed[: limit - 1].rstrip() + "…"
++
++
++def analyze_file(path: str, text: str, language: str) -> FileAnalysis:
++    """Dispatch to the language-specific extractor for ``language``."""
++    lang = (language or "text").lower()
++    if lang == "python":
++        return analyze_python(path, text)
++    if lang in ("javascript", "typescript"):
++        return analyze_javascript(path, text)
++    if lang == "rust":
++        return analyze_rust(path, text)
++    if lang == "go":
++        return analyze_go(path, text)
++    if lang == "shell":
++        return analyze_shell(path, text)
++    if lang == "sql":
++        return analyze_sql(path, text)
++    if lang in ("json", "yaml", "toml"):
++        return analyze_config(path, text, lang)
++    if lang == "markdown":
++        return analyze_markdown(path, text)
++    return FileAnalysis(summary=summarize_text(path, text, lang))
++
++
++def analyze_python(path: str, text: str) -> FileAnalysis:
++    """Extract imports, exports, symbols and summary from Python source via ``ast``."""
++    analysis = FileAnalysis()
++    try:
++        tree = ast.parse(text)
++    except (SyntaxError, ValueError):
++        # Unparseable source still yields a best-effort summary.
++        analysis.summary = summarize_text(path, text, "python")
++        analysis.docstring = first_docstring_line(text)
++        return analysis
++
++    docstring = ast.get_docstring(tree) or ""
++    if docstring:
++        # Keep only the first paragraph so summaries stay one line.
++        first_paragraph = docstring.strip().split("\n\n")[0]
++        analysis.docstring = _one_line(first_paragraph)
++    else:
++        analysis.docstring = first_docstring_line(text)
++
++    dependencies: List[str] = []
++    symbols: List[str] = []
++    exports: List[str] = []
++    explicit_all: Optional[List[str]] = None
++
++    for node in tree.body:
++        if isinstance(node, ast.Import):
++            for alias in node.names:
++                dependencies.append(alias.name)
++        elif isinstance(node, ast.ImportFrom):
++            module = node.module or ""
++            if node.level:
++                module = "." * node.level + module
++            if module:
++                dependencies.append(module)
++            for alias in node.names:
++                if alias.name != "*":
++                    dependencies.append(f"{module}.{alias.name}" if module else alias.name)
++        elif isinstance(node, _PY_DEF_NODES):
++            symbols.append(node.name)
++            if not node.name.startswith("_"):
++                exports.append(node.name)
++        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
++            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
++            for target in targets:
++                if isinstance(target, ast.Name):
++                    symbols.append(target.id)
++                    if target.id == "__all__" and isinstance(node.value, (ast.List, ast.Tuple)):
++                        explicit_all = [
++                            element.value
++                            for element in node.value.elts
++                            if isinstance(element, ast.Constant) and isinstance(element.value, str)
++                        ]
++                    elif not target.id.startswith("_"):
++                        exports.append(target.id)
++
++    if explicit_all is not None:
++        exports = list(explicit_all)
++
++    analysis.dependencies = _dedupe(dependencies)
++    analysis.symbols = _dedupe(symbols)
++    analysis.exports = _dedupe(exports)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "python")
++    return analysis
++
++
++_JS_IMPORT_RE = re.compile(
++    r"""(?:^|\n)\s*import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]""",
++    re.MULTILINE,
++)
++_JS_REQUIRE_RE = re.compile(r"""require\(\s*['"]([^'"]+)['"]\s*\)""")
++_JS_EXPORT_DECL_RE = re.compile(
++    r"""(?:^|\n)\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)""",
++    re.MULTILINE,
++)
++_JS_EXPORT_LIST_RE = re.compile(r"""export\s*\{([^}]*)\}""", re.DOTALL)
++_JS_DEF_RE = re.compile(
++    r"""(?:^|\n)\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)""",
++    re.MULTILINE,
++)
++_JS_HEADER_COMMENT_RE = re.compile(r"""^\s*(?:/\*\*?|\*|//)\s*(.+)$""", re.MULTILINE)
++
++
++def analyze_javascript(path: str, text: str) -> FileAnalysis:
++    """Extract imports/exports from JavaScript or TypeScript source."""
++    analysis = FileAnalysis()
++    dependencies = [match.group(1) for match in _JS_IMPORT_RE.finditer(text)]
++    dependencies += [match.group(1) for match in _JS_REQUIRE_RE.finditer(text)]
++
++    exports = [match.group(1) for match in _JS_EXPORT_DECL_RE.finditer(text)]
++    for match in _JS_EXPORT_LIST_RE.finditer(text):
++        for part in match.group(1).split(","):
++            name = part.strip().split(" as ")[-1].strip()
++            if name:
++                exports.append(name)
++
++    symbols = [match.group(1) for match in _JS_DEF_RE.finditer(text)]
++    analysis.dependencies = _dedupe(dependencies)
++    analysis.exports = _dedupe(exports)
++    analysis.symbols = _dedupe(symbols)
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "javascript")
++    return analysis
++
++
++_RS_USE_RE = re.compile(r"""^\s*(?:pub\s+)?use\s+([^;]+);""", re.MULTILINE)
++_RS_MOD_RE = re.compile(r"""^\s*(?:pub\s+)?mod\s+([A-Za-z_][\w]*)\s*;""", re.MULTILINE)
++_RS_EXTERN_RE = re.compile(r"""^\s*extern\s+crate\s+([A-Za-z_][\w]*)\s*;""", re.MULTILINE)
++_RS_PUB_RE = re.compile(
++    r"""^\s*pub\s+(?:async\s+)?(?:fn|struct|enum|trait|type|const|static|mod)\s+([A-Za-z_][\w]*)""",
++    re.MULTILINE,
++)
++_RS_DEF_RE = re.compile(
++    r"""^\s*(?:pub\s+)?(?:async\s+)?(?:fn|struct|enum|trait|type|const|static)\s+([A-Za-z_][\w]*)""",
++    re.MULTILINE,
++)
++
++
++def analyze_rust(path: str, text: str) -> FileAnalysis:
++    """Extract ``use``/``mod`` dependencies and ``pub`` exports from Rust source."""
++    analysis = FileAnalysis()
++    dependencies = [match.group(1).strip() for match in _RS_USE_RE.finditer(text)]
++    dependencies += [match.group(1) for match in _RS_MOD_RE.finditer(text)]
++    dependencies += [match.group(1) for match in _RS_EXTERN_RE.finditer(text)]
++    analysis.dependencies = _dedupe(dependencies)
++    analysis.exports = _dedupe([match.group(1) for match in _RS_PUB_RE.finditer(text)])
++    analysis.symbols = _dedupe([match.group(1) for match in _RS_DEF_RE.finditer(text)])
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "rust")
++    return analysis
++
++
++_GO_IMPORT_BLOCK_RE = re.compile(r"""import\s*\((.*?)\)""", re.DOTALL)
++_GO_IMPORT_LINE_RE = re.compile(r"""^\s*import\s+(?:[A-Za-z_.]+\s+)?"([^"]+)"\s*$""", re.MULTILINE)
++_GO_QUOTED_RE = re.compile(r"""["']([^"']+)["']""")
++_GO_FUNC_RE = re.compile(r"""^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_][\w]*)""", re.MULTILINE)
++_GO_TYPE_RE = re.compile(r"""^\s*type\s+([A-Za-z_][\w]*)""", re.MULTILINE)
++
++
++def analyze_go(path: str, text: str) -> FileAnalysis:
++    """Extract imports and exported identifiers from Go source."""
++    analysis = FileAnalysis()
++    dependencies: List[str] = []
++    for block in _GO_IMPORT_BLOCK_RE.finditer(text):
++        dependencies += _GO_QUOTED_RE.findall(block.group(1))
++    dependencies += [match.group(1) for match in _GO_IMPORT_LINE_RE.finditer(text)]
++
++    symbols = [match.group(1) for match in _GO_FUNC_RE.finditer(text)]
++    symbols += [match.group(1) for match in _GO_TYPE_RE.finditer(text)]
++    analysis.dependencies = _dedupe(dependencies)
++    analysis.symbols = _dedupe(symbols)
++    analysis.exports = _dedupe([name for name in symbols if name[:1].isupper()])
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "go")
++    return analysis
++
++
++_SH_SOURCE_RE = re.compile(r"""^\s*(?:source|\.)\s+["']?([^\s"']+)["']?""", re.MULTILINE)
++_SH_FUNC_RE = re.compile(r"""^\s*(?:function\s+)?([A-Za-z_][\w-]*)\s*\(\)\s*\{""", re.MULTILINE)
++
++
++def analyze_shell(path: str, text: str) -> FileAnalysis:
++    """Extract ``source``/``.`` dependencies and function definitions from shell."""
++    analysis = FileAnalysis()
++    analysis.dependencies = _dedupe([match.group(1) for match in _SH_SOURCE_RE.finditer(text)])
++    analysis.symbols = _dedupe([match.group(1) for match in _SH_FUNC_RE.finditer(text)])
++    analysis.exports = list(analysis.symbols)
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "shell")
++    return analysis
++
++
++_SQL_CREATE_RE = re.compile(
++    r"""CREATE\s+(?:VIRTUAL\s+)?(?:TABLE|VIEW|INDEX|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)""",
++    re.IGNORECASE,
++)
++_SQL_REF_RE = re.compile(
++    r"""(?:FROM|JOIN|INTO|UPDATE|REFERENCES)\s+([A-Za-z_][\w.]*)""",
++    re.IGNORECASE,
++)
++
++
++def analyze_sql(path: str, text: str) -> FileAnalysis:
++    """Extract table references and created objects from SQL source."""
++    analysis = FileAnalysis()
++    created = [match.group(1) for match in _SQL_CREATE_RE.finditer(text)]
++    referenced = [match.group(1) for match in _SQL_REF_RE.finditer(text)]
++    analysis.exports = _dedupe(created)
++    analysis.dependencies = _dedupe(referenced)
++    analysis.symbols = _dedupe(created + referenced)
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, "sql")
++    return analysis
++
++
++_JSON_KEY_RE = re.compile(r"""^\s{2}"([^"]+)"\s*:""", re.MULTILINE)
++_YAML_KEY_RE = re.compile(r"""^([A-Za-z_][\w.-]*)\s*:""", re.MULTILINE)
++_TOML_SECTION_RE = re.compile(r"""^\[([^\]]+)\]""", re.MULTILINE)
++_TOML_KEY_RE = re.compile(r"""^([A-Za-z_][\w.-]*)\s*=""", re.MULTILINE)
++
++
++def analyze_config(path: str, text: str, language: str) -> FileAnalysis:
++    """Extract top-level keys from JSON/YAML/TOML configuration files."""
++    analysis = FileAnalysis()
++    lang = (language or "").lower()
++    if lang == "json":
++        try:
++            parsed = json.loads(text)
++        except (ValueError, TypeError):
++            parsed = None
++        if isinstance(parsed, dict):
++            analysis.symbols = _dedupe([str(key) for key in parsed.keys()])
++        else:
++            analysis.symbols = _dedupe([match.group(1) for match in _JSON_KEY_RE.finditer(text)])
++    elif lang == "yaml":
++        analysis.symbols = _dedupe([match.group(1) for match in _YAML_KEY_RE.finditer(text)])
++    else:  # toml
++        sections = [match.group(1) for match in _TOML_SECTION_RE.finditer(text)]
++        keys = [match.group(1) for match in _TOML_KEY_RE.finditer(text)]
++        analysis.symbols = _dedupe(sections + keys)
++
++    analysis.exports = list(analysis.symbols)
++    analysis.docstring = first_docstring_line(text)
++    analysis.summary = _one_line(analysis.docstring) or summarize_text(path, text, lang)
++    return analysis
++
++
++_MD_HEADING_RE = re.compile(r"""^(#{1,6})\s+(.+?)\s*#*\s*$""", re.MULTILINE)
++
++
++def analyze_markdown(path: str, text: str) -> FileAnalysis:
++    """Extract the title and headings from a Markdown document."""
++    analysis = FileAnalysis()
++    headings = [match.group(2).strip() for match in _MD_HEADING_RE.finditer(text)]
++    analysis.symbols = _dedupe(headings)
++    analysis.exports = _dedupe(headings[:1])
++    analysis.docstring = headings[0] if headings else first_docstring_line(text)
++
++    # Prefer the first prose paragraph over the bare title for the summary.
++    prose = ""
++    for line in text.splitlines():
++        candidate = line.strip()
++        if not candidate or candidate.startswith(("#", "```", "|", "---", "===")):
++            continue
++        prose = candidate
++        break
++    analysis.summary = _one_line(prose or analysis.docstring) or summarize_text(
++        path, text, "markdown"
++    )
++    return analysis
++
++
++def summarize_text(path: str, text: str, language: str) -> str:
++    """Return a one-line purpose summary derived from the file's leading content."""
++    header = first_docstring_line(text)
++    if header:
++        return _one_line(header)
++    name = Path(str(path)).name or str(path)
++    lang = (language or "text").lower()
++    return _one_line(f"{lang} file {name}")
++
++
++def first_docstring_line(text: str) -> str:
++    """Return the first meaningful line of a docstring or header comment block."""
++    if not text:
++        return ""
++    stripped = text.lstrip()
++    if stripped.startswith(('"""', "'''")):
++        quote = stripped[:3]
++        body = stripped[3:]
++        end = body.find(quote)
++        if end != -1:
++            body = body[:end]
++        for line in body.splitlines():
++            candidate = line.strip()
++            if candidate:
++                return _one_line(candidate)
++        return ""
++
++    for line in text.splitlines()[:40]:
++        candidate = line.strip()
++        if not candidate:
++            continue
++        if candidate.startswith(("#", "//", "/*", "*", "--", ";")):
++            cleaned = candidate.lstrip("#/*-;").strip()
++            if not cleaned or cleaned.startswith("!"):
++                continue
++            # Skip decorative comment rules such as `# =====` or `# -----`.
++            if not any(char.isalnum() for char in cleaned):
++                continue
++            return _one_line(cleaned)
++        break
++    return ""
+diff --git a/.shared_orchestrator/repository_ingestion/scanner.py b/.shared_orchestrator/repository_ingestion/scanner.py
+new file mode 100644
+index 0000000..dc6bed9
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/scanner.py
+@@ -0,0 +1,323 @@
++"""Repository walking, ignore rules, and language detection for ingestion.
++
++The scanner is deliberately dependency-free: it walks the filesystem with
++``os.walk``, applies a small set of default ignore rules (VCS metadata, virtual
++environments, caches, build output), and classifies each file by extension.
++"""
++
++from __future__ import annotations
++
++import fnmatch
++import os
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
++
++
++#: Directory names that are never descended into.
++DEFAULT_IGNORED_DIRS: Tuple[str, ...] = (
++    ".git",
++    ".hg",
++    ".svn",
++    ".venv",
++    "venv",
++    "node_modules",
++    "__pycache__",
++    ".pytest_cache",
++    ".mypy_cache",
++    ".ruff_cache",
++    ".tox",
++    ".idea",
++    ".vscode",
++    "dist",
++    "build",
++    ".pdm-build",
++    ".cache",
++    "target",
++    ".next",
++    ".nuxt",
++    "coverage",
++    "htmlcov",
++)
++
++#: Glob patterns for files that are never ingested.
++DEFAULT_IGNORED_FILES: Tuple[str, ...] = (
++    "*.pyc",
++    "*.pyo",
++    "*.pyd",
++    "*.so",
++    "*.dylib",
++    "*.dll",
++    "*.o",
++    "*.a",
++    "*.class",
++    "*.jar",
++    "*.zip",
++    "*.tar",
++    "*.gz",
++    "*.bz2",
++    "*.xz",
++    "*.7z",
++    "*.png",
++    "*.jpg",
++    "*.jpeg",
++    "*.gif",
++    "*.bmp",
++    "*.ico",
++    "*.webp",
++    "*.pdf",
++    "*.woff",
++    "*.woff2",
++    "*.ttf",
++    "*.eot",
++    "*.mp3",
++    "*.mp4",
++    "*.mov",
++    "*.avi",
++    "*.db",
++    "*.db-wal",
++    "*.db-shm",
++    "*.sqlite",
++    "*.sqlite3",
++    "*.lock",
++    "*.log",
++    "*.min.js",
++    "*.min.css",
++    "*.map",
++    ".DS_Store",
++    "Thumbs.db",
++)
++
++#: Extension -> language identifier.
++EXTENSION_LANGUAGE_MAP: Dict[str, str] = {
++    ".py": "python",
++    ".pyi": "python",
++    ".js": "javascript",
++    ".jsx": "javascript",
++    ".mjs": "javascript",
++    ".cjs": "javascript",
++    ".ts": "typescript",
++    ".tsx": "typescript",
++    ".mts": "typescript",
++    ".cts": "typescript",
++    ".rs": "rust",
++    ".go": "go",
++    ".java": "java",
++    ".c": "c",
++    ".h": "c",
++    ".cc": "cpp",
++    ".cpp": "cpp",
++    ".cxx": "cpp",
++    ".hpp": "cpp",
++    ".hh": "cpp",
++    ".cs": "csharp",
++    ".rb": "ruby",
++    ".php": "php",
++    ".sh": "shell",
++    ".bash": "shell",
++    ".zsh": "shell",
++    ".sql": "sql",
++    ".yaml": "yaml",
++    ".yml": "yaml",
++    ".json": "json",
++    ".jsonc": "json",
++    ".toml": "toml",
++    ".ini": "toml",
++    ".cfg": "toml",
++    ".md": "markdown",
++    ".markdown": "markdown",
++    ".rst": "markdown",
++    ".txt": "text",
++}
++
++#: Filenames (no extension) -> language identifier.
++FILENAME_LANGUAGE_MAP: Dict[str, str] = {
++    "Dockerfile": "shell",
++    "Makefile": "shell",
++    "Justfile": "shell",
++    "Procfile": "shell",
++    "Gemfile": "ruby",
++    "Rakefile": "ruby",
++    "Cargo.toml": "toml",
++    "pyproject.toml": "toml",
++    "package.json": "json",
++    "tsconfig.json": "json",
++    "AGENTS.md": "markdown",
++    "README.md": "markdown",
++}
++
++
++@dataclass
++class ScanConfig:
++    """Configuration for a repository scan."""
++
++    ignored_dirs: Sequence[str] = DEFAULT_IGNORED_DIRS
++    ignored_files: Sequence[str] = DEFAULT_IGNORED_FILES
++    max_file_bytes: int = 1_000_000
++    """Files larger than this are recorded as skipped (never read)."""
++
++    max_files: Optional[int] = None
++    """Optional hard cap on the number of ingested files."""
++
++    follow_symlinks: bool = False
++    extra_ignored_dirs: Sequence[str] = field(default_factory=tuple)
++    extra_ignored_files: Sequence[str] = field(default_factory=tuple)
++
++    def all_ignored_dirs(self) -> Tuple[str, ...]:
++        """Return the effective directory ignore list."""
++        return tuple(self.ignored_dirs) + tuple(self.extra_ignored_dirs)
++
++    def all_ignored_files(self) -> Tuple[str, ...]:
++        """Return the effective file ignore glob list."""
++        return tuple(self.ignored_files) + tuple(self.extra_ignored_files)
++
++
++@dataclass
++class ScannedFile:
++    """A file discovered by the scanner, before content analysis."""
++
++    path: str
++    """Repository-relative POSIX path."""
++
++    absolute_path: Path
++    size_bytes: int
++    language: str
++
++
++@dataclass
++class ScannedFolder:
++    """A directory discovered by the scanner."""
++
++    path: str
++    """Repository-relative POSIX path (``""`` for the repository root)."""
++
++    absolute_path: Path
++
++
++def detect_language(path: str | Path) -> str:
++    """Return the language identifier for ``path`` based on name/extension."""
++    candidate = Path(str(path))
++    name = candidate.name
++    if name in FILENAME_LANGUAGE_MAP:
++        return FILENAME_LANGUAGE_MAP[name]
++    suffix = candidate.suffix.lower()
++    if suffix in EXTENSION_LANGUAGE_MAP:
++        return EXTENSION_LANGUAGE_MAP[suffix]
++    # Extension-less files (Dockerfile.dev, Makefile.am, ...) fall back to a
++    # prefix match against the well-known filename table.
++    for known_name, language in FILENAME_LANGUAGE_MAP.items():
++        if name.startswith(known_name):
++            return language
++    return "text"
++
++
++def is_ignored_dir(name: str, config: Optional[ScanConfig] = None) -> bool:
++    """Return True when a directory name matches the ignore rules."""
++    cfg = config or ScanConfig()
++    return name in set(cfg.all_ignored_dirs())
++
++
++def is_ignored_file(name: str, config: Optional[ScanConfig] = None) -> bool:
++    """Return True when a file name matches the ignore glob rules."""
++    cfg = config or ScanConfig()
++    return any(fnmatch.fnmatch(name, pattern) for pattern in cfg.all_ignored_files())
++
++
++def _relative_posix(path: Path, root: Path) -> str:
++    """Return ``path`` relative to ``root`` as a POSIX string (``""`` for root)."""
++    try:
++        relative = path.relative_to(root)
++    except ValueError:
++        return path.as_posix()
++    text = relative.as_posix()
++    return "" if text == "." else text
++
++
++def scan_repository(
++    root: str | Path,
++    config: Optional[ScanConfig] = None,
++) -> Tuple[List[ScannedFolder], List[ScannedFile], List[str]]:
++    """Walk ``root`` and return ``(folders, files, skipped_paths)``.
++
++    ``skipped_paths`` contains repository-relative paths that were ignored or
++    exceeded :attr:`ScanConfig.max_file_bytes`.
++    """
++    cfg = config or ScanConfig()
++    root_path = Path(root).resolve()
++    if not root_path.is_dir():
++        raise NotADirectoryError(f"Repository root is not a directory: {root_path}")
++
++    folders: List[ScannedFolder] = [ScannedFolder(path="", absolute_path=root_path)]
++    files: List[ScannedFile] = []
++    skipped: List[str] = []
++
++    for dirpath, dirnames, filenames in os.walk(
++        root_path, followlinks=cfg.follow_symlinks
++    ):
++        current = Path(dirpath)
++        # Prune ignored directories in-place so os.walk never descends into them.
++        kept_dirs: List[str] = []
++        for dirname in sorted(dirnames):
++            if is_ignored_dir(dirname, cfg):
++                skipped.append(_relative_posix(current / dirname, root_path))
++                continue
++            kept_dirs.append(dirname)
++        dirnames[:] = kept_dirs
++
++        for dirname in kept_dirs:
++            child = current / dirname
++            folders.append(
++                ScannedFolder(
++                    path=_relative_posix(child, root_path),
++                    absolute_path=child,
++                )
++            )
++
++        for filename in sorted(filenames):
++            absolute = current / filename
++            relative = _relative_posix(absolute, root_path)
++            if absolute.is_symlink() and not cfg.follow_symlinks:
++                skipped.append(relative)
++                continue
++            if filename in set(cfg.all_ignored_dirs()):
++                # A git worktree stores `.git` as a *file*; treat VCS metadata
++                # names as ignored regardless of whether they are files or dirs.
++                skipped.append(relative)
++                continue
++            if is_ignored_file(filename, cfg):
++                skipped.append(relative)
++                continue
++            try:
++                size = absolute.stat().st_size
++            except OSError:
++                skipped.append(relative)
++                continue
++            if size > cfg.max_file_bytes:
++                skipped.append(relative)
++                continue
++            files.append(
++                ScannedFile(
++                    path=relative,
++                    absolute_path=absolute,
++                    size_bytes=size,
++                    language=detect_language(absolute),
++                )
++            )
++            if cfg.max_files is not None and len(files) >= cfg.max_files:
++                break
++        if cfg.max_files is not None and len(files) >= cfg.max_files:
++            break
++
++    folders.sort(key=lambda folder: folder.path)
++    files.sort(key=lambda item: item.path)
++    skipped.sort()
++    return folders, files, skipped
++
++
++def iter_repository_files(
++    root: str | Path,
++    config: Optional[ScanConfig] = None,
++) -> Iterator[ScannedFile]:
++    """Yield every ingestible file under ``root``."""
++    _, files, _ = scan_repository(root, config)
++    yield from files
+diff --git a/.shared_orchestrator/repository_ingestion/types.py b/.shared_orchestrator/repository_ingestion/types.py
+new file mode 100644
+index 0000000..87d177a
+--- /dev/null
++++ b/.shared_orchestrator/repository_ingestion/types.py
+@@ -0,0 +1,203 @@
++"""Data model for repository ingestion snapshots.
++
++The ingestion agent walks a repository and produces a :class:`RepositorySnapshot`
++containing one :class:`FileRecord` per file and one :class:`FolderRecord` per
++directory.  Every record captures the file's full path, its dependency handles
++(imports), its exports, and a short summary of its purpose.
++
++All records are plain dataclasses with ``to_dict()`` helpers so a snapshot can be
++serialized to JSON, persisted to SQLite, or embedded into the memory store
++without any custom encoder.
++"""
++
++from __future__ import annotations
++
++import dataclasses
++from dataclasses import dataclass, field
++from typing import Any, Dict, List, Optional
++
++
++#: Languages the ingestion agent knows how to analyse.
++KNOWN_LANGUAGES = frozenset(
++    {
++        "python",
++        "javascript",
++        "typescript",
++        "rust",
++        "go",
++        "java",
++        "c",
++        "cpp",
++        "csharp",
++        "ruby",
++        "php",
++        "shell",
++        "sql",
++        "yaml",
++        "json",
++        "toml",
++        "markdown",
++        "text",
++    }
++)
++
++
++@dataclass
++class FileRecord:
++    """A single ingested file: path, dependencies, exports and purpose summary."""
++
++    path: str
++    """Repository-relative POSIX path, e.g. ``.shared_orchestrator/memory.py``."""
++
++    name: str = ""
++    """Basename of the file."""
++
++    folder: str = ""
++    """Repository-relative POSIX path of the containing folder (``""`` for root)."""
++
++    language: str = "text"
++    """Detected language identifier (see :data:`KNOWN_LANGUAGES`)."""
++
++    size_bytes: int = 0
++    line_count: int = 0
++
++    dependencies: List[str] = field(default_factory=list)
++    """Import handles / dependency specifiers referenced by the file."""
++
++    exports: List[str] = field(default_factory=list)
++    """Public symbols the file exposes (functions, classes, constants, ...)."""
++
++    summary: str = ""
++    """One-line summary of the file's purpose."""
++
++    docstring: str = ""
++    """Leading module docstring / header comment, when present."""
++
++    symbols: List[str] = field(default_factory=list)
++    """Top-level symbols defined in the file (functions, classes, ...)."""
++
++    is_binary: bool = False
++    truncated: bool = False
++    """True when the file was too large to analyse and only metadata was kept."""
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping for this file record."""
++        return dataclasses.asdict(self)
++
++    @classmethod
++    def from_dict(cls, data: Dict[str, Any]) -> "FileRecord":
++        """Rebuild a :class:`FileRecord` from :meth:`to_dict` output."""
++        known = {f.name for f in dataclasses.fields(cls)}
++        return cls(**{k: v for k, v in data.items() if k in known})
++
++
++@dataclass
++class FolderRecord:
++    """A single ingested directory and the files/folders it directly contains."""
++
++    path: str
++    """Repository-relative POSIX path (``""`` for the repository root)."""
++
++    name: str = ""
++    files: List[str] = field(default_factory=list)
++    """Repository-relative paths of files directly inside this folder."""
++
++    folders: List[str] = field(default_factory=list)
++    """Repository-relative paths of child folders."""
++
++    file_count: int = 0
++    """Total number of files in this folder's subtree."""
++
++    summary: str = ""
++    """One-line summary of the folder's purpose."""
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping for this folder record."""
++        return dataclasses.asdict(self)
++
++    @classmethod
++    def from_dict(cls, data: Dict[str, Any]) -> "FolderRecord":
++        """Rebuild a :class:`FolderRecord` from :meth:`to_dict` output."""
++        known = {f.name for f in dataclasses.fields(cls)}
++        return cls(**{k: v for k, v in data.items() if k in known})
++
++
++@dataclass
++class RepositorySnapshot:
++    """The complete in-memory picture of an ingested repository."""
++
++    root: str
++    """Absolute path of the ingested repository root."""
++
++    files: List[FileRecord] = field(default_factory=list)
++    folders: List[FolderRecord] = field(default_factory=list)
++
++    skipped: List[str] = field(default_factory=list)
++    """Repository-relative paths skipped by ignore rules or size limits."""
++
++    ingested_at: str = ""
++    """UTC ISO-8601 timestamp of when the snapshot was produced."""
++
++    def file_map(self) -> Dict[str, FileRecord]:
++        """Return ``{path: FileRecord}`` for O(1) lookups."""
++        return {record.path: record for record in self.files}
++
++    def folder_map(self) -> Dict[str, FolderRecord]:
++        """Return ``{path: FolderRecord}`` for O(1) lookups."""
++        return {record.path: record for record in self.folders}
++
++    def file(self, path: str) -> Optional[FileRecord]:
++        """Return the record for ``path`` (normalized to POSIX) or ``None``."""
++        return self.file_map().get(_normalize_path(path))
++
++    def folder(self, path: str) -> Optional[FolderRecord]:
++        """Return the folder record for ``path`` (normalized to POSIX) or ``None``."""
++        return self.folder_map().get(_normalize_path(path))
++
++    def dependency_graph(self) -> Dict[str, List[str]]:
++        """Return ``{file path: [dependency handles]}`` for every ingested file."""
++        return {record.path: list(record.dependencies) for record in self.files}
++
++    def stats(self) -> Dict[str, Any]:
++        """Return aggregate counts describing the snapshot."""
++        languages: Dict[str, int] = {}
++        for record in self.files:
++            languages[record.language] = languages.get(record.language, 0) + 1
++        return {
++            "root": self.root,
++            "file_count": len(self.files),
++            "folder_count": len(self.folders),
++            "skipped_count": len(self.skipped),
++            "total_bytes": sum(record.size_bytes for record in self.files),
++            "languages": dict(sorted(languages.items())),
++            "ingested_at": self.ingested_at,
++        }
++
++    def to_dict(self) -> Dict[str, Any]:
++        """Return a JSON-serializable mapping for the whole snapshot."""
++        return {
++            "root": self.root,
++            "ingested_at": self.ingested_at,
++            "files": [record.to_dict() for record in self.files],
++            "folders": [record.to_dict() for record in self.folders],
++            "skipped": list(self.skipped),
++        }
++
++    @classmethod
++    def from_dict(cls, data: Dict[str, Any]) -> "RepositorySnapshot":
++        """Rebuild a :class:`RepositorySnapshot` from :meth:`to_dict` output."""
++        return cls(
++            root=str(data.get("root") or ""),
++            files=[FileRecord.from_dict(item) for item in data.get("files") or []],
++            folders=[FolderRecord.from_dict(item) for item in data.get("folders") or []],
++            skipped=[str(item) for item in data.get("skipped") or []],
++            ingested_at=str(data.get("ingested_at") or ""),
++        )
++
++
++def _normalize_path(path: str) -> str:
++    """Normalize a repository-relative path to POSIX form without a leading ``./``."""
++    cleaned = str(path or "").replace("\\", "/").strip()
++    while cleaned.startswith("./"):
++        cleaned = cleaned[2:]
++    return cleaned.strip("/")
+[2026-12-15 21:27:25] [AGENT:CODE_WRITER] agent=code_writer thread_id=orchestrator-agentic-f1772f7c1d4a conversation_id=orchestrator-agentic-6021b6f34cc6 input_tokens=8137770 output_tokens=32470 total_tokens=8170240 command_count=98 diff_lines=1518 duration_ms=289234.48 task_id=repository-ingestion-agent attempt=3
