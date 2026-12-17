@@ -14,8 +14,34 @@ This repository distinguishes between **agents** and **pipelines**.
 - An agent is an LLM-facing role contract.
 - Agents are described in `src/roles/*.agents.md` files.
 - An agent describes responsibilities, tool posture, and the shape of the work it can perform.
-- Agents are invoked through the generic prompt runner [`src/exec_agent.py`](src/exec_agent.py:1).
+- Agents can be invoked by Agents through the generic prompt runner [`src/exec_agent.py`](src/exec_agent.py:1).
 - `exec_agent.py` accepts a prompt on `stdin` and routes it to the specified agent role file.
+- Agents can also be executed inline in python scripts with langgraph using:
+
+```python
+ @property
+    def model(self) -> Any:
+        if self._model is None:
+            provider, model_name = resolve_model_settings(
+                provider_env=PROVIDER_ENV, model_env=MODEL_ENV
+            )
+            self._model = create_pipeline_model(
+                provider=provider,
+                model=model_name,
+                provider_env=PROVIDER_ENV,
+                model_env=MODEL_ENV,
+            )
+        return self._model
+
+    def invoke(self, system_prompt: str, user_prompt: str) -> str:
+        response = self.model.invoke(
+            [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=user_prompt),
+            ]
+        )
+        return message_text(response)
+```
 
 ## Pipelines
 

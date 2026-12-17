@@ -1,0 +1,160 @@
+"""Tests for the deterministic orchestrator agent LangGraph loop."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from langchain_core.language_models.chat_models import BaseChatModel  # noqa: E402
+from langchain_core.messages import AIMessage  # noqa: E402
+from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
+
+from orchestrator_agent import (  # noqa: E402
+    build_fetch_prompt,
+    build_output,
+    parse_pending_tasks,
+    run_orchestrator,
+)
+
+
+class ScriptedModel(BaseChatModel):
+    """Fake model returning scripted messages in order."""
+
+    responses: list
+
+    @property
+    def _llm_type(self) -> str:
+        return "scripted"
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        if not self.responses:
+            raise AssertionError("model invoked more times than expected")
+        return ChatResult(generations=[ChatGeneration(message=self.responses.pop(0))])
+
+
+class BoomModel(BaseChatModel):
+    """Fake model that always raises."""
+
+    @property
+    def _llm_type(self) -> str:
+        return "boom"
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        raise RuntimeError("boom")
+
+
+def _json_list(*tasks) -> AIMessage:
+    return AIMessage(content=json.dumps(list(tasks)))
+
+
+def test_parse_pending_tasks_handles_array_and_object():
+    assert parse_pending_tasks("[]") == []
+    assert parse_pending_tasks('{"results": [{"id": "a"}]}') == [{"id": "a"}]
+    assert parse_pending_tasks('```json\n[{"id": "b"}]\n```') == [{"id": "b"}]
+
+
+def test_loop_stops_when_no_pending_tasks():
+    model = ScriptedModel(responses=[_json_list()])
+    result = run_orchestrator("", "proj", model=model, task_manager_model=model)
+    assert result["ok"] is True
+    assert result["results"]["stop_reason"] == "no_pending_tasks"
+    assert result["results"]["iterations"] == 0
+    assert result["results"]["pending_count"] == 0
+
+
+def test_loop_runs_until_pending_drains():
+    model = ScriptedModel(
+        responses=[
+            _json_list({"id": "t1", "status": "pending"}),
+            AIMessage(content="did t1"),
+            _json_list(),
+        ]
+    )
+    result = run_orchestrator("", "proj", model=model, task_manager_model=model)
+    payload = result["results"]
+    assert payload["stop_reason"] == "no_pending_tasks"
+    assert payload["iterations"] == 1
+    assert payload["outputs"] == ["did t1"]
+
+
+def test_circuit_breaker_when_pending_count_unchanged():
+    model = ScriptedModel(
+        responses=[
+            _json_list({"id": "t1"}, {"id": "t2"}),
+            AIMessage(content="progress one"),
+            _json_list({"id": "t1"}, {"id": "t2"}),
+        ]
+    )
+    result = run_orchestrator("", "proj", model=model, task_manager_model=model)
+    payload = result["results"]
+    assert payload["stop_reason"] == "circuit_breaker"
+    assert payload["iterations"] == 1
+    assert payload["pending_count"] == 2
+    assert payload["previous_pending_count"] == 2
+
+
+def test_max_iterations_bounds_the_loop():
+    model = ScriptedModel(
+        responses=[
+            _json_list({"id": "t1"}, {"id": "t2"}, {"id": "t3"}),
+            AIMessage(content="one"),
+            _json_list({"id": "t1"}, {"id": "t2"}),
+            AIMessage(content="two"),
+            _json_list({"id": "t1"}),
+        ]
+    )
+    result = run_orchestrator(
+        "", "proj", model=model, task_manager_model=model, max_iterations=2
+    )
+    assert result["results"]["stop_reason"] == "max_iterations"
+    assert result["results"]["iterations"] == 2
+
+
+def test_fetch_error_is_reported():
+    result = run_orchestrator(
+        "", "proj", model=BoomModel(), task_manager_model=BoomModel()
+    )
+    assert result["ok"] is False
+    assert "fetch_tasks failed" in result["error"]
+
+
+def test_output_contract_shape():
+    payload = build_output(
+        {
+            "pending_tasks": [],
+            "outputs": ["a", "b"],
+            "iteration": 2,
+            "max_iterations": 5,
+        }
+    )
+    assert payload["ok"] is True
+    assert isinstance(payload["summary"], str)
+    assert len(payload["summary"]) <= 350
+    assert payload["results"]["iterations"] == 2
+
+
+def test_fetch_prompt_mentions_project():
+    assert "proj-x" in build_fetch_prompt("proj-x")
+
+
+def test_pending_tasks_provider_avoids_task_manager_model():
+    projects = []
+
+    def provider(project):
+        projects.append(project)
+        return [{"id": "t1"}] if len(projects) == 1 else []
+
+    model = ScriptedModel(responses=[AIMessage(content="did t1")])
+    result = run_orchestrator(
+        "", "proj",
+        model=model,
+        pending_tasks_provider=provider,
+    )
+    assert result["ok"] is True
+    assert result["results"]["stop_reason"] == "no_pending_tasks"
+    assert projects == ["proj", "proj"]

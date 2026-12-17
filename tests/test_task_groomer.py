@@ -83,18 +83,44 @@ CHUNK_TWO = {
 
 
 class ScriptedModel(BaseChatModel):
-    """Fake model returning scripted JSON payloads, one per invoke."""
+    """Fake model returning scripted JSON payloads.
+
+    ``responses`` are consumed in order for the sequential stages. Groom
+    responses are additionally ``routed_responses`` keyed by chunk id, because
+    the LangGraph ``Send`` fan-out runs groom nodes concurrently and arrival
+    order is nondeterministic.
+    """
 
     responses: list
+    routed_responses: dict = {}
 
     @property
     def _llm_type(self) -> str:
         return "scripted"
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        prompt_text = " ".join(
+            str(getattr(message, "content", message)) for message in messages
+        )
+        current_chunk = self._current_chunk_section(prompt_text)
+        if current_chunk is not None:
+            for chunk_id, message in self.routed_responses.items():
+                if f'"id": "{chunk_id}"' in current_chunk:
+                    return ChatResult(
+                        generations=[ChatGeneration(message=message)]
+                    )
         if not self.responses:
             raise AssertionError("model invoked more times than expected")
         return ChatResult(generations=[ChatGeneration(message=self.responses.pop(0))])
+
+    @staticmethod
+    def _current_chunk_section(prompt_text: str) -> str | None:
+        start = prompt_text.find("Current chunk:")
+        if start == -1:
+            return None
+        section = prompt_text[start:]
+        end = section.find("Other chunks")
+        return section[:end] if end != -1 else section
 
 
 def _fenced(payload) -> AIMessage:
@@ -104,29 +130,28 @@ def _fenced(payload) -> AIMessage:
 def _scripted_model(two_chunks: bool = True) -> ScriptedModel:
     chunks = [CHUNK_ONE, CHUNK_TWO] if two_chunks else [CHUNK_ONE]
     responses = [_fenced(BRIEF), _fenced(chunks)]
+    routed: dict = {}
     for chunk in chunks:
         # Groom output intentionally omits inputs to verify chunk links survive.
-        responses.append(
-            _fenced(
-                {
-                    "id": chunk["id"],
-                    "title": f"Groomed: {chunk['title']}",
-                    "summary": chunk["summary"],
-                    "requirements": [f"req for {chunk['id']}"],
-                    "acceptance_criteria": [f"accept for {chunk['id']}"],
-                    "api": [],
-                    "files_to_create": [
-                        {"path": f"src/{chunk['id']}.py", "purpose": "impl"}
-                    ],
-                    "files_to_modify": [],
-                    "tests": [
-                        {"path": f"tests/test_{chunk['id']}.py", "description": "t"}
-                    ],
-                    "notes": "",
-                }
-            )
+        routed[chunk["id"]] = _fenced(
+            {
+                "id": chunk["id"],
+                "title": f"Groomed: {chunk['title']}",
+                "summary": chunk["summary"],
+                "requirements": [f"req for {chunk['id']}"],
+                "acceptance_criteria": [f"accept for {chunk['id']}"],
+                "api": [],
+                "files_to_create": [
+                    {"path": f"src/{chunk['id']}.py", "purpose": "impl"}
+                ],
+                "files_to_modify": [],
+                "tests": [
+                    {"path": f"tests/test_{chunk['id']}.py", "description": "t"}
+                ],
+                "notes": "",
+            }
         )
-    return ScriptedModel(responses=responses)
+    return ScriptedModel(responses=responses, routed_responses=routed)
 
 
 def test_parse_json_response_handles_fences_and_prose():

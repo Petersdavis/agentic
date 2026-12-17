@@ -1,1 +1,508 @@
+"""Orchestrator agent: deterministic LangGraph execution loop.
 
+The orchestrator owns execution after the final spec has been approved. It is a
+deterministic LangGraph application described in ``docs/SPEC.md``. The graph
+alternates between two LLM-backed stages:
+
+1. ``fetch_tasks`` — ask the ``task_manager`` role for pending tasks.
+2. ``orchestrate`` — ask the ``orchestrator`` role to work on those tasks.
+
+After each orchestration pass the graph fetches pending tasks again and stops
+when:
+
+* no pending tasks remain (clean exit),
+* the pending task count is unchanged from the previous iteration (circuit
+  breaker),
+* the configured iteration limit is reached, or
+* any stage records an error.
+
+Entrypoint::
+
+    pdm run python src/orchestrator_agent.py --project <project_id> <<'EOF'
+    <optional instructions>
+    EOF
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import operator
+import sys
+from pathlib import Path
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Sequence,
+    TypedDict,
+)
+
+_SRC_DIR = Path(__file__).resolve().parent
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langgraph.graph import END, START, StateGraph  # noqa: E402
+
+from pipelines.base import (  # noqa: E402
+    create_pipeline_model,
+    ensure_list,
+    error_result,
+    load_role_prompt,
+    message_text,
+    parse_json_response,
+    resolve_model_settings,
+)
+
+ORCHESTRATOR_DESCRIPTION = (
+    "Orchestrator agent: deterministic LangGraph loop over pending project tasks"
+)
+ORCHESTRATOR_ROLE_FILE = "orchestrator.agents.md"
+TASK_MANAGER_ROLE_FILE = "task_manager.agents.md"
+
+ORCHESTRATOR_PROVIDER_ENV = (
+    "ORCHESTRATOR_AGENT_PROVIDER",
+    "ROLE_ORCHESTRATOR_PROVIDER",
+)
+ORCHESTRATOR_MODEL_ENV = (
+    "ORCHESTRATOR_AGENT_MODEL",
+    "ROLE_ORCHESTRATOR_MODEL",
+)
+TASK_MANAGER_PROVIDER_ENV = (
+    "ORCHESTRATOR_TASK_MANAGER_PROVIDER",
+    "ROLE_TASK_MANAGER_PROVIDER",
+    "ROLE_ORCHESTRATOR_PROVIDER",
+)
+TASK_MANAGER_MODEL_ENV = (
+    "ORCHESTRATOR_TASK_MANAGER_MODEL",
+    "ROLE_TASK_MANAGER_MODEL",
+    "ROLE_ORCHESTRATOR_MODEL",
+)
+
+DEFAULT_MAX_ITERATIONS = 10
+_HISTORY_CHAR_LIMIT = 8000
+_SUMMARY_CHAR_LIMIT = 350
+
+OutputCallback = Callable[[str], None]
+PendingTasksProvider = Callable[[str], Sequence[dict]]
+
+
+class OrchestratorState(TypedDict, total=False):
+    """State passed between orchestrator graph nodes."""
+
+    project: str
+    prompt: str
+    max_iterations: int
+    iteration: int
+    pending_tasks: List[dict]
+    pending_count: int
+    previous_pending_count: Optional[int]
+    outputs: Annotated[List[str], operator.add]
+    errors: Annotated[List[str], operator.add]
+
+
+# ----------------------------------------------------------------------
+# Prompt builders and task parsing
+# ----------------------------------------------------------------------
+
+
+def build_fetch_prompt(project: str) -> str:
+    """Build the prompt that asks the task manager for pending tasks."""
+    return (
+        f"Project id: {project}\n\n"
+        "List every task whose status is pending and ready to work on. "
+        "Return a JSON array of task objects. Each object must include at "
+        "least its `id`, `title`, and `status`. Return only the JSON array."
+    )
+
+
+def _format_history(outputs: Sequence[str]) -> str:
+    joined = "\n\n---\n\n".join(
+        str(item).strip() for item in outputs if str(item).strip()
+    )
+    if not joined:
+        return "(none)"
+    if len(joined) > _HISTORY_CHAR_LIMIT:
+        joined = joined[-_HISTORY_CHAR_LIMIT:]
+    return joined
+
+
+def build_orchestrate_prompt(
+    project: str,
+    prompt: str,
+    pending_tasks: Sequence[dict],
+    iteration: int,
+    previous_outputs: Sequence[str],
+) -> str:
+    """Build the prompt that asks the orchestrator role to work on pending tasks."""
+    parts = [
+        f"Project id: {project}",
+        f"Iteration: {iteration + 1}",
+        f"Pending tasks:\n{json.dumps(list(pending_tasks), indent=2, default=str)}",
+    ]
+    if prompt.strip():
+        parts.append(f"User instructions:\n{prompt.strip()}")
+    if previous_outputs:
+        parts.append(
+            "Previous orchestrator outputs:\n"
+            f"{_format_history(previous_outputs)}"
+        )
+    parts.append(
+        "Work on the pending tasks. Use your tools and responsibilities as needed, "
+        "and report what was completed."
+    )
+    return "\n\n".join(parts)
+
+
+def parse_pending_tasks(text: str) -> List[dict]:
+    """Parse a task_manager response into a list of task objects."""
+    try:
+        payload: Any = parse_json_response(text, list)
+    except ValueError:
+        payload = parse_json_response(text, dict)
+        for key in ("results", "tasks", "pending_tasks", "pending"):
+            candidate = payload.get(key)
+            if isinstance(candidate, list):
+                payload = candidate
+                break
+        else:
+            raise ValueError("task manager response did not contain a task list")
+
+    tasks: List[dict] = []
+    for item in ensure_list(payload):
+        if not isinstance(item, dict):
+            raise ValueError("task manager returned a non-object task")
+        tasks.append(dict(item))
+    return tasks
+
+
+# ----------------------------------------------------------------------
+# Graph
+# ----------------------------------------------------------------------
+
+
+class OrchestratorAgent:
+    """Deterministic LangGraph loop over pending project tasks."""
+
+    def __init__(
+        self,
+        model: Optional[Any] = None,
+        *,
+        task_manager_model: Optional[Any] = None,
+        pending_tasks_provider: Optional[PendingTasksProvider] = None,
+        on_output: Optional[OutputCallback] = None,
+    ) -> None:
+        self._model = model
+        self._task_manager_model = task_manager_model
+        self._pending_tasks_provider = pending_tasks_provider
+        self._on_output = on_output
+        self._app: Optional[Any] = None
+
+    @property
+    def model(self) -> Any:
+        if self._model is None:
+            provider, model_name = resolve_model_settings(
+                provider_env=ORCHESTRATOR_PROVIDER_ENV,
+                model_env=ORCHESTRATOR_MODEL_ENV,
+            )
+            self._model = create_pipeline_model(
+                provider=provider,
+                model=model_name,
+                provider_env=ORCHESTRATOR_PROVIDER_ENV,
+                model_env=ORCHESTRATOR_MODEL_ENV,
+            )
+        return self._model
+
+    @property
+    def task_manager_model(self) -> Any:
+        if self._task_manager_model is None:
+            provider, model_name = resolve_model_settings(
+                provider_env=TASK_MANAGER_PROVIDER_ENV,
+                model_env=TASK_MANAGER_MODEL_ENV,
+            )
+            self._task_manager_model = create_pipeline_model(
+                provider=provider,
+                model=model_name,
+                provider_env=TASK_MANAGER_PROVIDER_ENV,
+                model_env=TASK_MANAGER_MODEL_ENV,
+            )
+        return self._task_manager_model
+
+    def _emit(self, text: str) -> None:
+        if self._on_output is None or not text:
+            return
+        try:
+            self._on_output(text)
+        except Exception:  # noqa: BLE001 - streaming must not break the graph
+            pass
+
+    @staticmethod
+    def _invoke(model: Any, system_prompt: str, user_prompt: str) -> str:
+        response = model.invoke(
+            [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=user_prompt),
+            ]
+        )
+        return message_text(response)
+
+    def _fetch_pending_tasks(self, project: str) -> List[dict]:
+        if self._pending_tasks_provider is not None:
+            raw = ensure_list(self._pending_tasks_provider(project))
+            tasks: List[dict] = []
+            for item in raw:
+                if not isinstance(item, dict):
+                    raise ValueError("pending task provider returned a non-object task")
+                tasks.append(dict(item))
+            return tasks
+
+        text = self._invoke(
+            self.task_manager_model,
+            load_role_prompt(TASK_MANAGER_ROLE_FILE),
+            build_fetch_prompt(project),
+        )
+        return parse_pending_tasks(text)
+
+    # -- graph nodes -----------------------------------------------------
+
+    def fetch_tasks_node(self, state: OrchestratorState) -> dict:
+        project = str(state.get("project") or "")
+        iteration = int(state.get("iteration") or 0)
+        previous = state.get("pending_count")
+        self._emit(f"[fetch_tasks] project={project} iteration={iteration}")
+        try:
+            tasks = self._fetch_pending_tasks(project)
+        except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._emit(f"[fetch_tasks] error={exc}")
+            return {"errors": [f"fetch_tasks failed: {exc}"]}
+
+        self._emit(f"[fetch_tasks] pending={len(tasks)}")
+        return {
+            "pending_tasks": tasks,
+            "pending_count": len(tasks),
+            "previous_pending_count": previous if isinstance(previous, int) else None,
+        }
+
+    def orchestrate_node(self, state: OrchestratorState) -> dict:
+        project = str(state.get("project") or "")
+        pending = list(state.get("pending_tasks") or [])
+        iteration = int(state.get("iteration") or 0)
+        outputs = list(state.get("outputs") or [])
+        self._emit(f"[orchestrate] iteration={iteration + 1} tasks={len(pending)}")
+        try:
+            text = self._invoke(
+                self.model,
+                load_role_prompt(ORCHESTRATOR_ROLE_FILE),
+                build_orchestrate_prompt(
+                    project,
+                    str(state.get("prompt") or ""),
+                    pending,
+                    iteration,
+                    outputs,
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._emit(f"[orchestrate] error={exc}")
+            return {"errors": [f"orchestrate failed: {exc}"]}
+
+        self._emit(text)
+        return {"outputs": [text], "iteration": iteration + 1}
+
+    # -- routing ---------------------------------------------------------
+
+    @staticmethod
+    def _route_after_fetch(state: OrchestratorState) -> str:
+        if state.get("errors"):
+            return END
+        count = state.get("pending_count")
+        if count is None:
+            return END
+        previous = state.get("previous_pending_count")
+        if previous is not None and count == previous:
+            return END
+        if count == 0:
+            return END
+        if int(state.get("iteration") or 0) >= int(
+            state.get("max_iterations") or DEFAULT_MAX_ITERATIONS
+        ):
+            return END
+        return "orchestrate"
+
+    @staticmethod
+    def _route_after_orchestrate(state: OrchestratorState) -> str:
+        return END if state.get("errors") else "fetch_tasks"
+
+    # -- graph assembly --------------------------------------------------
+
+    def build_graph(self) -> Any:
+        builder = StateGraph(OrchestratorState)
+        builder.add_node("fetch_tasks", self.fetch_tasks_node)
+        builder.add_node("orchestrate", self.orchestrate_node)
+        builder.add_edge(START, "fetch_tasks")
+        builder.add_conditional_edges(
+            "fetch_tasks",
+            self._route_after_fetch,
+            {"orchestrate": "orchestrate", END: END},
+        )
+        builder.add_conditional_edges(
+            "orchestrate",
+            self._route_after_orchestrate,
+            {"fetch_tasks": "fetch_tasks", END: END},
+        )
+        return builder.compile()
+
+    @property
+    def app(self) -> Any:
+        if self._app is None:
+            self._app = self.build_graph()
+        return self._app
+
+    def run(
+        self,
+        prompt: str,
+        project: str,
+        *,
+        max_iterations: int = DEFAULT_MAX_ITERATIONS,
+    ) -> Dict[str, Any]:
+        state = self.app.invoke(
+            {
+                "project": project,
+                "prompt": prompt or "",
+                "max_iterations": int(max_iterations),
+                "iteration": 0,
+            }
+        )
+        return build_output(state)
+
+
+# ----------------------------------------------------------------------
+# Output contract and entrypoints
+# ----------------------------------------------------------------------
+
+
+def determine_stop_reason(state: OrchestratorState) -> str:
+    """Return why the orchestrator loop stopped."""
+    if state.get("errors"):
+        return "error"
+    previous = state.get("previous_pending_count")
+    count = state.get("pending_count")
+    if previous is not None and count is not None and count == previous:
+        return "circuit_breaker"
+    if not count:
+        return "no_pending_tasks"
+    if int(state.get("iteration") or 0) >= int(
+        state.get("max_iterations") or DEFAULT_MAX_ITERATIONS
+    ):
+        return "max_iterations"
+    return "completed"
+
+
+def build_output(state: Any) -> Dict[str, Any]:
+    """Convert final graph state into the orchestrator output contract."""
+    state = state or {}
+    errors = list(state.get("errors") or [])
+    if errors:
+        payload = error_result("; ".join(errors))
+        payload["summary"] = str(payload["error"])[:_SUMMARY_CHAR_LIMIT]
+        return payload
+
+    stop_reason = determine_stop_reason(state)
+    iterations = int(state.get("iteration") or 0)
+    pending_tasks = list(state.get("pending_tasks") or [])
+    outputs = list(state.get("outputs") or [])
+    summary = f"stopped after {iterations} iteration(s): {stop_reason}"
+    if len(summary) > _SUMMARY_CHAR_LIMIT:
+        summary = summary[: _SUMMARY_CHAR_LIMIT - 3].rstrip() + "..."
+
+    return {
+        "ok": True,
+        "summary": summary,
+        "results": {
+            "stop_reason": stop_reason,
+            "iterations": iterations,
+            "pending_tasks": pending_tasks,
+            "pending_count": len(pending_tasks),
+            "previous_pending_count": state.get("previous_pending_count"),
+            "outputs": outputs,
+        },
+    }
+
+
+def run_orchestrator(
+    prompt: str,
+    project: str,
+    *,
+    model: Optional[Any] = None,
+    task_manager_model: Optional[Any] = None,
+    pending_tasks_provider: Optional[PendingTasksProvider] = None,
+    max_iterations: int = DEFAULT_MAX_ITERATIONS,
+    on_output: Optional[OutputCallback] = None,
+) -> Dict[str, Any]:
+    """Run the orchestrator loop and return the output contract dict."""
+    agent = OrchestratorAgent(
+        model=model,
+        task_manager_model=task_manager_model,
+        pending_tasks_provider=pending_tasks_provider,
+        on_output=on_output,
+    )
+    return agent.run(prompt, project, max_iterations=max_iterations)
+
+
+def main(
+    argv: Optional[Sequence[str]] = None,
+    *,
+    stdin: Optional[Any] = None,
+    stdout: Optional[Any] = None,
+    model: Optional[Any] = None,
+    task_manager_model: Optional[Any] = None,
+    pending_tasks_provider: Optional[PendingTasksProvider] = None,
+) -> int:
+    """CLI entrypoint. Streams orchestrator progress to stdout."""
+    parser = argparse.ArgumentParser(description=ORCHESTRATOR_DESCRIPTION)
+    parser.add_argument("--project", required=True, help="Project id")
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=DEFAULT_MAX_ITERATIONS,
+        help="Maximum orchestrator iterations before stopping",
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    stdin = stdin if stdin is not None else sys.stdin
+    stdout = stdout if stdout is not None else sys.stdout
+    prompt = stdin.read().strip()
+
+    def emit(text: str) -> None:
+        if not text:
+            return
+        stdout.write(text if text.endswith("\n") else text + "\n")
+        stdout.flush()
+
+    try:
+        result = run_orchestrator(
+            prompt,
+            args.project,
+            model=model,
+            task_manager_model=task_manager_model,
+            pending_tasks_provider=pending_tasks_provider,
+            max_iterations=args.max_iterations,
+            on_output=emit,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface as an error line
+        emit(f"[orchestrator] error: {exc}")
+        return 1
+
+    if result.get("ok"):
+        emit(f"[orchestrator] {result.get('summary')}")
+        return 0
+
+    emit(f"[orchestrator] error: {result.get('error')}")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

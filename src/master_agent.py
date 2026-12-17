@@ -15,22 +15,32 @@ receive an explicit error message instead of crashing the conversation.
 
 from __future__ import annotations
 
-import os
+import sys
 import threading
 from pathlib import Path
 from typing import Any, List, Optional, Sequence
 
-from dotenv import load_dotenv
-from langchain_core.messages import (
+_SRC_DIR = Path(__file__).resolve().parent
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from langchain_core.messages import (  # noqa: E402
     AIMessage,
     BaseMessage,
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
-from langchain_core.tools import BaseTool
-from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import END, START, MessagesState, StateGraph
+from langchain_core.tools import BaseTool  # noqa: E402
+from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
+from langgraph.graph import END, START, MessagesState, StateGraph  # noqa: E402
+
+from model_factory import (  # noqa: E402
+    MASTER_MODEL_CONFIG,
+    ModelConfig,
+    ModelFactory,
+    default_model_name,
+)
 
 ROLE_FILE = Path(__file__).resolve().parent / "roles" / "master.agents.md"
 DEFAULT_THREAD_ID = "master"
@@ -70,12 +80,12 @@ def default_tools() -> List[BaseTool]:
 
 
 def _default_model_name(provider: str) -> str:
-    return {
-        "openai": "gpt-4o",
-        "deepseek": "deepseek-chat",
-        "anthropic": "claude-3-5-sonnet-latest",
-        "gemini": "gemini-2.0-flash",
-    }.get(provider, "gpt-4o")
+    """Backwards-compatible alias for the shared default model lookup."""
+    return default_model_name(provider)
+
+
+#: Factory configured with the master agent's environment fallbacks.
+MASTER_MODEL_FACTORY = ModelFactory(MASTER_MODEL_CONFIG)
 
 
 def create_chat_model(
@@ -83,6 +93,7 @@ def create_chat_model(
     provider: Optional[str] = None,
     model: Optional[str] = None,
     temperature: float = 0.0,
+    factory: Optional[ModelFactory] = None,
 ) -> Any:
     """Create the chat model for the master agent from environment settings.
 
@@ -92,54 +103,12 @@ def create_chat_model(
     3. ``ROLE_ORCHESTRATOR_PROVIDER`` / ``ROLE_ORCHESTRATOR_MODEL``
     4. ``openai`` / provider default model
     """
-    load_dotenv()
-
-    resolved_provider = (
-        provider
-        or os.getenv("MASTER_AGENT_PROVIDER")
-        or os.getenv("ROLE_ORCHESTRATOR_PROVIDER")
-        or "openai"
-    ).strip().lower()
-    resolved_model = (
-        model
-        or os.getenv("MASTER_AGENT_MODEL")
-        or os.getenv("ROLE_ORCHESTRATOR_MODEL")
-        or _default_model_name(resolved_provider)
-    ).strip()
-
-    if resolved_provider in {"openai", "deepseek", "gemini"}:
-        from langchain_openai import ChatOpenAI
-
-        if resolved_provider == "openai":
-            return ChatOpenAI(
-                model=resolved_model,
-                api_key=os.getenv("OPENAI_API_KEY", "sk-placeholder"),
-                temperature=temperature,
-            )
-        if resolved_provider == "deepseek":
-            return ChatOpenAI(
-                model=resolved_model,
-                api_key=os.getenv("DEEPSEEK_API_KEY", "sk-placeholder"),
-                base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-                temperature=temperature,
-            )
-        return ChatOpenAI(
-            model=resolved_model,
-            api_key=os.getenv("GEMINI_API_KEY", "placeholder"),
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            temperature=temperature,
-        )
-
-    if resolved_provider == "anthropic":
-        from langchain_anthropic import ChatAnthropic
-
-        return ChatAnthropic(
-            model=resolved_model,
-            api_key=os.getenv("ANTHROPIC_API_KEY", "sk-ant-placeholder"),
-            temperature=temperature,
-        )
-
-    raise ValueError(f"Unsupported master agent provider: {resolved_provider!r}")
+    resolved_factory = factory or MASTER_MODEL_FACTORY
+    return resolved_factory.create(
+        provider=provider,
+        model=model,
+        temperature=temperature,
+    )
 
 
 def message_text(message: BaseMessage) -> str:
@@ -255,7 +224,7 @@ class MasterAgent:
             return self._app
         with self._lock:
             if self._app is None:
-                model = self._model or create_chat_model()
+                model = self._model or create_chat_model(factory=self._model_factory)
                 if self._tools:
                     model = model.bind_tools(self._tools)
                 self._app = self._build_graph(model)

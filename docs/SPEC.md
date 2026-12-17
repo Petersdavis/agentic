@@ -63,6 +63,32 @@ The orchestrator agent owns execution after the final spec has been approved.
 8. pass the result to the review agent
 9. continue only after review succeeds or a blocking issue is recorded
 
+### LangGraph shape
+
+The orchestrator agent is a deterministic LangGraph application. It alternates
+between two stages:
+
+1. `fetch_tasks` — ask the `task_manager` role for pending tasks.
+2. `orchestrate` — ask the `orchestrator` role to make progress on the pending
+   tasks.
+
+After the `orchestrate` stage the graph returns to `fetch_tasks`. The loop stops
+when:
+
+- there are no pending tasks left,
+- the number of pending tasks is unchanged from the previous iteration
+  (circuit breaker),
+- the configured maximum iteration count is reached, or
+- any stage records an error.
+
+### CLI integration
+
+`/execute` or `/run` pauses the master-agent conversation and launches the
+orchestrator, streaming its output to the terminal. When the orchestrator exits
+or is interrupted with `Esc` or `Ctrl-C`, the interactive conversation resumes.
+If the orchestrator exits cleanly, the master agent is prompted for a brief
+one-paragraph summary of the completed work based on the orchestrator stdout.
+
 ## MCP layer 1
 
 Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scripts with LLMs for parsing, filtering, and reformatting.

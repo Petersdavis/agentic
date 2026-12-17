@@ -214,7 +214,13 @@ class Cli:
             except EOFError:
                 break
 
-            result = self.handle_input(raw)
+            try:
+                result = self.handle_input(raw)
+            except KeyboardInterrupt:
+                # An interrupt during a long-running command (for example a
+                # streamed /run) resumes the interactive conversation.
+                self._output("")
+                continue
             if result.output:
                 self._output(result.output)
             if result.should_exit:

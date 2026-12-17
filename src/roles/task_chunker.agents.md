@@ -198,13 +198,6 @@ Output:
 
 ### tools and commands
 
-- pipeline-internal stage only
-  - no file reads
-  - no memory fetches
-  - no git or docker commands
-  - implemented in the pipeline code between `expound` and `groom`
-
-### tool posture
-
-- keep chunking deterministic and isolated from file I/O
-- produce chunk records that the grooming stage can process independently
+  - do not seek additional context via tools or filesystem access.
+  - at this stage of the pipeline use your reasoning alone to determine effectual task boundaries.
+  - later grooming of the task will not have access to the full task queue so its imperitive that if information be shared it should be explicitly committed to each relevant task.  

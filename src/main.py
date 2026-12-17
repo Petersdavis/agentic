@@ -1,27 +1,172 @@
 """Application entrypoint.
 
 Launches the interactive user CLI and wires free-form user prompts to a
-stateful LangGraph conversation with the master agent. Downstream tools and
-pipelines are not implemented yet, so the master agent currently converses
-with the user and can optionally call registered tools.
+stateful LangGraph conversation with the master agent. ``/run`` and
+``/execute`` pause the master conversation, stream the orchestrator agent's
+output to the terminal, and resume the conversation when the orchestrator
+exits or is interrupted.
+
+Additional command handlers are dependency-injected so the CLI surface stays
+constant while the underlying implementations remain swappable:
+
+* ``/<agent> <prompt>`` — direct sub-agent invocation via :mod:`exec_agent`.
+* ``/query <task_id | memory> <prompt>`` — read task or memory state.
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+from typing import Any, Callable, Dict, Optional
 
 _SRC_DIR = Path(__file__).resolve().parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from cli.cli import Cli  # noqa: E402
+from cli.orchestrator_runner import (  # noqa: E402
+    OrchestratorRunResult,
+    run_orchestrator_stream,
+)
 from master_agent import MasterAgent  # noqa: E402
 
+OrchestratorRunner = Callable[[str, str], OrchestratorRunResult]
+#: Callable invoked for ``/<agent> <prompt>``: (agent_name, prompt) -> text.
+AgentRunner = Callable[[str, str], str]
+#: Callable invoked for ``/query <target> <prompt>``: (target, prompt) -> text.
+QueryRunner = Callable[[str, str], str]
 
-def build_cli() -> Cli:
-    """Build a CLI session whose prompts go to the master agent."""
-    agent = MasterAgent()
+#: Maps a short CLI agent name to the role file used by :mod:`exec_agent`.
+DEFAULT_AGENT_ROLES: Dict[str, str] = {
+    "master": "master.agents.md",
+    "orchestrator": "orchestrator.agents.md",
+    "task_manager": "task_manager.agents.md",
+    "memory_manager": "memory_manager.agents.md",
+    "worker": "worker.agents.md",
+    "reviewer": "reviewer.agents.md",
+    "review": "reviewer.agents.md",
+    "repo_ingestion": "repo_ingestion.agents.md",
+    "task_expounder": "task_expounder.agents.md",
+    "task_chunker": "task_chunker.agents.md",
+    "task_groomer": "task_groomer.agents.md",
+}
+
+
+def build_summary_prompt(project: str, orchestrator_stdout: str) -> str:
+    """Build the master-agent prompt asking for a one-paragraph summary."""
+    output = (orchestrator_stdout or "").strip() or "(no output)"
+    return (
+        f"The orchestrator finished running on project '{project}'.\n\n"
+        f"Orchestrator stdout:\n{output}\n\n"
+        "Give a brief 1-paragraph summary of the work completed by the "
+        "orchestrator based on this output. Do not call tools."
+    )
+
+
+# ----------------------------------------------------------------------
+# Default agent and query handlers
+# ----------------------------------------------------------------------
+
+
+def make_agent_handler(
+    *,
+    model: Optional[Any] = None,
+    roles: Optional[Dict[str, str]] = None,
+) -> AgentRunner:
+    """Build a ``/<agent> <prompt>`` handler backed by :mod:`exec_agent`."""
+    role_map = dict(roles or DEFAULT_AGENT_ROLES)
+
+    def handle_agent(agent: str, prompt: str) -> str:
+        if not prompt.strip():
+            return f"usage: /{agent} <prompt>"
+        role_file = role_map.get(agent.lower())
+        if role_file is None:
+            return f"unknown agent '{agent}'; known: {', '.join(sorted(role_map))}"
+        try:
+            from exec_agent import run_role
+
+            return run_role(role_file, prompt, model=model)
+        except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            return f"agent '{agent}' error: {exc}"
+
+    return handle_agent
+
+
+def make_query_handler(
+    *,
+    store: Optional[Any] = None,
+    memory_store: Optional[Any] = None,
+    project: str = "default",
+) -> QueryRunner:
+    """Build a ``/query <target> <prompt>`` handler over task and memory stores."""
+
+    def _resolve_stores() -> tuple[Optional[Any], Optional[Any]]:
+        resolved_memory = memory_store
+        resolved_store = store
+        if resolved_memory is None and resolved_store is None:
+            from storage.sqlite import SqliteStore
+
+            resolved_store = SqliteStore(":memory:")
+        if resolved_memory is None and resolved_store is not None:
+            from storage.memory_store import MemoryStore
+
+            resolved_memory = MemoryStore(resolved_store)
+        return resolved_store, resolved_memory
+
+    def handle_query(target: str, prompt: str) -> str:
+        key = (target or "").strip().lower()
+        if not key:
+            return "usage: /query <task_id | memory> <prompt>"
+        resolved_store, resolved_memory = _resolve_stores()
+        try:
+            from tools import memory_tools, task_tools
+
+            if key == "memory":
+                result = memory_tools.query_memory(
+                    resolved_memory,
+                    project=project,
+                    search=prompt or None,
+                )
+            else:
+                from storage.task_store import PlanStore
+
+                plans = PlanStore(resolved_store)
+                result = task_tools.get_plan(plans, key)
+                if not result.get("ok") and prompt:
+                    tasks = plans.list_tasks(key)
+                    matches = [
+                        task
+                        for task in tasks
+                        if prompt.lower() in json.dumps(task, default=str).lower()
+                    ]
+                    result = {
+                        "ok": True,
+                        "summary": f"{len(matches)} matching task(s) for '{prompt}'.",
+                        "results": matches,
+                    }
+        except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            return f"query '{target}' error: {exc}"
+        return json.dumps(result, indent=2, default=str)
+
+    return handle_query
+
+
+def build_cli(
+    agent: Optional[Any] = None,
+    *,
+    output: Optional[Callable[[str], None]] = None,
+    run_orchestrator: OrchestratorRunner = run_orchestrator_stream,
+    run_agent: Optional[AgentRunner] = None,
+    run_query: Optional[QueryRunner] = None,
+    model: Optional[Any] = None,
+    store: Optional[Any] = None,
+    memory_store: Optional[Any] = None,
+) -> Cli:
+    """Build a CLI session wired to the master agent and orchestrator runner."""
+    agent = agent or MasterAgent()
+    emit = output or print
+    cli_ref: dict[str, Cli] = {}
 
     def handle_prompt(prompt: str) -> str:
         if not prompt.strip():
@@ -33,7 +178,43 @@ def build_cli() -> Cli:
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
             return f"master agent error: {exc}"
 
-    return Cli(on_prompt=handle_prompt)
+    def handle_execute(prompt: str) -> str:
+        cli = cli_ref.get("cli")
+        project = getattr(cli, "active_project", None)
+        if not project:
+            return "no active project; use /project <name> first"
+
+        try:
+            result = run_orchestrator(project, prompt)
+        except KeyboardInterrupt:
+            return ""
+        except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            return f"orchestrator error: {exc}"
+
+        if result.interrupted:
+            return ""
+        if result.returncode != 0:
+            return f"orchestrator exited with code {result.returncode}"
+
+        try:
+            return agent.chat(build_summary_prompt(project, result.output))
+        except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            return f"master agent error: {exc}"
+
+    resolved_agent_handler = run_agent or make_agent_handler(model=model)
+    resolved_query_handler = run_query or make_query_handler(
+        store=store, memory_store=memory_store
+    )
+
+    cli = Cli(
+        on_prompt=handle_prompt,
+        on_agent=resolved_agent_handler,
+        on_query=resolved_query_handler,
+        on_execute=handle_execute,
+        output=emit,
+    )
+    cli_ref["cli"] = cli
+    return cli
 
 
 def main() -> int:
