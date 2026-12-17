@@ -1,77 +1,55 @@
-# AGENTS.md — Agent Operations & Orchestration Guide
+# Project level settings:
 
-Welcome to the **Agentic** multi-project orchestrator repository. If you are an AI agent operating in this repository, read and follow these rules strictly.
+## pdm project
+  use `pdm run <...>` to access packages
+  use `pdm run pytest <...>` to run unit tests 
 
----
 
-## 🧭 Repository Map
+# Naming conventions
 
-| Path | Purpose | Ownership / Access |
-|---|---|---|
-| [`.shared_orchestrator/`](file:///home/pdavis/dev/agentic/.shared_orchestrator) | LangGraph-based workflow orchestrator | Orchestrator / Planner agents |
-| [`.shared_orchestrator/graph.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/graph.py) | Master StateGraph definition | Orchestrator agents |
-| [`.shared_orchestrator/plan_store.py`](file:///home/pdavis/dev/agentic/.shared_orchestrator/plan_store.py) | Unified SQLite plan & task repository (`plans`, `tasks`, `task_dependencies`, `task_notes`) | Planner & Orchestrator |
-| [`.shared_orchestrator/roles/`](file:///home/pdavis/dev/agentic/.shared_orchestrator/roles) | Role prompts & constraints for worker/reviewer/planner agents | System definitions |
-| [`plan/orchestrator.db`](file:///home/pdavis/dev/agentic/plan/orchestrator.db) | Primary SQLite database storing project registry, plans, tasks, dependencies, notes & memories | Sole source of truth |
-| [`plan/logs/`](file:///home/pdavis/dev/agentic/plan/logs) | Multi-stream execution telemetry logs | Orchestrator / Worker / Containers |
-| [`projects/`](file:///home/pdavis/dev/agentic/projects) | Individual application repositories | Sub-project workspaces |
-| [`docker/`](file:///home/pdavis/dev/agentic/docker) | Dockerfiles and container configurations for task isolation | Shared infrastructure |
+This repository distinguishes between **agents** and **pipelines**.
 
----
+## Agents
 
-## 🔒 Golden Rules of Engagement
+- An agent is an LLM-facing role contract.
+- Agents are described in `src/roles/*.agents.md` files.
+- An agent describes responsibilities, tool posture, and the shape of the work it can perform.
+- Agents are invoked through the generic prompt runner [`src/exec_agent.py`](src/exec_agent.py:1).
+- `exec_agent.py` accepts a prompt on `stdin` and routes it to the specified agent role file.
 
-### 1. Serial Execution & Explicit Task Targeting
-Work on any project plan proceeds **serially** (or across user-selected target tasks in interactive mode). Unless specific tasks are explicitly picked by the user, always check:
-- Are all dependencies in `depends_on` marked `done`?
+## Pipelines
 
-### 2. State & Database Modification Boundaries
-- **Single Source of Truth**: `plan/orchestrator.db` (`plans`, `tasks`, `task_dependencies`, `task_notes`, `projects`) is authoritative for the entire roadmap, task specifications, requirements, context globs, and execution status.
-- **Planner Ownership & Task Delivery**: The Planner / Orchestrator manages SQLite plans via `PlanStore`, queries the current task specification, and passes the localized task specification directly to the worker in its execution state and prompt.
-- **Atomic SQLite Updates**: Task `status`, `notes`, and note history are updated atomically inside SQLite transactions via `PlanStore`.
+- A pipeline is a deterministic LangGraph application.
+- A pipeline has a unique Python entrypoint, usually in `src/pipelines/*.py`.
+- A pipeline may have multiple internal stages, but those stages are implementation details of the app.
+- A pipeline is invoked directly as Python code, not through the generic agent runner.
 
-### 3. Docker Containers & Ephemeral Git Workspaces
-- All task development occurs inside isolated **Docker containers**.
-- Each task operates in an ephemeral Git workspace (e.g., git worktree on an isolated feature branch).
-- Never leave untracked temporary files or dirty states in the main branch.
-- Once a task passes review and is committed, clean up the ephemeral workspace.
 
-### 4. Role Responsibilities
-- **Interactive Planning Agent**: Converses with the user to inspect/query SQLite plans, groom raw work requests into atomic task proposals, retrieve relevant memories for those proposals, add/edit/reorder tasks, update task states, execute SQL or Python against `PlanStore`, and pick specific tasks to work on before committing them.
-- **Planner / Orchestrator**: Queries `PlanStore`, selects the next pending unblocked (or user-selected) task, provisions the workspace, and triggers the worker.
-- **Code Writer**: Receives the task specification directly from the orchestrator, modifies code within the `context` globs, executes validation tests, and requests review.
-- **Reviewer / QA**: Inspects `git diff`, ensures acceptance criteria are satisfied, verifies tests pass, and marks `done` (or rejects with actionable feedback). Circuit breaker halts execution after 3 failed attempts.
-
----
-
-## 🛠️ Tooling & Command Patterns (SQLite & Pytest)
-
-Inspecting and querying the SQLite plan store:
-
-```bash
-# 1. List projects and pending counts via sqlite3
-sqlite3 -header -column plan/orchestrator.db \
-  "SELECT id, name, plan_id FROM projects ORDER BY name;"
-
-# 2. List tasks for a project plan
-sqlite3 -header -column plan/orchestrator.db \
-  "SELECT position, id, status, phase, title FROM tasks WHERE plan_id = 'options' ORDER BY position;"
-
-# 3. Launch interactive planning mode for a project
-pdm run python .shared_orchestrator/main.py options --plan
-```
-
-### Running Orchestrator Tests
-
-`pyproject.toml` configures `pytest` to collect `./tests` and exclude `projects/`:
-
-```bash
-pdm run pytest
-```
-
----
-
-## ⚙️ Antigravity CLI Permissions Note
-
-Antigravity CLI enforces a permission boundary. Agents cannot modify their own permissions file (`~/.gemini/antigravity-cli/settings.json`).
-Users can authorize CLI commands (such as `sqlite3`, `git`, `docker`, `pdm`, read/write utilities) by configuring `~/.gemini/antigravity-cli/settings.json` or by running the `/permissions` slash command in the CLI.
+# 🧭 Repository Map
+- [`/src/`](src/)
+  - [`master_agent.py`](src/master_agent.py)
+  - [`exec_agent.py`](src/exec_agent.py)
+  - [`orchestrator_agent.py`](src/orchestrator_agent.py)
+  - [`logger/`](src/logger/)
+    - [`logger.py`](src/logger/logger.py)
+  - [`storage/`](src/storage/)
+    - [`__init__.py`](src/storage/__init__.py)
+    - [`schema.py`](src/storage/schema.py)
+    - [`migrations.py`](src/storage/migrations.py)
+    - [`sqlite.py`](src/storage/sqlite.py)
+  - [`roles/`](src/roles/)
+    - one [`<role>.agents.md`](src/roles/) file per unique agent
+  - [`pipelines/`](src/pipelines/)
+    - all [`MCP layer 1`](.shared_orchestrator_mk2/SPEC.md:66) pipelines
+  - [`tools/`](src/tools/)
+    - [`memory_tools.py`](src/tools/memory_tools.py)
+    - [`task_tools.py`](src/tools/task_tools.py)
+  - [`nodes/`](src/nodes/)
+  - [`repository_ingestion/`](src/repository_ingestion/)
+- [`/db/`](db/)
+  - [`agentic.db`](db/agentic.db)
+- [`/docs/`](docs/)
+- [`/tests/`](tests/)
+- [`/projects/`](projects/)
+- [`/docker/`](docker/)
+- [`README.md`](README.md)

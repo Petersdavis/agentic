@@ -26,4 +26,8 @@ build/
 *.sqlite
 *.sqlite3
 
+# Pre-downloaded vector model cache
+vector-model-data/
+
 **/node_modules/
+deprecated/

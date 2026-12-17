@@ -1,0 +1,232 @@
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+// ============================================================================
+// 1. LOCAL LOG FILES (./logs/*.log, ./logs/<project>/*.log, *.jsonl)
+// ============================================================================
+local.file_match "local_files" {
+  path_targets = [
+    {"__path__" = "/var/log/local-apps/*.log",       "source" = "file"},
+    {"__path__" = "/var/log/local-apps/**/*.log",    "source" = "file"},
+    {"__path__" = "/var/log/local-apps/*.jsonl",     "source" = "file"},
+    {"__path__" = "/var/log/local-apps/**/*.jsonl",  "source" = "file"},
+  ]
+  sync_period = "5s"
+}
+
+discovery.relabel "local_files" {
+  targets = local.file_match.local_files.targets
+
+  // Default service_name from filename stem: /var/log/local-apps/my-api.log -> my-api
+  rule {
+    source_labels = ["__path__"]
+    regex         = "/var/log/local-apps/([^/]+)\\.(log|jsonl)$"
+    target_label  = "service_name"
+    replacement   = "$1"
+  }
+
+  // Override service_name from parent folder if nested: /var/log/local-apps/my-api/server.log -> my-api
+  rule {
+    source_labels = ["__path__"]
+    regex         = "/var/log/local-apps/([^/]+)/.+"
+    target_label  = "service_name"
+    replacement   = "$1"
+  }
+
+  // Keep relative log file path as a label
+  rule {
+    source_labels = ["__path__"]
+    regex         = "/var/log/local-apps/(.+)"
+    target_label  = "log_file"
+    replacement   = "$1"
+  }
+}
+
+loki.source.file "local_files" {
+  targets       = discovery.relabel.local_files.output
+  forward_to    = [loki.process.normalize_logs.receiver]
+  tail_from_end = false
+}
+
+// ============================================================================
+// 2. DOCKER CONTAINER LOGS (automatic via /var/run/docker.sock)
+// ============================================================================
+discovery.docker "local_containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+discovery.relabel "local_containers" {
+  targets = discovery.docker.local_containers.targets
+
+  // Skip the LGTM observability stack's own containers to avoid log feedback loops
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "observability"
+    action        = "drop"
+  }
+
+  // Allow any container to opt out with label `observability.logs=false`
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_logs"]
+    regex         = "false"
+    action        = "drop"
+  }
+
+  rule {
+    target_label = "source"
+    replacement  = "docker"
+  }
+
+  // Strip leading slash from container name
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  // Default service_name to container name
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "service_name"
+  }
+
+  // Prefer docker compose service name if available
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "service_name"
+  }
+
+  // Capture docker compose project name if available
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "(.+)"
+    target_label  = "project"
+  }
+}
+
+loki.source.docker "local_containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.local_containers.output
+  forward_to    = [loki.process.normalize_logs.receiver]
+  relabel_rules = discovery.relabel.local_containers.rules
+}
+
+// ============================================================================
+// 3. SHARED LOG PROCESSING & LOKI WRITER
+// ============================================================================
+loki.process "normalize_logs" {
+  forward_to = [loki.write.local_loki.receiver]
+
+  // Drop historical log lines older than Loki's 7-day retention window
+  stage.drop {
+    older_than          = "168h"
+    drop_counter_reason = "too_old_for_retention"
+  }
+
+  // Extract common fields if the log line is JSON (no-op if plain text)
+  stage.json {
+    expressions = {
+      extracted_level   = "level || severity || lvl || log.level",
+      extracted_traceid = "trace_id || traceId || traceID",
+      extracted_spanid  = "span_id || spanId || spanID",
+    }
+    drop_malformed = false
+  }
+
+  // Normalize common log levels if extracted from JSON
+  stage.template {
+    source   = "extracted_level"
+    template = "{{ ToLower .Value }}"
+  }
+
+  stage.labels {
+    values = {
+      level = "extracted_level",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      trace_id = "extracted_traceid",
+      span_id  = "extracted_spanid",
+    }
+  }
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ============================================================================
+// 4. OPENTELEMETRY (OTLP gRPC :4317 & HTTP :4318 -> Loki, Tempo, Mimir)
+// ============================================================================
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    logs    = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+    metrics = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    logs    = [otelcol.exporter.otlphttp.loki.input]
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    metrics = [otelcol.exporter.otlphttp.mimir.input]
+  }
+}
+
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = "http://loki:3100/otlp"
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
+
+otelcol.exporter.otlphttp "mimir" {
+  client {
+    endpoint = "http://mimir:9009/otlp"
+  }
+}
+
+// ============================================================================
+// 5. STACK SELF-MONITORING METRICS -> MIMIR
+// ============================================================================
+prometheus.scrape "lgtm_stack" {
+  targets = [
+    {"__address__" = "alloy:12345", "service_name" = "alloy"},
+    {"__address__" = "loki:3100",   "service_name" = "loki"},
+    {"__address__" = "tempo:3200",  "service_name" = "tempo"},
+    {"__address__" = "mimir:9009",  "service_name" = "mimir"},
+  ]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.remote_write "mimir" {
+  endpoint {
+    url = "http://mimir:9009/api/v1/push"
+  }
+}

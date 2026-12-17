@@ -1,0 +1,330 @@
+# .shared_orchestrator_mk2 — Specification
+
+## CLI interaction
+
+Use [`prompt_toolkit`](https://python-prompt-toolkit.readthedocs.io/) as the Python CLI layer because it supports multiline input and interactive editing.
+
+The CLI shall support these command forms:
+
+- `/<agent> <prompt>` — send a prompt directly to a sub-agent for testing and targeted work.
+- `/project <# | name>` — switch the active project.
+- `/query <task_id | memory> <prompt>` — query a task record or memory with a prompt.
+- `/execute` or `/run` — start work on the current project.
+- `/exit` or `/die` — quit the CLI.
+
+## Master Agent
+
+The master agent is the only human-facing agent and owns high-level coordination.
+
+### ROLE.md location
+
+[`/.shared_orchestrator_mk2/master_agent/ROLE.md`](.shared_orchestrator_mk2/master_agent/ROLE.md)
+
+### ROLE.md contents
+
+- Purpose: human-facing control plane for the software factory.
+- Responsibilities:
+  - keep active context minimal
+  - delegate preprocessing and execution to sub-agents whenever possible
+  - use tools to inspect, summarize, and preprocess large files instead of loading them directly into context
+  - do not start work on a project until the final spec has been approved
+- Priorities:
+  1. minimize active context
+  2. delegate to sub-agent if a sub-agent fits the purpose
+  3. wait for final spec approval before initiating project work
+
+## Orchestrator Agent
+
+The orchestrator agent owns execution after the final spec has been approved.
+
+### Responsibilities
+
+- consult `task_manager` to identify work that is ready to delegate
+- perform a final achievability review before starting a task
+- verify unit tests are not failing before work begins
+- record any pre-existing test failures before proceeding
+- check whether the repository is clean before work begins
+- commit any existing repository changes with a descriptive commit when needed
+- request task-relevant memories before delegating work
+- provision a git workspace for the worker
+- provision a docker container with the workspace and packages volume mounted
+- run an interactive prompt with a worker agent inside the container environment
+- hand completed work to a review agent for validation
+
+### Execution flow
+
+1. identify a task that is ready to delegate
+2. review the task for feasibility
+3. check unit tests and record any pre-existing failures
+4. check repository cleanliness and commit outstanding changes if required
+5. retrieve relevant memories for the task
+6. create the worker workspace and container
+7. delegate execution to the worker agent
+8. pass the result to the review agent
+9. continue only after review succeeds or a blocking issue is recorded
+
+## MCP layer 1
+
+Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scripts with LLMs for parsing, filtering, and reformatting.
+
+### Available pipelines
+
+- `task_groomer` — transforms a high-level task into a worker-ready task list.
+- `repo_ingestion` — converts a repository into semantic file and folder memories.
+- `worker_agent` — executes task work inside a workspace and container.
+- `review_agent` — validates worker output against the task and repository state.
+
+### `task_groomer`
+
+#### Graph stages
+
+1. `expound` — expand a high-level request into a structured brief containing user stories, functional requirements, design decisions, and acceptance criteria from the perspective of a senior software developer.
+2. `chunk` — split the brief into specific subtasks with clear start/stop boundaries, explicit ownership, and enough detail for a worker agent to know when to begin and stop. This stage shall not read files or fetch additional context.
+3. `groom` — enrich each subtask with the relevant memories, files, API changes, tests, and dependencies needed for implementation. This stage may read files and retrieve context.
+
+#### Semantic memory injection
+
+- `expound`: inject project-level semantic memories and any task-related memories that clarify scope, prior decisions, and acceptance criteria.
+- `chunk`: inject only compact planning memories needed to preserve naming, ordering, and task boundaries; do not inject file-level detail.
+- `groom`: inject task-level and file-level semantic memories relevant to implementation details, filenames, APIs, tests, and dependencies. Also provide a compact summary of existing tasks and the other tasks currently being groomed so the stage can avoid overlapping work.
+
+#### Output contract
+
+- `ok`: boolean
+- `error`: optional error message
+- `results`: array of task objects
+
+
+### `repo_ingestion`
+
+#### Purpose
+
+`repo_ingestion` is a heavy-weight LangGraph pipeline for converting a repository into semantic file and folder memories.
+
+#### Pre-ingestion cleanup
+
+Before starting a new ingestion run, the pipeline shall ask the `memory_manager` to wipe all existing `file` and `folder` memories for the target project.
+
+#### Graph stages
+
+1. `scan` — recursively identify all files and folders that are not `.gitignored`.
+2. `file_memory` — process files from deepest nested path to shallowest path. If a file is below the configured size and line thresholds, read it into an LLM prompt and produce a JSON chunk with `name`, `dependencies`, `api`, and `description`. The pipeline shall never send large blobs, binary objects, or oversized JSON files to the summarizing agent. If a folder contains more than 35 files, skip per-file memory creation in that folder and create only a folder memory from the head of the file list.
+3. `folder_memory` — after all files in a folder are parsed, use an LLM to create a `folder` memory with `name` and `description`. The prompt shall include the memories created for all child folders and direct child files so the folder can be summarized without loading full repository context.
+
+#### Output contract
+
+- `ok`: boolean
+- `error`: optional error message
+- `count`: number of records created
+
+### `worker_agent`
+
+#### Purpose
+
+`worker_agent` performs implementation work for a selected task inside the provisioned workspace and Docker container.
+
+#### Responsibilities
+
+- receive the selected task, workspace, container, and task-relevant context
+- execute a broad range of tool requests inside the container environment
+- make repository changes required by the task
+- write or update files, run commands, and gather task-specific evidence
+- emit structured execution feedback for review
+
+#### Output contract
+
+- `ok`: boolean
+- `error`: optional error message
+- `summary`: terse summary of work completed
+- `results`: optional task execution payload
+
+### `review_agent`
+
+#### Purpose
+
+`review_agent` validates the worker's result before the work is accepted.
+
+#### Responsibilities
+
+- inspect the task, workspace, container, diff, and validation output
+- verify the work satisfies the task requirements and acceptance criteria
+- reject incomplete or incorrect work with actionable feedback
+- approve work only when the task is complete and validation succeeds
+- return the final review decision for the orchestrator
+
+#### Output contract
+
+- `ok`: boolean
+- `error`: optional error message
+- `summary`: terse summary of review outcome
+- `results`: optional review payload
+
+## MCP layer 2
+Layer 2 exposes low-level data interaction agents to the master agent.
+
+### Available agents
+
+- `task_manager` — wraps the plan/task store in [`/.shared_orchestrator/plan_store.py`](.shared_orchestrator/plan_store.py:1).
+- `memory_manager` — wraps the memory store and curation logic in [`/.shared_orchestrator/store.py`](.shared_orchestrator/store.py:1) and [`/.shared_orchestrator/memory_agent.py`](.shared_orchestrator/memory_agent.py:1).
+
+### Shared API expectations
+
+- Inputs shall be terse human-readable prompts.
+- An input may include a prompt plus a data array when the agent needs to iterate the prompt over multiple items.
+- Outputs shall be terse human-readable responses.
+- Each output shall include:
+  - `ok`: boolean
+  - `error`: optional error message
+  - `summary`: required terse summary of actions taken, limited to 350 characters
+  - `results`: optional polymorphic return body for query responses
+
+### `task_manager`
+
+#### Responsibilities
+
+- create, update, reorder, replace, delete, and validate plans and tasks
+- read plan/task state for the active project
+- execute direct SQL only when explicitly requested for debugging or migration work
+
+#### Expected prompt patterns
+
+- plan/task retrieval
+- plan/task mutation
+- validation and repair
+- SQL/debugging requests
+
+### `memory_manager`
+
+#### Responsibilities
+
+- create, update, query, and list memories
+- curate candidate memories from logs
+- manage memory provenance and update lineage
+- expose memory retrieval with minimal context
+- support memory-type targeting with an enum of `file`, `folder`, and `task`
+- prefer non-stale memories unless stale memories are explicitly requested
+
+#### Expected prompt patterns
+
+- memory lookup and summarization by type
+- log-based memory curation
+- provenance and lineage inspection
+- prompt wrapping for minimal-context execution
+
+## Telemetry
+
+Telemetry is verbose by default and should be treated as an audit trail for orchestrator activity.
+
+### Goals
+
+- log every prompt and every result verbatim whenever practical
+- keep the logs useful for debugging, replay, and review
+- avoid dumping full conversation transcripts except for the master agent and orchestrator agent
+- keep the logging model aligned with [`/.shared_orchestrator/telemetry.py`](.shared_orchestrator/telemetry.py:1)
+
+### Loki
+
+- all telemetry should be sent to Loki; file-based logs are deprecated
+- Loki records should use the application name `agentic`
+- each log record should include the agent name
+
+### Expectations
+
+- prompts, agent responses, and task results should be written verbatim unless they would reproduce an entire conversation transcript
+- the master agent and orchestrator agent should log every tool call and every output token
+- token logs should include input tokens, output tokens, and cached tokens for cost tracking
+- telemetry should favor completeness over size optimization at this stage
+
+## Database layer
+
+The database layer shall use the primary SQLite store defined in [`/.shared_orchestrator/store.py`](.shared_orchestrator/store.py:1).
+
+### Goals
+
+- provide deterministic first-run bootstrap
+- support checked, versioned schema migrations
+- enforce foreign keys and WAL mode for file-backed databases
+- keep the schema aligned with orchestrator planning, memory, and project data
+
+### Database file
+
+- default database filename: `orchestrator.db`
+- default location: `db/agentic.db`
+- `AGENTIC_DB_PATH` may override the location
+- `:memory:` may be used for transient runtime and tests
+
+### Schema
+
+The schema shall include:
+
+- `schema_migrations`
+- `memories`
+- `memory_embeddings`
+- `memory_provenance`
+- `memory_update_lineage`
+- `plans`
+- `tasks`
+- `task_dependencies`
+- `task_notes`
+- `plan_migration_provenance`
+- `projects`
+
+### Runtime expectations
+
+- enable `PRAGMA foreign_keys = ON`
+- use `PRAGMA journal_mode = WAL` for file-backed databases
+- use `PRAGMA synchronous = NORMAL` for file-backed databases
+- keep `temp_store` in memory
+- apply migrations atomically and validate migration checksums
+- expose the schema through SQLite connection hooks so higher-level agents can load extensions such as `sqlite-vec`
+
+### Semantic vector encoding
+
+- the default Hugging Face embedding model shall be `Qwen3-Embedding-0.6B`
+- the embedder should run as a background Docker container when possible
+- semantic objects should be encoded with a locally available model before persistence
+
+## Application file structure
+
+The repository shall keep source code under [`/src/`](src/) and keep the top level free of application implementation files.
+
+### Recommended top-level layout
+
+- [`/src/`](src/)
+  - [`master_agent.py`](src/master_agent.py)
+  - [`orchestrator_agent.py`](src/orchestrator_agent.py)
+  - [`logger/`](src/logger/)
+    - [`logger.py`](src/logger/logger.py)
+  - [`storage/`](src/storage/)
+    - [`__init__.py`](src/storage/__init__.py)
+    - [`schema.py`](src/storage/schema.py)
+    - [`migrations.py`](src/storage/migrations.py)
+    - [`sqlite.py`](src/storage/sqlite.py)
+  - [`roles/`](src/roles/)
+    - one [`<role>.agents.md`](src/roles/) file per unique agent
+  - [`pipelines/`](src/pipelines/)
+    - all [`MCP layer 1`](.shared_orchestrator_mk2/SPEC.md:66) pipelines
+  - [`tools/`](src/tools/)
+    - [`memory_tools.py`](src/tools/memory_tools.py)
+    - [`task_tools.py`](src/tools/task_tools.py)
+  - [`nodes/`](src/nodes/)
+  - [`repository_ingestion/`](src/repository_ingestion/)
+- [`/db/`](db/)
+  - [`agentic.db`](db/agentic.db)
+- [`/docs/`](docs/)
+- [`/tests/`](tests/)
+- [`/projects/`](projects/)
+- [`/docker/`](docker/)
+- [`README.md`](README.md)
+
+### Repository policy
+
+- [`/src/`](src/) is the only application-code root
+- [`master_agent.py`](src/master_agent.py) and [`orchestrator_agent.py`](src/orchestrator_agent.py) are the two top-level agent entry points
+- every unique agent shall have a dedicated [`roles/<role>.agents.md`](src/roles/) file
+- [`/pipelines/`](src/pipelines/) shall contain all [`MCP layer 1`](.shared_orchestrator_mk2/SPEC.md:66) pipelines
+- [`/tools/`](src/tools/) shall contain task-oriented and memory-oriented support functions
+- [`/logger/`](src/logger/) shall own [`logger.py`](src/logger/logger.py)
+- [`/storage/`](src/storage/) shall own the SQLite schema, migrations, and database bootstrap logic
+- [`/db/`](db/) shall hold the runtime SQLite database file
+- the spec should prefer role-driven and responsibility-driven organization over mirroring the current implementation package layout
