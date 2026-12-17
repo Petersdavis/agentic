@@ -1,0 +1,245 @@
+"""Tests for injectable telemetry, LLM request capture, and token accounting."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from langchain_core.messages import AIMessage  # noqa: E402
+
+from logger.sinks import FileSink, LokiSink, TelemetrySink  # noqa: E402
+from logger.telemetry import TelemetryLogger  # noqa: E402
+from logger.tokens import TokenUsage, extract_token_usage  # noqa: E402
+from model_factory import ModelBacked  # noqa: E402
+
+
+class RecordingSink(TelemetrySink):
+    """Collects emitted records in memory."""
+
+    def __init__(self) -> None:
+        self.records: List[Dict[str, Any]] = []
+
+    def emit(self, record: Dict[str, Any]) -> bool:
+        self.records.append(record)
+        return True
+
+    def events(self, name: str) -> List[Dict[str, Any]]:
+        return [r for r in self.records if r.get("event") == name]
+
+
+class UsageModel:
+    """Fake model that returns a message carrying usage metadata."""
+
+    model_name = "deepseek-chat"
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def invoke(self, messages, **kwargs):
+        self.calls += 1
+        return AIMessage(
+            content="the answer",
+            usage_metadata={
+                "input_tokens": 120,
+                "output_tokens": 30,
+                "total_tokens": 150,
+                "input_token_details": {"cache_read": 64},
+            },
+            response_metadata={"model_name": "deepseek-chat"},
+        )
+
+
+def _telemetry(sink: RecordingSink) -> TelemetryLogger:
+    return TelemetryLogger(sinks=[sink], enabled=True)
+
+
+def test_extract_token_usage_from_usage_metadata():
+    response = UsageModel().invoke([])
+    usage = extract_token_usage(response)
+    assert usage == TokenUsage(
+        input_tokens=120,
+        output_tokens=30,
+        total_tokens=150,
+        cached_tokens=64,
+        model="deepseek-chat",
+        provider=None,
+    )
+
+
+def test_extract_token_usage_from_openai_token_usage():
+    class Response:
+        response_metadata = {
+            "token_usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "total_tokens": 15,
+            }
+        }
+
+    usage = extract_token_usage(Response())
+    assert usage.input_tokens == 10
+    assert usage.output_tokens == 5
+    assert usage.total_tokens == 15
+
+
+def test_extract_token_usage_handles_plain_string_and_none():
+    assert not extract_token_usage("not a message").has_usage
+    assert not extract_token_usage(None).has_usage
+
+
+def test_wrap_model_records_llm_request_with_tokens():
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+    wrapped = telemetry.wrap_model(UsageModel(), agent="worker_agent", project="p1")
+    wrapped.invoke(["hello"])
+
+    requests = sink.events("llm_request")
+    assert len(requests) == 1
+    record = requests[0]
+    assert record["agent"] == "worker_agent"
+    assert record["project"] == "p1"
+    assert record["input_tokens"] == 120
+    assert record["output_tokens"] == 30
+    assert record["total_tokens"] == 150
+    assert record["cached_tokens"] == 64
+    assert record["model"] == "deepseek-chat"
+    assert record["response"] == "the answer"
+    assert record["duration_ms"] >= 0
+
+
+def test_invoke_model_does_not_leak_record_fields_to_model():
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+
+    class StrictModel:
+        model_name = "strict"
+
+        def invoke(self, messages, **kwargs):
+            if kwargs:
+                raise TypeError(f"unexpected kwargs: {sorted(kwargs)}")
+            return AIMessage(
+                content="ok",
+                usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+            )
+
+    response = telemetry.invoke_model(
+        StrictModel(),
+        ["hi"],
+        agent="file_summary",
+        project="p1",
+        record_fields={"stage": "file_memory"},
+    )
+    assert response.content == "ok"
+    request = sink.events("llm_request")[0]
+    assert request["stage"] == "file_memory"
+    assert request["total_tokens"] == 2
+
+
+def test_wrap_model_records_error_and_reraises():
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+
+    class BoomModel:
+        model_name = "boom-model"
+
+        def invoke(self, messages, **kwargs):
+            raise RuntimeError("provider down")
+
+    with pytest.raises(RuntimeError):
+        telemetry.wrap_model(BoomModel(), agent="review_agent").invoke(["hi"])
+
+    requests = sink.events("llm_request")
+    assert len(requests) == 1
+    assert "provider down" in requests[0]["error"]
+    assert requests[0]["level"] == "error"
+
+
+def test_wrap_model_is_idempotent_no_double_logging():
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+    base = UsageModel()
+    first = telemetry.wrap_model(base, agent="repo_ingestion")
+    second = telemetry.wrap_model(first, agent="file_summary")
+    assert second is first
+    second.invoke(["hi"])
+    assert len(sink.events("llm_request")) == 1
+
+
+def test_model_backed_wraps_injected_model_for_telemetry():
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+
+    class Agent(ModelBacked):
+        def __init__(self) -> None:
+            self._set_model(UsageModel(), None)
+            self._set_telemetry(telemetry, agent="task_groomer")
+
+    model = Agent().model
+    model.invoke(["go"])
+    requests = sink.events("llm_request")
+    assert len(requests) == 1
+    assert requests[0]["agent"] == "task_groomer"
+
+
+def test_loki_sink_pushes_agent_label(tmp_path, monkeypatch):
+    captured: Dict[str, Any] = {}
+
+    class FakeResponse:
+        status = 204
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return FakeResponse()
+
+    import logger.sinks as sinks_module
+
+    monkeypatch.setattr(sinks_module, "urlopen", fake_urlopen)
+    sink = LokiSink("http://loki.test:3100")
+    sink._available = True
+    ok = sink.emit(
+        {
+            "event": "llm_request",
+            "agent": "worker_agent",
+            "component": "worker",
+            "project": "p1",
+            "total_tokens": 12,
+        }
+    )
+    assert ok is True
+    stream = captured["body"]["streams"][0]["stream"]
+    assert stream["app"] == "agentic"
+    assert stream["agent"] == "worker_agent"
+    assert stream["component"] == "worker"
+    assert stream["project"] == "p1"
+    line = json.loads(captured["body"]["streams"][0]["values"][0][1])
+    assert "agent" not in line  # labels are not duplicated in the body
+    assert line["total_tokens"] == 12
+
+
+def test_file_sink_writes_jsonl(tmp_path):
+    sink = FileSink(tmp_path / "telemetry.jsonl")
+    assert sink.emit({"event": "x", "agent": "a"}) is True
+    lines = (tmp_path / "telemetry.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0]) == {"event": "x", "agent": "a"}
+
+
+def test_no_global_telemetry_singleton():
+    import logger.telemetry as telemetry_module
+
+    assert not hasattr(telemetry_module, "get_telemetry")
+    assert not hasattr(telemetry_module, "set_telemetry")

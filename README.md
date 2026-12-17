@@ -181,6 +181,35 @@ Each project's `plan/progress.json` defines tasks with the following JSON schema
 pdm install
 ```
 
+### Download the embedding model
+
+The `vector_encoding` service (see [`docker-compose.yml`](docker-compose.yml:96)) does
+not download the model at build time. Download it once on the host into
+`docker/helpers/vector-model-data`, which is bind-mounted into the container at
+`/opt/vector-model`:
+
+```bash
+mkdir -p docker/helpers/vector-model-data
+pdm run python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='Qwen/Qwen3-Embedding-0.6B', local_dir='docker/helpers/vector-model-data', local_dir_use_symlinks=False)"
+```
+
+Then start the service and verify readiness:
+
+```bash
+docker compose up -d vector_encoding
+curl -sS http://127.0.0.1:8080/health
+```
+
+To generate an embedding from a memory chunk:
+
+```bash
+curl -sS -X POST http://127.0.0.1:8080/encode \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "file memory chunk to encode"}'
+```
+
+`vector-model-data/` is gitignored and not committed.
+
 ### Validate Orchestrator
 
 ```bash

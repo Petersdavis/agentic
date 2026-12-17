@@ -28,6 +28,7 @@ build/
 
 # Pre-downloaded vector model cache
 vector-model-data/
+docker/helpers/vector-model-data/
 
 **/node_modules/
 deprecated/

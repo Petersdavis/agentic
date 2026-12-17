@@ -50,6 +50,14 @@ This repository distinguishes between **agents** and **pipelines**.
 - A pipeline may have multiple internal stages, but those stages are implementation details of the app.
 - A pipeline is invoked directly as Python code, not through the generic agent runner.
 
+# Coding Standards
+ - avoid repeating code favor a single source of truth.
+ - keep classes and functions simple avoid writing monolithic files
+ - use dependency injection to avoid cross semantic dependencies.
+ - don't add unneccessary comments except for where the code may be exceptionally confusing.
+ - don't write ephemeral unit tests -- instead use inline scripting to verify that code works.
+ - do write specific unit tests to lock down key business requirements.
+ - make sure that these business requirements also land in Spec documentation. 
 
 # 🧭 Repository Map
 - [`/src/`](src/)

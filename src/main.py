@@ -73,6 +73,8 @@ def make_agent_handler(
     *,
     model: Optional[Any] = None,
     roles: Optional[Dict[str, str]] = None,
+    run_role_fn: Optional[Callable[..., str]] = None,
+    telemetry: Optional[Any] = None,
 ) -> AgentRunner:
     """Build a ``/<agent> <prompt>`` handler backed by :mod:`exec_agent`."""
     role_map = dict(roles or DEFAULT_AGENT_ROLES)
@@ -84,9 +86,11 @@ def make_agent_handler(
         if role_file is None:
             return f"unknown agent '{agent}'; known: {', '.join(sorted(role_map))}"
         try:
+            if run_role_fn is not None:
+                return run_role_fn(role_file, prompt, model=model, telemetry=telemetry)
             from exec_agent import run_role
 
-            return run_role(role_file, prompt, model=model)
+            return run_role(role_file, prompt, model=model, telemetry=telemetry)
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
             return f"agent '{agent}' error: {exc}"
 
@@ -162,20 +166,39 @@ def build_cli(
     model: Optional[Any] = None,
     store: Optional[Any] = None,
     memory_store: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
+    run_role_fn: Optional[Callable[..., str]] = None,
 ) -> Cli:
     """Build a CLI session wired to the master agent and orchestrator runner."""
-    agent = agent or MasterAgent()
+    if telemetry is None:
+        from pipelines.base import resolve_telemetry
+
+        telemetry = resolve_telemetry()
+    if agent is None:
+        agent = MasterAgent(telemetry=telemetry)
     emit = output or print
     cli_ref: dict[str, Cli] = {}
 
     def handle_prompt(prompt: str) -> str:
         if not prompt.strip():
             return ""
+        telemetry.log(
+            "cli_prompt",
+            agent="master",
+            thread_id=getattr(agent, "_thread_id", None),
+            prompt=prompt[:2000],
+        )
         try:
             return agent.chat(prompt)
         except KeyboardInterrupt:
             raise
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            telemetry.log(
+                "cli_error",
+                agent="master",
+                level="error",
+                error=str(exc),
+            )
             return f"master agent error: {exc}"
 
     def handle_execute(prompt: str) -> str:
@@ -184,16 +207,36 @@ def build_cli(
         if not project:
             return "no active project; use /project <name> first"
 
+        telemetry.log(
+            "cli_execute",
+            agent="orchestrator",
+            project=project,
+            prompt=prompt[:2000],
+        )
         try:
             result = run_orchestrator(project, prompt)
         except KeyboardInterrupt:
             return ""
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
+            telemetry.log(
+                "cli_error",
+                agent="orchestrator",
+                project=project,
+                level="error",
+                error=str(exc),
+            )
             return f"orchestrator error: {exc}"
 
         if result.interrupted:
             return ""
         if result.returncode != 0:
+            telemetry.log(
+                "cli_error",
+                agent="orchestrator",
+                project=project,
+                level="error",
+                error=f"orchestrator exited with code {result.returncode}",
+            )
             return f"orchestrator exited with code {result.returncode}"
 
         try:
@@ -201,7 +244,11 @@ def build_cli(
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
             return f"master agent error: {exc}"
 
-    resolved_agent_handler = run_agent or make_agent_handler(model=model)
+    resolved_agent_handler = run_agent or make_agent_handler(
+        model=model,
+        run_role_fn=run_role_fn,
+        telemetry=telemetry,
+    )
     resolved_query_handler = run_query or make_query_handler(
         store=store, memory_store=memory_store
     )

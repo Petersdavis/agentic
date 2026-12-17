@@ -43,8 +43,12 @@ from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import Send  # noqa: E402
 
+from model_factory import (  # noqa: E402
+    TASK_GROOMER_MODEL_CONFIG,
+    ModelBacked,
+    ModelFactory,
+)
 from pipelines.base import (  # noqa: E402  (re-exported helpers)
-    create_pipeline_model,
     ensure_list,
     error_result,
     load_role_prompt,
@@ -52,7 +56,6 @@ from pipelines.base import (  # noqa: E402  (re-exported helpers)
     ok_result,
     parse_json_response,
     prefer,
-    resolve_model_settings,
     run_pipeline_cli,
     unique_strings,
 )
@@ -61,8 +64,10 @@ PIPELINE_NAME = "task_groomer"
 PIPELINE_DESCRIPTION = (
     "Task grooming pipeline: prompt on stdin -> worker-ready task JSON"
 )
-PROVIDER_ENV = ("TASK_GROOMER_PROVIDER", "ROLE_PLANNER_PROVIDER", "ROLE_ORCHESTRATOR_PROVIDER")
-MODEL_ENV = ("TASK_GROOMER_MODEL", "ROLE_PLANNER_MODEL", "ROLE_ORCHESTRATOR_MODEL")
+PIPELINE_MODEL_CONFIG = TASK_GROOMER_MODEL_CONFIG
+PIPELINE_MODEL_FACTORY = ModelFactory(TASK_GROOMER_MODEL_CONFIG)
+PROVIDER_ENV = PIPELINE_MODEL_CONFIG.provider_env
+MODEL_ENV = PIPELINE_MODEL_CONFIG.model_env
 
 EXPOUND_ROLE_FILE = "task_expounder.agents.md"
 CHUNK_ROLE_FILE = "task_chunker.agents.md"
@@ -452,34 +457,25 @@ def _task_sort_key(task: Dict[str, Any]) -> tuple:
 # ----------------------------------------------------------------------
 
 
-class TaskGroomer:
+class TaskGroomer(ModelBacked):
     """LangGraph task grooming pipeline."""
+
+    DEFAULT_MODEL_FACTORY = PIPELINE_MODEL_FACTORY
 
     def __init__(
         self,
         model: Optional[Any] = None,
         *,
+        model_factory: Optional[ModelFactory] = None,
         memory_provider: Optional[MemoryProvider] = None,
         existing_tasks_provider: Optional[ExistingTasksProvider] = None,
+        telemetry: Optional[Any] = None,
     ) -> None:
-        self._model = model
+        self._set_model(model, model_factory)
+        self._set_telemetry(telemetry, agent=PIPELINE_NAME)
         self._memory_provider = memory_provider
         self._existing_tasks_provider = existing_tasks_provider
         self._app: Optional[Any] = None
-
-    @property
-    def model(self) -> Any:
-        if self._model is None:
-            provider, model_name = resolve_model_settings(
-                provider_env=PROVIDER_ENV, model_env=MODEL_ENV
-            )
-            self._model = create_pipeline_model(
-                provider=provider,
-                model=model_name,
-                provider_env=PROVIDER_ENV,
-                model_env=MODEL_ENV,
-            )
-        return self._model
 
     def invoke(self, system_prompt: str, user_prompt: str) -> str:
         response = self.model.invoke(
@@ -506,6 +502,9 @@ class TaskGroomer:
                 prompt,
                 ("project", "task"),
             )
+            self._telemetry_log(
+                "stage_start", stage="expound", project=project
+            )
             text = self.invoke(
                 load_role_prompt(EXPOUND_ROLE_FILE),
                 expound_user_prompt(project, prompt, memories),
@@ -526,6 +525,7 @@ class TaskGroomer:
             project = str(state.get("project") or "")
             brief = state.get("brief") or {}
             compact = state.get("compact_memories") or []
+            self._telemetry_log("stage_start", stage="chunk", project=project)
             text = self.invoke(
                 load_role_prompt(CHUNK_ROLE_FILE),
                 chunk_user_prompt(project, brief, compact),
@@ -573,6 +573,12 @@ class TaskGroomer:
                 project,
                 f"{chunk.get('title', '')} {chunk.get('summary', '')}".strip(),
                 ("task", "file", "folder"),
+            )
+            self._telemetry_log(
+                "stage_start",
+                stage="groom",
+                project=project,
+                chunk_id=chunk_id,
             )
             text = self.invoke(
                 load_role_prompt(GROOM_ROLE_FILE),
@@ -631,7 +637,14 @@ class TaskGroomer:
             self._app = self.build_graph()
         return self._app
 
+    def _telemetry_log(self, event: str, **fields: Any) -> None:
+        telemetry = getattr(self, "_telemetry", None)
+        if telemetry is None:
+            return
+        telemetry.log(event, agent=PIPELINE_NAME, **fields)
+
     def run(self, prompt: str, project: str) -> Dict[str, Any]:
+        self._telemetry_project = project
         state = self.app.invoke({"prompt": prompt, "project": project})
         return build_output(state)
 
@@ -657,14 +670,18 @@ def run_pipeline(
     project: str,
     *,
     model: Optional[Any] = None,
+    model_factory: Optional[ModelFactory] = None,
     memory_provider: Optional[MemoryProvider] = None,
     existing_tasks_provider: Optional[ExistingTasksProvider] = None,
+    telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the task grooming pipeline and return the output contract dict."""
     groomer = TaskGroomer(
         model=model,
+        model_factory=model_factory,
         memory_provider=memory_provider,
         existing_tasks_provider=existing_tasks_provider,
+        telemetry=telemetry,
     )
     return groomer.run(prompt, project)
 
@@ -675,21 +692,29 @@ def main(
     stdin: Optional[Any] = None,
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
 ) -> int:
     """CLI entrypoint. Prompt is read from stdin; JSON is written to stdout."""
 
-    def _runner(prompt: str, project: str, *, model: Optional[Any] = None) -> Dict[str, Any]:
-        return run_pipeline(prompt, project, model=model)
+    def _runner(
+        prompt: str,
+        project: str,
+        *,
+        model: Optional[Any] = None,
+        telemetry: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        return run_pipeline(prompt, project, model=model, telemetry=telemetry)
 
     return run_pipeline_cli(
         _runner,
         description=PIPELINE_DESCRIPTION,
+        agent=PIPELINE_NAME,
         argv=argv,
         stdin=stdin,
         stdout=stdout,
         model=model,
-        provider_env=PROVIDER_ENV,
-        model_env=MODEL_ENV,
+        model_config=PIPELINE_MODEL_CONFIG,
+        telemetry=telemetry,
     )
 
 

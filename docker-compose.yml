@@ -4,6 +4,8 @@ services:
   loki:
     image: grafana/loki:3.7.11
     container_name: lgtm-loki
+    labels:
+      observability.logs: "false"
     command: ["-config.file=/etc/loki/config.yaml"]
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${LOKI_PORT:-3100}:3100"
@@ -17,6 +19,8 @@ services:
   tempo:
     image: grafana/tempo:3.1.2
     container_name: lgtm-tempo
+    labels:
+      observability.logs: "false"
     command:
       - "-config.file=/etc/tempo/config.yaml"
       - "-backend-scheduler.provider.work.compaction.block-retention=168h"
@@ -33,6 +37,8 @@ services:
   mimir:
     image: grafana/mimir:3.2.7
     container_name: lgtm-mimir
+    labels:
+      observability.logs: "false"
     command: ["-config.file=/etc/mimir/config.yaml"]
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${MIMIR_PORT:-9009}:9009"
@@ -46,6 +52,8 @@ services:
   alloy:
     image: grafana/alloy:v1.22.1
     container_name: lgtm-alloy
+    labels:
+      observability.logs: "false"
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -56,8 +64,8 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${OTLP_HTTP_PORT:-4318}:4318"
       - "${BIND_ADDRESS:-127.0.0.1}:${ALLOY_UI_PORT:-12345}:12345"
     volumes:
-      - ./observability/config/alloy.alloy:/etc/alloy/config.alloy:ro
-      - ${LOCAL_LOGS_DIR:-./observability/logs}:/var/log/local-apps:ro
+      - ./docker/observability/config/alloy.alloy:/etc/alloy/config.alloy:ro
+      - ${LOCAL_LOGS_DIR:-./docker/observability/logs}:/var/log/local-apps:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
     depends_on:
@@ -71,6 +79,8 @@ services:
   grafana:
     image: grafana/grafana:13.4.0
     container_name: lgtm-grafana
+    labels:
+      observability.logs: "false"
     environment:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_SECURITY_ADMIN_USER=admin
@@ -81,9 +91,9 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
     volumes:
-      - ./observability/config/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./observability/config/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./observability/config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./docker/observability/config/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./docker/observability/config/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./docker/observability/config/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     depends_on:
       - loki
@@ -99,32 +109,15 @@ services:
       dockerfile: docker/helpers/vector_encoding.Dockerfile
     container_name: vector-encoding
     environment:
-      - VECTOR_MODEL_ID=Alibaba-NLP/gte-gwen-0.6b
+      - VECTOR_MODEL_ID=Qwen/Qwen3-Embedding-0.6B
       - VECTOR_PORT=8080
       - VECTOR_MAX_LENGTH=2048
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${VECTOR_ENCODING_PORT:-8080}:8080"
     restart: unless-stopped
-    depends_on:
-      vector_encoding_model:
-        condition: service_completed_successfully
     volumes:
-      - vector-model-data:/opt/vector-model
-    networks:
-      - lgtm
-
-  vector_encoding_model:
-    build:
-      context: .
-      dockerfile: docker/helpers/vector_encoding.Dockerfile
-    container_name: vector-encoding-model-prep
-    command:
-      - python
-      - -c
-      - from server import ensure_model_available; ensure_model_available()
-    restart: "no"
-    volumes:
-      - vector-model-data:/opt/vector-model
+      # Pre-downloaded embedding model on the host (see README).
+      - ./docker/helpers/vector-model-data:/opt/vector-model:ro
     networks:
       - lgtm
 
@@ -134,7 +127,6 @@ volumes:
   mimir-data:
   alloy-data:
   grafana-data:
-  vector-model-data:
 
 networks:
   lgtm:

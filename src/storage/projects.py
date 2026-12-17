@@ -137,6 +137,27 @@ class ProjectRepository:
             ).fetchall()
             return [_project_row(row) for row in rows]
 
+    def find_projects(self, id_or_name: str) -> List[Dict[str, Any]]:
+        """Return every project whose id or name matches ``id_or_name``.
+
+        Matching is exact on id and case-insensitive on name. Callers that
+        require a unique match (for example repo ingestion root resolution)
+        should inspect the returned list length to detect ambiguity.
+        """
+        key = str(id_or_name).strip()
+        if not key:
+            return []
+        with self._store.connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM projects
+                WHERE id = ? OR lower(name) = lower(?)
+                ORDER BY id ASC;
+                """,
+                (key, key),
+            ).fetchall()
+            return [_project_row(row) for row in rows]
+
     def get_project(self, id_or_name: str) -> Optional[Dict[str, Any]]:
         """Fetch a project by id or case-insensitive name, tolerating slug variants."""
         key = str(id_or_name).strip()

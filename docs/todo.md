@@ -6,12 +6,12 @@ Opportunities identified while implementing the stubs against
 
 ## 1. Model creation and configuration (DI / DRY)
 
-- [ ] Extract a single `ModelFactory` / `ModelConfig` abstraction and remove the
+- [x] Extract a single `ModelFactory` / `ModelConfig` abstraction and remove the
   two divergent implementations in [`master_agent.create_chat_model()`](src/master_agent.py:81)
   and [`pipelines.base.create_pipeline_model()`](src/pipelines/base.py:96).
   Today `pipelines` imports `master_agent` (a layering inversion) and provider
   default model names are hard-coded separately from env resolution.
-- [ ] Move the `PROVIDER_ENV` / `MODEL_ENV` tuples and the lazy `model` property
+- [x] Move the `PROVIDER_ENV` / `MODEL_ENV` tuples and the lazy `model` property
   out of each pipeline into a shared base class (`BasePipeline`) or injected
   `ModelFactory`. The same resolution logic is repeated in
   [`task_groomer.py`](src/pipelines/task_groomer.py:64), [`repo_ingestion.py`](src/pipelines/repo_ingestion.py:64),
@@ -106,16 +106,32 @@ Opportunities identified while implementing the stubs against
 
 ## 7. Telemetry / logging (SRP)
 
-- [ ] Split [`logger/logger.py`](src/logger/logger.py:254) into single-purpose
+- [x] Split [`logger/logger.py`](src/logger/logger.py:254) into single-purpose
   components: `Tracer` (OTel), `LokiSink`, `FileSink`, `TokenUsage`, and a thin
   `TelemetryLogger` facade. The current `TelemetryLogger` mixes OTel setup, Loki
   HTTP pushing, file rotation, and token extraction.
-- [ ] Remove the module-global singleton (`get_telemetry`/`set_telemetry`) in
+  - Implemented in [`logger/tracer.py`](src/logger/tracer.py:1),
+    [`logger/sinks.py`](src/logger/sinks.py:1),
+    [`logger/tokens.py`](src/logger/tokens.py:1), and
+    [`logger/telemetry.py`](src/logger/telemetry.py:1); `logger/logger.py` is now
+    a thin re-export shim.
+- [x] Remove the module-global singleton (`get_telemetry`/`set_telemetry`) in
   favor of injecting `TelemetryLogger` into pipelines/agents. The new pipelines
   currently emit no telemetry at all despite the SPEC telemetry requirements.
-- [ ] Replace file-based log rendering with structured Loki stream records including
+  - `TelemetryLogger` is injected into every pipeline (`task_groomer`,
+    `repo_ingestion`, `worker_agent`, `review_agent`), the main agents
+    (`MasterAgent`, `OrchestratorAgent`), and the generic role runner
+    (`exec_agent.run_role`). `ModelBacked._set_telemetry` transparently wraps
+    resolved models so every LLM request is captured with token usage, and
+    `run_pipeline_cli` logs `pipeline_start`/`pipeline_complete` records.
+- [x] Replace file-based log rendering with structured Loki stream records including
   the `agent` label required by the SPEC (currently only an `app`/`component`
   label is sent).
+  - `LokiSink` emits JSON bodies with `app`, `component`, `agent`,
+    `service_name`, and `project` labels; every LLM request is recorded as an
+    `llm_request` event including `input_tokens`, `output_tokens`,
+    `total_tokens`, `cached_tokens`, `model`, `duration_ms`, and truncated
+    prompt/response text for cost validation.
 
 ## 8. Orchestrator execution flow (SRP / DI)
 
@@ -139,3 +155,31 @@ Opportunities identified while implementing the stubs against
   [`tests/test_master_agent.py`](tests/test_master_agent.py:20), and
   [`tests/test_orchestrator_agent.py`](tests/test_orchestrator_agent.py:25))
   into `tests/conftest.py`.
+
+## 10. Logging / telemetry fixtures cleanup
+
+- [ ] Tests currently emit telemetry into the real Loki instance because
+  [`resolve_telemetry()`](src/pipelines/base.py:58) defaults to building a live
+  `LokiSink` when none is injected. Test runs and ad-hoc CLI invocations have
+  polluted Loki with `agent="test pipeline"` and `project` values like
+  `proj-1`, `shared`, and `demo` (see the `agent`/`project` label values).
+  Make tests inject a no-op or in-memory `RecordingSink` telemetry fixture
+  (for example via `tests/conftest.py`) and ensure default telemetry is disabled
+  unless a sink is explicitly configured.
+- [ ] Add a shared telemetry test fixture in `tests/conftest.py` so tests can
+  capture records without touching Loki (currently the `RecordingSink` double
+  is defined inside [`tests/test_telemetry.py`](tests/test_telemetry.py:22) and
+  the pipeline tests rely on the implicit live default).
+- [ ] Clean up the telemetry pollution already written to Loki from local test
+  runs (labels `agent="test pipeline"` and non-production `project` values), or
+  namespace test telemetry under a dedicated `env="test"` label so it can be
+  filtered out in Grafana.
+- [ ] Review telemetry fixture lifecycle: ensure `TelemetryLogger`/sink objects
+  are injected per run (no leakage between tests) and that OTel tracing setup
+  does not initialize a global provider during unit tests.
+- [ ] Decide and document the production default for telemetry sinks in
+  [`docs/SPEC.md`](docs/SPEC.md:240) (live Loki vs. opt-in vs. no-op in tests)
+  and cover that default with a test.
+
+## 11.  Safety
+- [] we should have a structured store for projects.  containing their

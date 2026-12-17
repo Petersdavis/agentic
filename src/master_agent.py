@@ -15,10 +15,11 @@ receive an explicit error message instead of crashing the conversation.
 
 from __future__ import annotations
 
+import contextlib
 import sys
 import threading
 from pathlib import Path
-from typing import Any, List, Optional, Sequence
+from typing import Any, Iterator, List, Optional, Sequence
 
 _SRC_DIR = Path(__file__).resolve().parent
 if str(_SRC_DIR) not in sys.path:
@@ -37,7 +38,6 @@ from langgraph.graph import END, START, MessagesState, StateGraph  # noqa: E402
 
 from model_factory import (  # noqa: E402
     MASTER_MODEL_CONFIG,
-    ModelConfig,
     ModelFactory,
     default_model_name,
 )
@@ -51,6 +51,12 @@ DEFAULT_SYSTEM_PROMPT = (
     "software factory. Keep answers concise, keep active context minimal, "
     "and delegate work to downstream agents whenever possible."
 )
+
+
+@contextlib.contextmanager
+def _null_context() -> Iterator[None]:
+    """No-op context manager used when telemetry is not injected."""
+    yield None
 
 
 class MasterState(MessagesState):
@@ -134,19 +140,23 @@ class MasterAgent:
         self,
         *,
         model: Optional[Any] = None,
+        model_factory: Optional[ModelFactory] = None,
         tools: Optional[Sequence[BaseTool]] = None,
         system_prompt: Optional[str] = None,
         checkpointer: Optional[Any] = None,
         thread_id: str = DEFAULT_THREAD_ID,
         recursion_limit: int = DEFAULT_RECURSION_LIMIT,
+        telemetry: Optional[Any] = None,
     ) -> None:
         self._model = model
+        self._model_factory = model_factory or MASTER_MODEL_FACTORY
         self._tools: List[BaseTool] = list(tools) if tools is not None else default_tools()
         self._tool_map = {tool.name: tool for tool in self._tools}
         self._system_prompt = system_prompt or load_role_prompt()
         self._checkpointer = checkpointer or MemorySaver()
         self._thread_id = thread_id
         self._recursion_limit = recursion_limit
+        self._telemetry = telemetry
         self._app: Optional[Any] = None
         self._lock = threading.Lock()
 
@@ -160,7 +170,13 @@ class MasterAgent:
         messages.extend(history)
 
         model = self._resolved_model
-        response = model.invoke(messages)
+        span = (
+            self._telemetry.span("master.turn", agent="master")
+            if self._telemetry is not None
+            else _null_context()
+        )
+        with span:
+            response = model.invoke(messages)
         return {"messages": [response]}
 
     def _tool_node(self, state: MasterState) -> dict:
@@ -192,6 +208,14 @@ class MasterAgent:
             except Exception as exc:  # noqa: BLE001 - surface tool errors to the model
                 result = f"Tool '{name}' failed: {exc}"
 
+            if self._telemetry is not None:
+                self._telemetry.log(
+                    "tool_call",
+                    agent="master",
+                    tool=name,
+                    args=args,
+                    result=str(result)[:1000],
+                )
             results.append(
                 ToolMessage(content=str(result), tool_call_id=call_id, name=name)
             )
@@ -227,6 +251,8 @@ class MasterAgent:
                 model = self._model or create_chat_model(factory=self._model_factory)
                 if self._tools:
                     model = model.bind_tools(self._tools)
+                if self._telemetry is not None:
+                    model = self._telemetry.wrap_model(model, agent="master")
                 self._app = self._build_graph(model)
             return self._app
 
@@ -244,11 +270,26 @@ class MasterAgent:
             "configurable": {"thread_id": thread_id or self._thread_id},
             "recursion_limit": self._recursion_limit,
         }
+        if self._telemetry is not None:
+            self._telemetry.log(
+                "agent_turn",
+                agent="master",
+                thread_id=thread_id or self._thread_id,
+                prompt=prompt[:1000],
+            )
         result = app.invoke(
             {"messages": [HumanMessage(content=prompt)]},
             config=config,
         )
-        return self._extract_reply(result.get("messages", []))
+        reply = self._extract_reply(result.get("messages", []))
+        if self._telemetry is not None:
+            self._telemetry.log(
+                "agent_reply",
+                agent="master",
+                thread_id=thread_id or self._thread_id,
+                reply=reply[:1000],
+            )
+        return reply
 
     def chat(self, prompt: str) -> str:
         """CLI-compatible alias for :meth:`send`."""

@@ -48,14 +48,18 @@ if str(_SRC_DIR) not in sys.path:
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
+from model_factory import (  # noqa: E402
+    ORCHESTRATOR_AGENT_MODEL_CONFIG,
+    TASK_MANAGER_MODEL_CONFIG,
+    ModelBacked,
+    ModelFactory,
+)
 from pipelines.base import (  # noqa: E402
-    create_pipeline_model,
     ensure_list,
     error_result,
     load_role_prompt,
     message_text,
     parse_json_response,
-    resolve_model_settings,
 )
 
 ORCHESTRATOR_DESCRIPTION = (
@@ -64,24 +68,13 @@ ORCHESTRATOR_DESCRIPTION = (
 ORCHESTRATOR_ROLE_FILE = "orchestrator.agents.md"
 TASK_MANAGER_ROLE_FILE = "task_manager.agents.md"
 
-ORCHESTRATOR_PROVIDER_ENV = (
-    "ORCHESTRATOR_AGENT_PROVIDER",
-    "ROLE_ORCHESTRATOR_PROVIDER",
-)
-ORCHESTRATOR_MODEL_ENV = (
-    "ORCHESTRATOR_AGENT_MODEL",
-    "ROLE_ORCHESTRATOR_MODEL",
-)
-TASK_MANAGER_PROVIDER_ENV = (
-    "ORCHESTRATOR_TASK_MANAGER_PROVIDER",
-    "ROLE_TASK_MANAGER_PROVIDER",
-    "ROLE_ORCHESTRATOR_PROVIDER",
-)
-TASK_MANAGER_MODEL_ENV = (
-    "ORCHESTRATOR_TASK_MANAGER_MODEL",
-    "ROLE_TASK_MANAGER_MODEL",
-    "ROLE_ORCHESTRATOR_MODEL",
-)
+ORCHESTRATOR_MODEL_FACTORY = ModelFactory(ORCHESTRATOR_AGENT_MODEL_CONFIG)
+TASK_MANAGER_MODEL_FACTORY = ModelFactory(TASK_MANAGER_MODEL_CONFIG)
+
+ORCHESTRATOR_PROVIDER_ENV = ORCHESTRATOR_AGENT_MODEL_CONFIG.provider_env
+ORCHESTRATOR_MODEL_ENV = ORCHESTRATOR_AGENT_MODEL_CONFIG.model_env
+TASK_MANAGER_PROVIDER_ENV = TASK_MANAGER_MODEL_CONFIG.provider_env
+TASK_MANAGER_MODEL_ENV = TASK_MANAGER_MODEL_CONFIG.model_env
 
 DEFAULT_MAX_ITERATIONS = 10
 _HISTORY_CHAR_LIMIT = 8000
@@ -185,52 +178,37 @@ def parse_pending_tasks(text: str) -> List[dict]:
 # ----------------------------------------------------------------------
 
 
-class OrchestratorAgent:
+class OrchestratorAgent(ModelBacked):
     """Deterministic LangGraph loop over pending project tasks."""
+
+    DEFAULT_MODEL_FACTORY = ORCHESTRATOR_MODEL_FACTORY
 
     def __init__(
         self,
         model: Optional[Any] = None,
         *,
         task_manager_model: Optional[Any] = None,
+        model_factory: Optional[ModelFactory] = None,
+        task_manager_model_factory: Optional[ModelFactory] = None,
         pending_tasks_provider: Optional[PendingTasksProvider] = None,
         on_output: Optional[OutputCallback] = None,
+        telemetry: Optional[Any] = None,
     ) -> None:
-        self._model = model
+        self._set_model(model, model_factory)
+        self._set_telemetry(telemetry, agent="orchestrator")
         self._task_manager_model = task_manager_model
+        self._task_manager_model_factory = (
+            task_manager_model_factory or TASK_MANAGER_MODEL_FACTORY
+        )
         self._pending_tasks_provider = pending_tasks_provider
         self._on_output = on_output
         self._app: Optional[Any] = None
 
     @property
-    def model(self) -> Any:
-        if self._model is None:
-            provider, model_name = resolve_model_settings(
-                provider_env=ORCHESTRATOR_PROVIDER_ENV,
-                model_env=ORCHESTRATOR_MODEL_ENV,
-            )
-            self._model = create_pipeline_model(
-                provider=provider,
-                model=model_name,
-                provider_env=ORCHESTRATOR_PROVIDER_ENV,
-                model_env=ORCHESTRATOR_MODEL_ENV,
-            )
-        return self._model
-
-    @property
     def task_manager_model(self) -> Any:
-        if self._task_manager_model is None:
-            provider, model_name = resolve_model_settings(
-                provider_env=TASK_MANAGER_PROVIDER_ENV,
-                model_env=TASK_MANAGER_MODEL_ENV,
-            )
-            self._task_manager_model = create_pipeline_model(
-                provider=provider,
-                model=model_name,
-                provider_env=TASK_MANAGER_PROVIDER_ENV,
-                model_env=TASK_MANAGER_MODEL_ENV,
-            )
-        return self._task_manager_model
+        return self._resolve_model(
+            "_task_manager_model", self._task_manager_model_factory
+        )
 
     def _emit(self, text: str) -> None:
         if self._on_output is None or not text:
@@ -240,8 +218,14 @@ class OrchestratorAgent:
         except Exception:  # noqa: BLE001 - streaming must not break the graph
             pass
 
-    @staticmethod
-    def _invoke(model: Any, system_prompt: str, user_prompt: str) -> str:
+    def _invoke(
+        self,
+        model: Any,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        stage: str = "orchestrate",
+    ) -> str:
         response = model.invoke(
             [
                 SystemMessage(content=system_prompt),
@@ -249,6 +233,12 @@ class OrchestratorAgent:
             ]
         )
         return message_text(response)
+
+    def _telemetry_log(self, event: str, **fields: Any) -> None:
+        telemetry = getattr(self, "_telemetry", None)
+        if telemetry is None:
+            return
+        telemetry.log(event, agent="orchestrator", **fields)
 
     def _fetch_pending_tasks(self, project: str) -> List[dict]:
         if self._pending_tasks_provider is not None:
@@ -264,6 +254,7 @@ class OrchestratorAgent:
             self.task_manager_model,
             load_role_prompt(TASK_MANAGER_ROLE_FILE),
             build_fetch_prompt(project),
+            stage="fetch_tasks",
         )
         return parse_pending_tasks(text)
 
@@ -292,6 +283,13 @@ class OrchestratorAgent:
         pending = list(state.get("pending_tasks") or [])
         iteration = int(state.get("iteration") or 0)
         outputs = list(state.get("outputs") or [])
+        self._telemetry_log(
+            "stage_start",
+            stage="orchestrate",
+            project=project,
+            iteration=iteration + 1,
+            pending_count=len(pending),
+        )
         self._emit(f"[orchestrate] iteration={iteration + 1} tasks={len(pending)}")
         try:
             text = self._invoke(
@@ -304,6 +302,7 @@ class OrchestratorAgent:
                     iteration,
                     outputs,
                 ),
+                stage="orchestrate",
             )
         except Exception as exc:  # noqa: BLE001 - report through output contract
             self._emit(f"[orchestrate] error={exc}")
@@ -368,6 +367,12 @@ class OrchestratorAgent:
         *,
         max_iterations: int = DEFAULT_MAX_ITERATIONS,
     ) -> Dict[str, Any]:
+        self._telemetry_project = project
+        self._telemetry_log(
+            "agent_start",
+            project=project,
+            max_iterations=int(max_iterations),
+        )
         state = self.app.invoke(
             {
                 "project": project,
@@ -438,16 +443,22 @@ def run_orchestrator(
     *,
     model: Optional[Any] = None,
     task_manager_model: Optional[Any] = None,
+    model_factory: Optional[ModelFactory] = None,
+    task_manager_model_factory: Optional[ModelFactory] = None,
     pending_tasks_provider: Optional[PendingTasksProvider] = None,
     max_iterations: int = DEFAULT_MAX_ITERATIONS,
     on_output: Optional[OutputCallback] = None,
+    telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the orchestrator loop and return the output contract dict."""
     agent = OrchestratorAgent(
         model=model,
         task_manager_model=task_manager_model,
+        model_factory=model_factory,
+        task_manager_model_factory=task_manager_model_factory,
         pending_tasks_provider=pending_tasks_provider,
         on_output=on_output,
+        telemetry=telemetry,
     )
     return agent.run(prompt, project, max_iterations=max_iterations)
 
@@ -460,6 +471,7 @@ def main(
     model: Optional[Any] = None,
     task_manager_model: Optional[Any] = None,
     pending_tasks_provider: Optional[PendingTasksProvider] = None,
+    telemetry: Optional[Any] = None,
 ) -> int:
     """CLI entrypoint. Streams orchestrator progress to stdout."""
     parser = argparse.ArgumentParser(description=ORCHESTRATOR_DESCRIPTION)
@@ -476,6 +488,12 @@ def main(
     stdout = stdout if stdout is not None else sys.stdout
     prompt = stdin.read().strip()
 
+    resolved_telemetry = telemetry
+    if resolved_telemetry is None:
+        from pipelines.base import resolve_telemetry
+
+        resolved_telemetry = resolve_telemetry()
+
     def emit(text: str) -> None:
         if not text:
             return
@@ -491,11 +509,23 @@ def main(
             pending_tasks_provider=pending_tasks_provider,
             max_iterations=args.max_iterations,
             on_output=emit,
+            telemetry=resolved_telemetry,
         )
     except Exception as exc:  # noqa: BLE001 - surface as an error line
+        resolved_telemetry.log(
+            "agent_error", agent="orchestrator", project=args.project, level="error", error=str(exc)
+        )
         emit(f"[orchestrator] error: {exc}")
         return 1
 
+    resolved_telemetry.log(
+        "agent_complete",
+        agent="orchestrator",
+        project=args.project,
+        level="info" if result.get("ok") else "error",
+        ok=bool(result.get("ok")),
+        summary=result.get("summary"),
+    )
     if result.get("ok"):
         emit(f"[orchestrator] {result.get('summary')}")
         return 0

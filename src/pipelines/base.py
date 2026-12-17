@@ -24,8 +24,8 @@ and call :func:`run_pipeline_cli` from their ``main()``.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -35,16 +35,44 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from logger.telemetry import (  # noqa: E402
+    TelemetryLogger,
+    build_telemetry,
+)
+from model_factory import (  # noqa: E402  (re-exported for compatibility)
+    DEFAULT_MODEL_ENV,
+    DEFAULT_PROVIDER_ENV,
+    ModelConfig,
+    ModelFactory,
+    resolve_model_settings,
+    resolve_setting,
+)
+
 ROLES_DIR = _SRC_DIR / "roles"
 
-DEFAULT_PROVIDER_ENV: tuple[str, ...] = (
-    "ROLE_PLANNER_PROVIDER",
-    "ROLE_ORCHESTRATOR_PROVIDER",
-)
-DEFAULT_MODEL_ENV: tuple[str, ...] = (
-    "ROLE_PLANNER_MODEL",
-    "ROLE_ORCHESTRATOR_MODEL",
-)
+
+def default_telemetry_logs_dir() -> Path:
+    """Return the default local fallback telemetry directory."""
+    return _SRC_DIR.parent / "docker" / "observability" / "logs"
+
+
+def resolve_telemetry(
+    telemetry: Optional[TelemetryLogger] = None,
+    *,
+    disabled: bool = False,
+) -> TelemetryLogger:
+    """Return the injected telemetry facade or build a default one.
+
+    ``disabled`` short-circuits telemetry so CLI calls can opt out with no
+    side effects. Injection is preferred; this factory is only the safety net
+    for entrypoints that do not supply one.
+    """
+    if telemetry is not None:
+        return telemetry
+    return build_telemetry(
+        logs_dir=default_telemetry_logs_dir(),
+        enabled=not disabled,
+    )
 
 PipelineRunner = Callable[..., Dict[str, Any]]
 
@@ -65,32 +93,8 @@ def load_role_prompt(filename: str) -> str:
 # ----------------------------------------------------------------------
 # Model resolution
 # ----------------------------------------------------------------------
-
-
-def resolve_setting(
-    env_keys: Sequence[str], default: Optional[str] = None
-) -> Optional[str]:
-    """Return the first non-empty environment value for ``env_keys``."""
-    for key in env_keys:
-        value = os.getenv(key)
-        if value is not None and value.strip():
-            return value.strip()
-    return default
-
-
-def resolve_model_settings(
-    provider: Optional[str] = None,
-    model: Optional[str] = None,
-    *,
-    provider_env: Sequence[str] = DEFAULT_PROVIDER_ENV,
-    model_env: Sequence[str] = DEFAULT_MODEL_ENV,
-) -> tuple[str, Optional[str]]:
-    """Resolve the provider and optional model name for a pipeline run."""
-    resolved_provider = (
-        provider or resolve_setting(provider_env) or "openai"
-    ).strip().lower()
-    resolved_model = (model or resolve_setting(model_env) or "").strip() or None
-    return resolved_provider, resolved_model
+# ``resolve_setting``, ``resolve_model_settings``, ``DEFAULT_PROVIDER_ENV`` and
+# ``DEFAULT_MODEL_ENV`` are re-exported from :mod:`model_factory`.
 
 
 def create_pipeline_model(
@@ -99,17 +103,13 @@ def create_pipeline_model(
     model: Optional[str] = None,
     provider_env: Sequence[str] = DEFAULT_PROVIDER_ENV,
     model_env: Sequence[str] = DEFAULT_MODEL_ENV,
+    factory: Optional[ModelFactory] = None,
 ) -> Any:
     """Create the chat model for a pipeline from args or environment settings."""
-    from master_agent import create_chat_model
-
-    resolved_provider, resolved_model = resolve_model_settings(
-        provider,
-        model,
-        provider_env=provider_env,
-        model_env=model_env,
+    resolved_factory = factory or ModelFactory(
+        ModelConfig(provider_env=tuple(provider_env), model_env=tuple(model_env))
     )
-    return create_chat_model(provider=resolved_provider, model=resolved_model)
+    return resolved_factory.create(provider=provider, model=model)
 
 
 # ----------------------------------------------------------------------
@@ -223,9 +223,18 @@ def error_result(error: str, results: Optional[List[Any]] = None) -> Dict[str, A
     return {"ok": False, "error": error, "results": results or []}
 
 
-def write_output(payload: Dict[str, Any], stream: Any) -> None:
-    """Write a pipeline payload as formatted JSON to ``stream``."""
-    json.dump(payload, stream, indent=2, default=str)
+def write_output(
+    payload: Dict[str, Any], stream: Any, *, compact: bool = False
+) -> None:
+    """Write a pipeline payload as JSON to ``stream``.
+
+    ``compact`` emits a single-line JSON object (useful for NDJSON-style
+    streaming output); otherwise the payload is pretty-printed.
+    """
+    if compact:
+        json.dump(payload, stream, separators=(",", ":"), default=str)
+    else:
+        json.dump(payload, stream, indent=2, default=str)
     stream.write("\n")
     stream.flush()
 
@@ -266,42 +275,145 @@ def run_pipeline_cli(
     model: Optional[Any] = None,
     provider_env: Sequence[str] = DEFAULT_PROVIDER_ENV,
     model_env: Sequence[str] = DEFAULT_MODEL_ENV,
+    model_config: Optional[ModelConfig] = None,
+    configure_parser: Optional[Callable[[argparse.ArgumentParser], None]] = None,
+    resolve_runner_kwargs: Optional[
+        Callable[[argparse.Namespace], Dict[str, Any]]
+    ] = None,
+    compact_output: Optional[Callable[[argparse.Namespace], bool]] = None,
+    require_prompt: Optional[Callable[[argparse.Namespace], bool]] = None,
+    telemetry: Optional[TelemetryLogger] = None,
+    agent: Optional[str] = None,
 ) -> int:
     """Generic pipeline CLI loop shared by all MCP layer 1 pipelines.
 
     Parses the shared flags, reads the prompt from stdin, calls
     ``runner(prompt, project, model=...)``, writes the JSON contract to stdout,
     and returns a process exit code.
+
+    Pipelines with extra flags may supply ``configure_parser`` to add arguments
+    to the shared parser, ``resolve_runner_kwargs`` to turn parsed flags into
+    extra runner keyword arguments, ``compact_output`` to emit single-line
+    JSON contracts (for NDJSON-style output), and ``require_prompt`` to decide
+    from parsed args whether a non-empty stdin prompt is mandatory. When the
+    prompt is not required and stdin is an interactive terminal, stdin is not
+    read so the CLI does not block.
     """
-    args = build_base_parser(description).parse_args(
-        list(argv) if argv is not None else None
-    )
+    parser = build_base_parser(description)
+    if configure_parser is not None:
+        configure_parser(parser)
+    args = parser.parse_args(list(argv) if argv is not None else None)
     stdin = stdin if stdin is not None else sys.stdin
     stdout = stdout if stdout is not None else sys.stdout
+    compact = bool(compact_output(args)) if compact_output is not None else False
 
-    prompt = stdin.read().strip()
-    if not prompt:
-        write_output(error_result("no prompt provided on stdin"), stdout)
+    needs_prompt = bool(require_prompt(args)) if require_prompt is not None else True
+    if needs_prompt:
+        prompt = stdin.read().strip()
+    else:
+        try:
+            interactive = bool(stdin.isatty())
+        except Exception:  # noqa: BLE001 - stdin may not expose isatty
+            interactive = False
+        prompt = "" if interactive else stdin.read().strip()
+
+    if needs_prompt and not prompt:
+        write_output(
+            error_result("no prompt provided on stdin"), stdout, compact=compact
+        )
         return 1
 
     resolved_model = model
     if resolved_model is None and (args.provider or args.model):
-        resolved_model = create_pipeline_model(
+        config = model_config or ModelConfig(
+            provider_env=tuple(provider_env),
+            model_env=tuple(model_env),
+        )
+        resolved_model = ModelFactory(config).create(
             provider=args.provider,
             model=args.model,
-            provider_env=provider_env,
-            model_env=model_env,
         )
 
+    resolved_telemetry = resolve_telemetry(telemetry)
+    resolved_agent = agent or description.split(":", 1)[0].strip() or "pipeline"
+    extra_kwargs = (
+        resolve_runner_kwargs(args) if resolve_runner_kwargs is not None else {}
+    )
+
+    resolved_telemetry.log(
+        "pipeline_start",
+        agent=resolved_agent,
+        project=args.project,
+        description=description,
+        model=getattr(resolved_model, "model_name", None),
+        prompt=prompt[:1000],
+    )
+    import time as _time
+
+    started = _time.perf_counter()
+    runner_kwargs: Dict[str, Any] = {"model": resolved_model, **extra_kwargs}
+    if _accepts_kwarg(runner, "telemetry"):
+        runner_kwargs["telemetry"] = resolved_telemetry
     try:
-        result = runner(prompt, args.project, model=resolved_model)
+        result = runner(prompt, args.project, **runner_kwargs)
     except Exception as exc:  # noqa: BLE001 - guarantee the output contract
-        write_output(error_result(str(exc)), stdout)
+        resolved_telemetry.log(
+            "pipeline_error",
+            agent=resolved_agent,
+            project=args.project,
+            level="error",
+            error=str(exc),
+            duration_ms=(_time.perf_counter() - started) * 1000,
+        )
+        write_output(error_result(str(exc)), stdout, compact=compact)
         return 1
+
+    duration_ms = (_time.perf_counter() - started) * 1000
+    ok = isinstance(result, dict) and bool(result.get("ok"))
+    resolved_telemetry.log(
+        "pipeline_complete",
+        agent=resolved_agent,
+        project=args.project,
+        level="info" if ok else "error",
+        ok=ok,
+        duration_ms=duration_ms,
+        result_summary=_pipeline_result_summary(result),
+    )
 
     if not isinstance(result, dict):
-        write_output(error_result("pipeline returned a non-object result"), stdout)
+        write_output(
+            error_result("pipeline returned a non-object result"),
+            stdout,
+            compact=compact,
+        )
         return 1
 
-    write_output(result, stdout)
+    write_output(result, stdout, compact=compact)
     return 0 if result.get("ok") else 1
+
+
+def _accepts_kwarg(func: Callable[..., Any], name: str) -> bool:
+    """Return True when ``func`` accepts keyword argument ``name``."""
+    try:
+        signature = inspect.signature(func)
+    except (TypeError, ValueError):
+        return False
+    for parameter in signature.parameters.values():
+        if parameter.name == name:
+            return True
+        if parameter.kind == inspect.Parameter.VAR_KEYWORD:
+            return True
+    return False
+
+
+def _pipeline_result_summary(result: Any) -> Optional[str]:
+    if not isinstance(result, dict):
+        return None
+    if result.get("error"):
+        return str(result["error"])[:500]
+    if result.get("summary"):
+        return str(result["summary"])[:500]
+    count = result.get("count")
+    if count is not None:
+        return f"count={count}"
+    return None

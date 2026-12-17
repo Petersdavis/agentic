@@ -2,7 +2,7 @@
 
 FROM python:3.11-slim
 
-ARG MODEL_ID=Alibaba-NLP/gte-gwen-0.6b
+ARG MODEL_ID=Qwen/Qwen3-Embedding-0.6B
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -38,11 +38,8 @@ RUN mkdir -p /opt/vector-model /opt/hf
 
 COPY docker/helpers/vector_encoding.server.py /app/server.py
 
-RUN python - <<'PY'
-from server import ensure_model_available
-
-ensure_model_available()
-PY
+# The embedding model is NOT downloaded at build time. Mount a pre-downloaded
+# directory at /opt/vector-model (see README: Download the embedding model).
 
 EXPOSE 8080
 

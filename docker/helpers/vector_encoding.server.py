@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from transformers import AutoModel, AutoTokenizer
 
 
-MODEL_ID = os.getenv("VECTOR_MODEL_ID", "Alibaba-NLP/gte-gwen-0.6b")
+MODEL_ID = os.getenv("VECTOR_MODEL_ID", "Qwen/Qwen3-Embedding-0.6B")
 MODEL_DIR = Path(os.getenv("VECTOR_MODEL_DIR", "/opt/vector-model"))
 MAX_LENGTH = int(os.getenv("VECTOR_MAX_LENGTH", "2048"))
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -47,13 +47,26 @@ def mean_pool(last_hidden_state: torch.Tensor, attention_mask: torch.Tensor) -> 
 
 
 def ensure_model_available() -> Path:
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    if not (MODEL_DIR / "config.json").exists():
-        snapshot_download(
-            repo_id=MODEL_ID,
-            local_dir=str(MODEL_DIR),
-            local_dir_use_symlinks=False,
+    """Ensure model files exist; the directory is expected to be pre-populated.
+
+    The model is downloaded on the host (or into a mounted volume) rather than
+    at container build time. See the repository README for the download command.
+    """
+    if (MODEL_DIR / "config.json").exists():
+        return MODEL_DIR
+    if os.getenv("VECTOR_ALLOW_DOWNLOAD", "").strip().lower() not in {"1", "true", "yes"}:
+        raise RuntimeError(
+            f"Embedding model files not found in {MODEL_DIR}. "
+            "Download the model on the host and mount it into the container "
+            "(see README: Download the embedding model), or set "
+            "VECTOR_ALLOW_DOWNLOAD=1 to allow an in-container download."
         )
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    snapshot_download(
+        repo_id=MODEL_ID,
+        local_dir=str(MODEL_DIR),
+        local_dir_use_symlinks=False,
+    )
     return MODEL_DIR
 
 

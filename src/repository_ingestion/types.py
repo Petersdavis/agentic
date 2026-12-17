@@ -26,14 +26,19 @@ class FileMemoryChunk:
     """Import handles / dependency specifiers referenced by the file."""
 
     api: List[Dict[str, Any]] = field(default_factory=list)
-    """Public API entries exposed by the file."""
+    """Deterministic API hints extracted from the file.
+
+    Each entry has ``name``, ``kind``, and ``description`` keys.
+    """
 
     description: str = ""
-    """One-line description of the file's purpose."""
+    """Deterministic one-line summary mapped to the SQLite ``summary`` column."""
 
     language: str = "text"
     tags: List[str] = field(default_factory=list)
     content: str = ""
+    """Verbatim summarizer reply, or deterministic fallback content."""
+
     metadata: Dict[str, Any] = field(default_factory=dict)
     source: str = "llm"
 

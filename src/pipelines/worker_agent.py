@@ -45,13 +45,16 @@ if str(_SRC_DIR) not in sys.path:
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
+from model_factory import (  # noqa: E402
+    WORKER_AGENT_MODEL_CONFIG,
+    ModelBacked,
+    ModelFactory,
+)
 from pipelines.base import (  # noqa: E402
-    create_pipeline_model,
     error_result,
     load_role_prompt,
     message_text,
     parse_json_response,
-    resolve_model_settings,
     run_pipeline_cli,
 )
 from pipelines.inputs import (  # noqa: E402
@@ -63,8 +66,10 @@ from pipelines.inputs import (  # noqa: E402
 
 PIPELINE_NAME = "worker_agent"
 PIPELINE_DESCRIPTION = "Worker agent pipeline: execute a task inside a workspace"
-PROVIDER_ENV = ("WORKER_AGENT_PROVIDER", "ROLE_CODER_PROVIDER")
-MODEL_ENV = ("WORKER_AGENT_MODEL", "ROLE_CODER_MODEL")
+PIPELINE_MODEL_CONFIG = WORKER_AGENT_MODEL_CONFIG
+PIPELINE_MODEL_FACTORY = ModelFactory(WORKER_AGENT_MODEL_CONFIG)
+PROVIDER_ENV = PIPELINE_MODEL_CONFIG.provider_env
+MODEL_ENV = PIPELINE_MODEL_CONFIG.model_env
 ROLE_FILE = "worker.agents.md"
 
 #: Optional callable executing a tool/command request: (command, workspace) -> str
@@ -116,32 +121,23 @@ def build_worker_prompt(state: WorkerState) -> str:
     return "\n\n".join(parts)
 
 
-class WorkerAgent:
+class WorkerAgent(ModelBacked):
     """LangGraph pipeline executing a task inside a workspace and container."""
+
+    DEFAULT_MODEL_FACTORY = PIPELINE_MODEL_FACTORY
 
     def __init__(
         self,
         *,
         model: Optional[Any] = None,
+        model_factory: Optional[ModelFactory] = None,
         executor: Optional[Executor] = None,
+        telemetry: Optional[Any] = None,
     ) -> None:
-        self._model = model
+        self._set_model(model, model_factory)
+        self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream="worker")
         self._executor = executor
         self._app: Optional[Any] = None
-
-    @property
-    def model(self) -> Any:
-        if self._model is None:
-            provider, model_name = resolve_model_settings(
-                provider_env=PROVIDER_ENV, model_env=MODEL_ENV
-            )
-            self._model = create_pipeline_model(
-                provider=provider,
-                model=model_name,
-                provider_env=PROVIDER_ENV,
-                model_env=MODEL_ENV,
-            )
-        return self._model
 
     # -- graph nodes -----------------------------------------------------
 
@@ -175,6 +171,11 @@ class WorkerAgent:
         if state.get("errors"):
             return {}
         try:
+            self._telemetry_log(
+                "stage_start",
+                stage="execute",
+                project=str(state.get("project") or ""),
+            )
             system_prompt = load_role_prompt(ROLE_FILE)
             user_prompt = build_worker_prompt(state)
             response = self.model.invoke(
@@ -250,7 +251,14 @@ class WorkerAgent:
             self._app = self.build_graph()
         return self._app
 
+    def _telemetry_log(self, event: str, **fields: Any) -> None:
+        telemetry = getattr(self, "_telemetry", None)
+        if telemetry is None:
+            return
+        telemetry.log(event, agent=PIPELINE_NAME, stream="worker", **fields)
+
     def run(self, prompt: str, project: str) -> Dict[str, Any]:
+        self._telemetry_project = project
         state = self.app.invoke({"prompt": prompt, "project": project})
         return build_output(state)
 
@@ -277,10 +285,17 @@ def run_pipeline(
     project: str,
     *,
     model: Optional[Any] = None,
+    model_factory: Optional[ModelFactory] = None,
     executor: Optional[Executor] = None,
+    telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the worker agent pipeline and return the output contract dict."""
-    agent = WorkerAgent(model=model, executor=executor)
+    agent = WorkerAgent(
+        model=model,
+        model_factory=model_factory,
+        executor=executor,
+        telemetry=telemetry,
+    )
     return agent.run(prompt, project)
 
 
@@ -290,19 +305,27 @@ def main(
     stdin: Optional[Any] = None,
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
+    telemetry: Optional[Any] = None,
 ) -> int:
-    def _runner(prompt: str, project: str, *, model: Optional[Any] = None) -> Dict[str, Any]:
-        return run_pipeline(prompt, project, model=model)
+    def _runner(
+        prompt: str,
+        project: str,
+        *,
+        model: Optional[Any] = None,
+        telemetry: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        return run_pipeline(prompt, project, model=model, telemetry=telemetry)
 
     return run_pipeline_cli(
         _runner,
         description=PIPELINE_DESCRIPTION,
+        agent=PIPELINE_NAME,
         argv=argv,
         stdin=stdin,
         stdout=stdout,
         model=model,
-        provider_env=PROVIDER_ENV,
-        model_env=MODEL_ENV,
+        model_config=PIPELINE_MODEL_CONFIG,
+        telemetry=telemetry,
     )
 
 

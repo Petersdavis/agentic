@@ -32,23 +32,22 @@ if str(_SRC_DIR) not in sys.path:
 
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 
+from logger.telemetry import TelemetryLogger, build_telemetry  # noqa: E402
+from model_factory import (  # noqa: E402
+    EXEC_AGENT_MODEL_CONFIG,
+    ModelFactory,
+)
 from pipelines.base import (  # noqa: E402
-    create_pipeline_model,
+    default_telemetry_logs_dir,
     load_role_prompt,
     message_text,
-    resolve_model_settings,
 )
 
 ROLES_DIR = _SRC_DIR / "roles"
 
-DEFAULT_PROVIDER_ENV: tuple[str, ...] = (
-    "ROLE_ORCHESTRATOR_PROVIDER",
-    "ROLE_PLANNER_PROVIDER",
-)
-DEFAULT_MODEL_ENV: tuple[str, ...] = (
-    "ROLE_ORCHESTRATOR_MODEL",
-    "ROLE_PLANNER_MODEL",
-)
+EXEC_MODEL_FACTORY = ModelFactory(EXEC_AGENT_MODEL_CONFIG)
+DEFAULT_PROVIDER_ENV = EXEC_AGENT_MODEL_CONFIG.provider_env
+DEFAULT_MODEL_ENV = EXEC_AGENT_MODEL_CONFIG.model_env
 
 
 def resolve_role_path(role: str) -> Path:
@@ -73,30 +72,49 @@ def run_role(
     prompt: str,
     *,
     model: Optional[Any] = None,
+    model_factory: Optional[ModelFactory] = None,
     provider: Optional[str] = None,
     model_name: Optional[str] = None,
+    telemetry: Optional[TelemetryLogger] = None,
 ) -> str:
     """Invoke a role prompt against a chat model and return the reply text."""
-    system_prompt = load_role_prompt_from_path(resolve_role_path(role))
+    role_path = resolve_role_path(role)
+    system_prompt = load_role_prompt_from_path(role_path)
     if model is None:
-        resolved_provider, resolved_model = resolve_model_settings(
-            provider, model_name,
-            provider_env=DEFAULT_PROVIDER_ENV,
-            model_env=DEFAULT_MODEL_ENV,
-        )
-        model = create_pipeline_model(
-            provider=resolved_provider,
-            model=resolved_model,
-            provider_env=DEFAULT_PROVIDER_ENV,
-            model_env=DEFAULT_MODEL_ENV,
-        )
-    response = model.invoke(
-        [
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=prompt),
-        ]
+        factory = model_factory or EXEC_MODEL_FACTORY
+        model = factory.create(provider=provider, model=model_name)
+    resolved_telemetry = telemetry or default_exec_telemetry()
+    agent_label = role_path.name.removesuffix(".agents.md") or "exec_agent"
+    messages = [
+        SystemMessage(content=system_prompt),
+        HumanMessage(content=prompt),
+    ]
+    resolved_telemetry.log(
+        "agent_start",
+        agent=agent_label,
+        role=str(role_path.name),
+        provider=provider,
+        model=model_name,
+        prompt=prompt[:2000],
     )
-    return message_text(response)
+    response = resolved_telemetry.invoke_model(
+        model,
+        messages,
+        agent=agent_label,
+    )
+    reply = message_text(response)
+    resolved_telemetry.log(
+        "agent_complete",
+        agent=agent_label,
+        role=str(role_path.name),
+        reply=reply[:2000],
+    )
+    return reply
+
+
+def default_exec_telemetry() -> TelemetryLogger:
+    """Build the default telemetry facade used when none is injected."""
+    return build_telemetry(logs_dir=default_telemetry_logs_dir())
 
 
 def main(
@@ -105,6 +123,7 @@ def main(
     stdin: Optional[Any] = None,
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
+    telemetry: Optional[TelemetryLogger] = None,
 ) -> int:
     """CLI entrypoint for generic role execution."""
     parser = argparse.ArgumentParser(
@@ -134,6 +153,7 @@ def main(
         stdout.flush()
         return 1
 
+    resolved_telemetry = telemetry or default_exec_telemetry()
     try:
         reply = run_role(
             args.role,
@@ -141,8 +161,12 @@ def main(
             model=model,
             provider=args.provider,
             model_name=args.model_name,
+            telemetry=resolved_telemetry,
         )
     except Exception as exc:  # noqa: BLE001 - surface as a plain error line
+        resolved_telemetry.log(
+            "agent_error", agent=str(args.role), level="error", error=str(exc)
+        )
         stdout.write(f"agent execution failed: {exc}\n")
         stdout.flush()
         return 1

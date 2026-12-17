@@ -5,11 +5,16 @@ ingestion. It accepts an injected callable ``model`` (or a LangChain chat
 model) and an optional :class:`storage.memory_store.MemoryStore` so the
 pipeline can control both the LLM and persistence dependencies.
 
+The ``file_summary`` role prompt from ``src/roles/file_summary.agents.md`` is
+always sent first as the system message; the deterministically rendered file
+payload is sent as the user message.
+
 Design notes:
 
 * LLM failures degrade gracefully to deterministic fallback chunks built
   from extractor hints, so ingestion never fails on a missing API key.
-* Binary files and oversized files are skipped before any LLM call.
+* File payloads are prepared deterministically by the pipeline (full contents,
+  metadata-only binary, data-store preview, or indented-block elision).
 * The agent never imports or executes repository code.
 """
 
@@ -18,16 +23,22 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from pipelines.base import load_role_prompt, message_text
 from repository_ingestion.extractors import FileAnalysis, analyze_file
+from embedding_client import (  # noqa: E402
+    EmbeddingCallable,
+    default_embedder,
+)
 from repository_ingestion.file_memory_prompt import (
     build_file_memory_prompt,
     build_folder_memory_prompt,
-    parse_file_memory_response,
-    parse_folder_memory_response,
-    render_chunk_content,
-    render_folder_content,
+    is_binary_bytes,
+    render_fallback_file_content,
+    render_fallback_folder_content,
 )
 from repository_ingestion.scanner import (
     ScanConfig,
@@ -37,8 +48,54 @@ from repository_ingestion.scanner import (
 )
 from repository_ingestion.types import FileMemoryChunk, FolderMemoryChunk
 
-#: Callable accepting a prompt string and returning the model's raw reply.
-ModelCallable = Callable[[str], str]
+#: Role file sent first as the system prompt for file summaries.
+FILE_SUMMARY_ROLE_FILE = "file_summary.agents.md"
+
+
+def _call_model(
+    model: Any,
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    telemetry: Any = None,
+    project: Optional[str] = None,
+    stage: str = "file_memory",
+) -> Optional[str]:
+    """Invoke ``model`` with the role first and the user payload second."""
+    if model is None:
+        return None
+    messages = [
+        SystemMessage(content=system_prompt),
+        HumanMessage(content=user_prompt),
+    ]
+    invoke = getattr(model, "invoke", None)
+    if callable(invoke):
+        try:
+            if telemetry is not None:
+                response = telemetry.invoke_model(
+                    model,
+                    messages,
+                    agent="file_summary",
+                    stream="memory",
+                    project=project,
+                    record_fields={"stage": stage},
+                )
+            else:
+                response = invoke(messages)
+            return message_text(response)
+        except Exception:  # noqa: BLE001 - LLM failure degrades to fallback
+            try:
+                response = invoke(f"{system_prompt}\n\n{user_prompt}")
+                return message_text(response)
+            except Exception:  # noqa: BLE001 - LLM failure degrades to fallback
+                return None
+    if callable(model):
+        try:
+            response = model(f"{system_prompt}\n\n{user_prompt}")
+            return message_text(response)
+        except Exception:  # noqa: BLE001 - LLM failure degrades to fallback
+            return None
+    return None
 
 
 @dataclass
@@ -54,29 +111,6 @@ class FileMemoryBatchResult:
         return len(self.results)
 
 
-def _coerce_model(model: Any) -> Optional[ModelCallable]:
-    """Wrap a LangChain chat model so it behaves like a prompt callable."""
-    if model is None:
-        return None
-    if not callable(model):
-        invoke = getattr(model, "invoke", None)
-        if callable(invoke):
-            def _invoke(prompt: str) -> str:
-                response = invoke(prompt)
-                content = getattr(response, "content", response)
-                return str(content)
-
-            return _invoke
-        return None
-
-    def _call(prompt: str) -> str:
-        response = model(prompt)
-        content = getattr(response, "content", response)
-        return str(content)
-
-    return _call
-
-
 class FileMemoryAgent:
     """Authors and optionally persists semantic file and folder memories."""
 
@@ -89,13 +123,21 @@ class FileMemoryAgent:
         scan_config: Optional[ScanConfig] = None,
         persist_memories: bool = True,
         max_content_chars: int = 8_000,
+        embedder: Optional[EmbeddingCallable] = None,
+        embed_on_persist: bool = True,
+        telemetry: Optional[Any] = None,
     ) -> None:
-        self._model = _coerce_model(model)
+        self._model = model
         self._memory_store = memory_store
         self._project = project
         self._scan_config = scan_config or ScanConfig()
         self._persist = persist_memories
         self._max_content_chars = max_content_chars
+        self._role_prompt: Optional[str] = None
+        self._embedder = embedder
+        self._embed_on_persist = embed_on_persist
+        self._model_name: Optional[str] = None
+        self._telemetry = telemetry
 
     @property
     def project(self) -> str:
@@ -110,6 +152,9 @@ class FileMemoryAgent:
             scan_config=self._scan_config,
             persist_memories=self._persist,
             max_content_chars=self._max_content_chars,
+            embedder=self._embedder,
+            embed_on_persist=self._embed_on_persist,
+            telemetry=self._telemetry,
         )
 
     @property
@@ -118,13 +163,46 @@ class FileMemoryAgent:
 
     # -- model invocation ------------------------------------------------
 
-    def _invoke(self, prompt: str) -> Optional[str]:
-        if self._model is None:
+    @property
+    def role_prompt(self) -> str:
+        """The ``file_summary`` role prompt sent first to the model."""
+        if self._role_prompt is None:
+            try:
+                self._role_prompt = load_role_prompt(FILE_SUMMARY_ROLE_FILE)
+            except OSError:
+                self._role_prompt = ""
+        return self._role_prompt
+
+    def _invoke(self, prompt: str, *, stage: str = "file_memory") -> Optional[str]:
+        return _call_model(
+            self._model,
+            self.role_prompt,
+            prompt,
+            telemetry=self._telemetry,
+            project=self._project,
+            stage=stage,
+        )
+
+    # -- embeddings ------------------------------------------------------
+
+    def _embed(self, text: str) -> Optional[list[float]]:
+        """Best-effort embedding for persisted memory content."""
+        if not self._embed_on_persist:
             return None
+        embedder = self._embedder or default_embedder()
         try:
-            return self._model(prompt)
-        except Exception:  # noqa: BLE001 - LLM failure degrades to fallback
+            vector = embedder(text)
+        except Exception:  # noqa: BLE001 - embeddings must never fail ingestion
             return None
+        if not vector:
+            return None
+        return [float(value) for value in vector]
+
+    def _embedding_kwargs(self, text: str) -> Dict[str, Any]:
+        vector = self._embed(text)
+        if vector is None:
+            return {}
+        return {"embedding": vector}
 
     # -- file memory -----------------------------------------------------
 
@@ -137,8 +215,15 @@ class FileMemoryAgent:
         dependencies: Optional[Sequence[str]] = None,
         api: Optional[Sequence[Dict[str, Any]]] = None,
         fallback_summary: str = "",
+        size_bytes: Optional[int] = None,
+        is_binary: Optional[bool] = None,
     ) -> FileMemoryChunk:
-        """Author a single :class:`FileMemoryChunk` for a file's contents."""
+        """Author a single :class:`FileMemoryChunk` for a file's contents.
+
+        The summarizer reply is stored verbatim in ``chunk.content``. Only
+        SQLite-mapped fields (summary, tags, metadata) are derived
+        deterministically.
+        """
         dependencies = list(dependencies or [])
         api = [dict(item) for item in (api or []) if isinstance(item, dict)]
 
@@ -148,20 +233,23 @@ class FileMemoryAgent:
             language=language,
             dependencies=dependencies,
             api=api,
+            size_bytes=size_bytes,
+            is_binary=is_binary,
             max_content_chars=self._max_content_chars,
         )
-        reply = self._invoke(prompt)
-        if reply is not None:
-            chunk = parse_file_memory_response(
-                reply,
+        reply = self._invoke(prompt, stage="file_memory")
+        if reply is not None and reply.strip():
+            return FileMemoryChunk(
                 path=path,
+                name=path.rsplit("/", 1)[-1] or path,
+                description=fallback_summary or f"{language} file {Path(path).name}",
+                dependencies=dependencies,
+                api=api,
                 language=language,
-                fallback_dependencies=dependencies,
-                fallback_api=api,
-                fallback_summary=fallback_summary,
+                tags=["file-memory", language, path],
+                content=reply,
+                source="llm",
             )
-            if chunk is not None:
-                return chunk
         return self._fallback_file_chunk(
             path,
             language=language,
@@ -189,7 +277,7 @@ class FileMemoryAgent:
             tags=["file-memory", language, path],
             source="fallback",
         )
-        chunk.content = render_chunk_content(chunk)
+        chunk.content = render_fallback_file_content(chunk)
         return chunk
 
     def analyze(self, path: str, text: str, language: str) -> FileAnalysis:
@@ -203,6 +291,8 @@ class FileMemoryAgent:
         *,
         language: str = "text",
         project: Optional[str] = None,
+        size_bytes: Optional[int] = None,
+        is_binary: Optional[bool] = None,
     ) -> FileMemoryChunk:
         """Analyze, author, and persist a file memory in one call."""
         analysis = self._analyze(path, text, language)
@@ -213,6 +303,8 @@ class FileMemoryAgent:
             dependencies=analysis.dependencies,
             api=analysis.api,
             fallback_summary=analysis.summary,
+            size_bytes=size_bytes,
+            is_binary=is_binary,
         )
         self.persist_file_chunk(chunk, project=project)
         return chunk
@@ -229,7 +321,11 @@ class FileMemoryAgent:
         folders: Sequence[str] = (),
         file_count: int = 0,
     ) -> FolderMemoryChunk:
-        """Author a :class:`FolderMemoryChunk` from child memory summaries."""
+        """Author a :class:`FolderMemoryChunk` from child memory summaries.
+
+        The summarizer reply is stored verbatim in ``chunk.content``. Only
+        SQLite-mapped fields (summary, metadata) are derived deterministically.
+        """
         prompt = build_folder_memory_prompt(
             path,
             child_folders=child_folders,
@@ -239,18 +335,18 @@ class FileMemoryAgent:
             f"{path or 'repository root'}: {len(child_files)} file(s), "
             f"{len(child_folders)} subfolder(s)"
         )
-        reply = self._invoke(prompt)
-        if reply is not None:
-            chunk = parse_folder_memory_response(
-                reply,
+        reply = self._invoke(prompt, stage="folder_memory")
+        if reply is not None and reply.strip():
+            return FolderMemoryChunk(
                 path=path,
-                files=files,
-                folders=folders,
+                name=path.rsplit("/", 1)[-1] if path else "repository root",
+                description=fallback,
+                files=list(files),
+                folders=list(folders),
                 file_count=file_count,
-                fallback_summary=fallback,
+                content=reply,
+                source="llm",
             )
-            if chunk is not None:
-                return chunk
         chunk = FolderMemoryChunk(
             path=path,
             name=path.rsplit("/", 1)[-1] if path else "repository root",
@@ -260,7 +356,7 @@ class FileMemoryAgent:
             file_count=file_count,
             source="fallback",
         )
-        chunk.content = render_folder_content(chunk)
+        chunk.content = render_fallback_folder_content(chunk)
         return chunk
 
     # -- persistence -----------------------------------------------------
@@ -275,8 +371,9 @@ class FileMemoryAgent:
         if not self._persist or self._memory_store is None:
             return None
         resolved_project = project or self._project
+        content = chunk.content or render_fallback_file_content(chunk)
         created = self._memory_store.create_memory(
-            chunk.content or render_chunk_content(chunk),
+            content,
             project=resolved_project,
             memory_type="file",
             scope="project",
@@ -300,6 +397,7 @@ class FileMemoryAgent:
             },
             reason=f"Ingested file memory for '{chunk.path}'.",
             actor="repo_ingestion",
+            **self._embedding_kwargs(content),
         )
         return str(created["id"])
 
@@ -313,8 +411,9 @@ class FileMemoryAgent:
         if not self._persist or self._memory_store is None:
             return None
         resolved_project = project or self._project
+        content = chunk.content or render_fallback_folder_content(chunk)
         created = self._memory_store.create_memory(
-            chunk.content or render_folder_content(chunk),
+            content,
             project=resolved_project,
             memory_type="folder",
             scope="project",
@@ -338,6 +437,7 @@ class FileMemoryAgent:
             },
             reason=f"Ingested folder memory for '{chunk.path or 'repository root'}'.",
             actor="repo_ingestion",
+            **self._embedding_kwargs(content),
         )
         return str(created["id"])
 
@@ -354,14 +454,8 @@ class FileMemoryAgent:
             raw = scanned.absolute_path.read_bytes()
         except OSError:
             return None
-        if b"\x00" in raw[:4096]:
-            return None
-        text = raw.decode("utf-8", errors="replace")
-        line_count = text.count("\n") + (
-            1 if text and not text.endswith("\n") else 0
-        )
-        if line_count > self._scan_config.max_file_lines:
-            return None
+        binary = is_binary_bytes(raw)
+        text = "" if binary else raw.decode("utf-8", errors="replace")
         analysis = self._analyze(scanned.path, text, scanned.language)
         chunk = self.create_file_chunk(
             scanned.path,
@@ -370,6 +464,8 @@ class FileMemoryAgent:
             dependencies=analysis.dependencies,
             api=analysis.api,
             fallback_summary=analysis.summary,
+            size_bytes=len(raw),
+            is_binary=binary,
         )
         self.persist_file_chunk(chunk, project=project)
         return chunk

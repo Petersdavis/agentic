@@ -61,10 +61,18 @@ discovery.docker "local_containers" {
 discovery.relabel "local_containers" {
   targets = discovery.docker.local_containers.targets
 
-  // Skip the LGTM observability stack's own containers to avoid log feedback loops
+  // Skip the LGTM observability stack's own containers to avoid log feedback loops.
+  // The stack may be started from either the root compose project (`agentic`) or
+  // the standalone `observability` project, so match on both the compose project
+  // and the `lgtm-*` container name prefix.
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
     regex         = "observability"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/lgtm-.*"
     action        = "drop"
   }
 

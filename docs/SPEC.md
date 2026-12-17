@@ -248,11 +248,23 @@ Telemetry is verbose by default and should be treated as an audit trail for orch
 - avoid dumping full conversation transcripts except for the master agent and orchestrator agent
 - keep the logging model aligned with [`/.shared_orchestrator/telemetry.py`](.shared_orchestrator/telemetry.py:1)
 
+### Dependency injection
+
+- telemetry shall be injected into pipelines and agents; there is no module-global telemetry singleton
+- a `TelemetryLogger` facade composes injectable components: `Tracer` (OpenTelemetry), `LokiSink`, `FileSink`, and `TokenUsage`
+- every pipeline CLI entrypoint, the main agents (`MasterAgent`, `OrchestratorAgent`), and the generic role runner (`exec_agent`) shall emit structured telemetry records
+
+### LLM request capture
+
+- every LLM request shall emit an `llm_request` telemetry record
+- each `llm_request` record shall include the `agent` label, the model identity, `input_tokens`, `output_tokens`, `total_tokens`, `cached_tokens`, `duration_ms`, and truncated prompt/response text for cost validation
+
 ### Loki
 
 - all telemetry should be sent to Loki; file-based logs are deprecated
 - Loki records should use the application name `agentic`
-- each log record should include the agent name
+- each Loki stream shall carry the `agent` label in addition to `app`/`component`
+- structured records shall be emitted as JSON lines so token counts and trace identifiers are queryable
 
 ### Expectations
 

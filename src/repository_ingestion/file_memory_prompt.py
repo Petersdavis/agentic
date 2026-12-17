@@ -1,20 +1,56 @@
-"""Prompt construction and response parsing for repository memories.
+"""Deterministic file payload rendering and fallback memory content.
 
-This module is the single place that defines the JSON contract exchanged
-with the summarizing LLM for both file memories and folder memories.
+Prompt instructions live in role files under ``src/roles`` (for files:
+``file_summary.agents.md``). This module deterministically renders the user
+payload for one file from its bytes and metadata, and renders deterministic
+fallback content when no LLM reply is available.
+
+LLM replies are stored verbatim as memory content; this module never parses
+or coerces them. Only fields that map to SQLite columns (summary, tags,
+metadata, provenance) are derived deterministically.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from repository_ingestion.types import FileMemoryChunk, FolderMemoryChunk
 
 MAX_CONTENT_CHARS = 8_000
-MAX_HANDLES = 200
-MAX_SUMMARY_CHARS = 240
+
+#: Extensions treated as data stores and previewed as their first N lines.
+DATA_STORE_EXTENSIONS = frozenset({".csv", ".tsv", ".json", ".jsonl", ".ndjson"})
+#: Number of leading lines shown for a data-store file.
+DATA_STORE_PREVIEW_LINES = 50
+#: Code files above this line count collapse indented blocks with ``<...>``.
+INDENTED_ELISION_LINE_THRESHOLD = 500
+
+_INDENTED_BLOCK_RE = re.compile(r"(?m)^(?:[ \t]+[^\n]*(?:\n|$))+")
+
+
+def is_binary_bytes(raw: bytes) -> bool:
+    """Return ``True`` when ``raw`` looks like a binary blob."""
+    return b"\x00" in raw[:4096]
+
+
+def is_data_store_path(path: str | Path) -> bool:
+    """Return ``True`` when ``path`` has a data-store extension."""
+    return Path(str(path)).suffix.lower() in DATA_STORE_EXTENSIONS
+
+
+def elide_indented_blocks(content: str) -> str:
+    """Replace contiguous blocks of indented lines with `` <...>``."""
+
+    def _replace(match: re.Match[str]) -> str:
+        matched = match.group(0)
+        if not matched.strip():
+            return matched
+        return " <...>" + ("\n" if matched.endswith("\n") else "")
+
+    return _INDENTED_BLOCK_RE.sub(_replace, content)
 
 
 def build_file_memory_prompt(
@@ -24,57 +60,67 @@ def build_file_memory_prompt(
     language: str = "text",
     dependencies: Optional[Sequence[str]] = None,
     api: Optional[Sequence[Dict[str, Any]]] = None,
+    size_bytes: Optional[int] = None,
+    is_binary: Optional[bool] = None,
     max_content_chars: int = MAX_CONTENT_CHARS,
 ) -> str:
-    """Render the prompt asking an LLM to describe a single file."""
-    excerpt = str(content or "")
-    truncated = False
-    if max_content_chars and len(excerpt) > max_content_chars:
-        excerpt = excerpt[:max_content_chars]
-        truncated = True
+    """Render the deterministic user payload sent to the ``file_summary`` role.
 
-    dependency_hint = (
-        ", ".join(str(item) for item in (dependencies or [])[:MAX_HANDLES])
-        or "(none detected)"
-    )
-    api_hint = (
-        ", ".join(
-            str(item.get("name"))
-            for item in (api or [])[:MAX_HANDLES]
-            if isinstance(item, dict)
-        )
-        or "(none detected)"
-    )
+    Rules:
 
-    lines = [
-        "You are a codebase cartographer. Read the file below and describe it as a",
-        "single JSON object so it can be stored as a durable project memory.",
-        "",
-        f"FILE PATH: {path}",
-        f"LANGUAGE: {language}",
-        f"DETECTED DEPENDENCIES: {dependency_hint}",
-        f"DETECTED API: {api_hint}",
-        "",
-        "FILE CONTENTS:",
-        "```",
-        excerpt,
-        "```",
-    ]
-    if truncated:
-        lines.append(
-            f"(Contents truncated to the first {max_content_chars} characters.)"
+    1. Small non-binary file: full contents in a ``path: : size`` header block.
+    2. Binary file: metadata only as ``<filepath>::<filesize>``.
+    3. Data store (``.csv``, ``.json``, ...): first 50 lines with an explicit
+       elision note in the header and an elision marker in the body.
+    4. Code file above 500 lines: blocks of indented lines collapsed to
+       `` <...>``.
+
+    ``language``, ``dependencies``, and ``api`` remain accepted for backwards
+    compatibility but are not rendered; the role derives them from the payload
+    and the pipeline uses deterministic extractor hints only for fallbacks.
+    """
+    del language, dependencies, api  # hints are used only by fallback chunks
+    raw = str(content or "")
+    resolved_size = (
+        int(size_bytes)
+        if size_bytes is not None
+        else len(raw.encode("utf-8", errors="replace"))
+    )
+    binary = bool(is_binary) if is_binary is not None else ("\x00" in raw[:4096])
+    if binary:
+        return f"{path}::{resolved_size}"
+
+    lines = raw.splitlines()
+    if is_data_store_path(path) and len(lines) > DATA_STORE_PREVIEW_LINES:
+        omitted = len(lines) - DATA_STORE_PREVIEW_LINES
+        preview = "\n".join(lines[:DATA_STORE_PREVIEW_LINES])
+        header_label = (
+            f"{path} (first {DATA_STORE_PREVIEW_LINES} of {len(lines)} lines; "
+            f"{omitted} lines elided) :: {resolved_size}"
         )
-    lines += [
-        "",
-        "Respond with ONLY a single JSON object with these keys:",
-        '  "name": short human-readable name for the file,',
-        '  "description": one-line purpose statement (<= 200 chars),',
-        '  "dependencies": array of import handles / dependency specifiers,',
-        '  "api": array of objects {"name", "kind", "description"},',
-        '  "tags": array of short lowercase topic tags.',
-        "Do not wrap the JSON in prose. Do not invent facts not present in the file.",
-    ]
-    return "\n".join(lines)
+        body = f"{preview}\n<... {omitted} lines elided ...>"
+    elif len(lines) > INDENTED_ELISION_LINE_THRESHOLD:
+        header_label = (
+            f"{path} (indented blocks elided; {len(lines)} lines total) :: "
+            f"{resolved_size}"
+        )
+        body = elide_indented_blocks(raw)
+    else:
+        header_label = f"{path} :: {resolved_size}"
+        body = raw
+
+    if max_content_chars and len(body) > max_content_chars:
+        body = body[:max_content_chars].rstrip() + "\n<... truncated ...>"
+
+    return "\n".join(
+        [
+            "path: : size",
+            header_label,
+            "",
+            "contents:",
+            body,
+        ]
+    )
 
 
 def build_folder_memory_prompt(
@@ -105,8 +151,8 @@ def build_folder_memory_prompt(
     return "\n".join(lines)
 
 
-def render_chunk_content(chunk: FileMemoryChunk) -> str:
-    """Render the persisted memory content for a :class:`FileMemoryChunk`."""
+def render_fallback_file_content(chunk: FileMemoryChunk) -> str:
+    """Render deterministic fallback content when no LLM reply is available."""
     dependencies = ", ".join(chunk.dependencies) if chunk.dependencies else "none"
     api_names = ", ".join(
         str(item.get("name") or "") for item in chunk.api if isinstance(item, dict)
@@ -122,8 +168,8 @@ def render_chunk_content(chunk: FileMemoryChunk) -> str:
     )
 
 
-def render_folder_content(chunk: FolderMemoryChunk) -> str:
-    """Render the persisted memory content for a :class:`FolderMemoryChunk`."""
+def render_fallback_folder_content(chunk: FolderMemoryChunk) -> str:
+    """Render deterministic fallback content when no LLM reply is available."""
     return "\n".join(
         [
             f"Folder: {chunk.path or '/'}",
@@ -131,170 +177,3 @@ def render_folder_content(chunk: FolderMemoryChunk) -> str:
             f"Files: {chunk.file_count}",
         ]
     )
-
-
-def parse_file_memory_response(
-    raw_text: str,
-    *,
-    path: str,
-    language: str = "text",
-    fallback_dependencies: Optional[Sequence[str]] = None,
-    fallback_api: Optional[Sequence[Dict[str, Any]]] = None,
-    fallback_summary: str = "",
-) -> Optional[FileMemoryChunk]:
-    """Parse an LLM reply into a :class:`FileMemoryChunk`, or ``None``."""
-    payload = extract_json_object(raw_text)
-    if payload is None:
-        return None
-
-    description = one_line(
-        str(payload.get("description") or payload.get("summary") or "")
-    ) or one_line(fallback_summary)
-    dependencies = clean_handles(
-        payload.get("dependencies"), fallback_dependencies or []
-    )
-    api = clean_api(payload.get("api"), fallback_api or [])
-    tags = clean_handles(payload.get("tags"), [])
-    name = str(payload.get("name") or "").strip() or path.rsplit("/", 1)[-1]
-
-    chunk = FileMemoryChunk(
-        path=path,
-        name=name,
-        description=description,
-        dependencies=dependencies,
-        api=api,
-        language=language,
-        tags=tags,
-        source="llm",
-    )
-    chunk.content = render_chunk_content(chunk)
-    return chunk
-
-
-def parse_folder_memory_response(
-    raw_text: str,
-    *,
-    path: str,
-    files: Sequence[str] = (),
-    folders: Sequence[str] = (),
-    file_count: int = 0,
-    fallback_summary: str = "",
-) -> Optional[FolderMemoryChunk]:
-    """Parse an LLM reply into a :class:`FolderMemoryChunk`, or ``None``."""
-    payload = extract_json_object(raw_text)
-    if payload is None:
-        return None
-
-    description = one_line(
-        str(payload.get("description") or payload.get("summary") or ""),
-        limit=MAX_SUMMARY_CHARS * 4,
-    ) or one_line(fallback_summary)
-    name = (
-        str(payload.get("name") or "").strip()
-        or (path.rsplit("/", 1)[-1] if path else "repository root")
-    )
-    chunk = FolderMemoryChunk(
-        path=path,
-        name=name,
-        description=description,
-        files=list(files),
-        folders=list(folders),
-        file_count=file_count,
-        source="llm",
-        metadata={"tags": clean_handles(payload.get("tags"), [])},
-    )
-    chunk.content = render_folder_content(chunk)
-    return chunk
-
-
-def extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
-    """Extract the first JSON object from ``raw_text`` (fenced or bare)."""
-    if not raw_text or not str(raw_text).strip():
-        return None
-    text = str(raw_text).strip()
-    fenced = _FENCED_JSON_RE.search(text)
-    candidate = fenced.group(1) if fenced else text
-    if not fenced:
-        brace = re.search(r"\{.*\}", candidate, re.DOTALL)
-        if brace:
-            candidate = brace.group(0)
-    try:
-        parsed = json.loads(candidate)
-    except (ValueError, TypeError):
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
-def clean_handles(values: Any, fallback: Sequence[str]) -> List[str]:
-    """Normalize a list of string handles, falling back when empty."""
-    raw: List[str] = []
-    if isinstance(values, (list, tuple)):
-        raw = [str(item) for item in values]
-    elif isinstance(values, str):
-        raw = [part for part in re.split(r"[,\n]", values)]
-
-    cleaned: List[str] = []
-    seen: set[str] = set()
-    for item in raw:
-        handle = str(item).strip()
-        if not handle or handle in seen:
-            continue
-        seen.add(handle)
-        cleaned.append(handle)
-        if len(cleaned) >= MAX_HANDLES:
-            break
-    if cleaned:
-        return cleaned
-
-    result: List[str] = []
-    fallback_seen: set[str] = set()
-    for item in fallback:
-        handle = str(item).strip()
-        if not handle or handle in fallback_seen:
-            continue
-        fallback_seen.add(handle)
-        result.append(handle)
-        if len(result) >= MAX_HANDLES:
-            break
-    return result
-
-
-def clean_api(
-    values: Any, fallback: Sequence[Dict[str, Any]]
-) -> List[Dict[str, Any]]:
-    """Normalize API entries into ``{"name", "kind", "description"}`` objects."""
-    raw: List[Dict[str, Any]] = []
-    if isinstance(values, (list, tuple)):
-        for item in values:
-            if isinstance(item, dict) and str(item.get("name") or "").strip():
-                raw.append(
-                    {
-                        "name": str(item.get("name")).strip(),
-                        "kind": str(item.get("kind") or "symbol").strip(),
-                        "description": one_line(str(item.get("description") or "")),
-                    }
-                )
-            elif isinstance(item, str) and item.strip():
-                raw.append(
-                    {
-                        "name": item.strip(),
-                        "kind": "symbol",
-                        "description": "",
-                    }
-                )
-    if raw:
-        return raw
-    return [dict(item) for item in fallback if isinstance(item, dict)]
-
-
-def one_line(text: str, limit: int = MAX_SUMMARY_CHARS) -> str:
-    """Collapse whitespace in ``text`` and truncate to ``limit`` characters."""
-    collapsed = " ".join(str(text or "").split())
-    if len(collapsed) <= limit:
-        return collapsed
-    return collapsed[: limit - 1].rstrip() + "…"
-
-
-_FENCED_JSON_RE = re.compile(
-    r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE
-)
