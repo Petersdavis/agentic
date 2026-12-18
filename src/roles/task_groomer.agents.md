@@ -32,14 +32,19 @@ boundaries — must be decided here and written into the task.
 
 ### inputs
 
-The pipeline calls this agent once per chunk and provides:
+The pipeline calls this agent once per chunk. Before invoking this agent, the
+pipeline asks the [`memory manager`](src/roles/memory_manager.agents.md:1) for
+file memories related to the specific chunk. The prompt contains:
 
 - project id
 - the current chunk (the task to groom)
 - a summary of the other chunks being groomed in the same run (for de-conflict
   awareness only — not an invitation to edit or re-scope them)
 - a compact summary of existing tasks
-- task-level and file-level semantic memories relevant to this chunk
+
+The relevant file memories supplied by the memory manager are passed to this
+agent as a separate context message placed directly after the system prompt and
+before the user task payload.
 
 ### output contract
 
