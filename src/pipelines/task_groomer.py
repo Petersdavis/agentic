@@ -65,6 +65,9 @@ from pipelines.base import (  # noqa: E402  (re-exported helpers)
     run_pipeline_cli,
     unique_strings,
 )
+from storage.projects import ProjectRepository  # noqa: E402
+from storage.sqlite import SqliteStore, bootstrap_store  # noqa: E402
+from storage.task_store import PlanStore  # noqa: E402
 
 PIPELINE_NAME = "task_groomer"
 PIPELINE_DESCRIPTION = (
@@ -87,12 +90,15 @@ ExistingTasksProvider = Callable[[str], List[dict]]
 
 _MEMORY_CONTENT_LIMIT = 400
 _CHUNK_MAX_ATTEMPTS = 3
+DEFAULT_GROOM_CONCURRENCY = 5
+REVIEW_TASK_STATUS = "review"
 
 
 class GroomerState(TypedDict, total=False):
     """State passed between task grooming graph nodes."""
 
     project: str
+    plan_id: str
     prompt: str
     memories: List[dict]
     compact_memories: List[dict]
@@ -543,8 +549,14 @@ class TaskGroomer(ModelBacked):
         memory_manager_model_factory: Optional[ModelFactory] = None,
         memory_provider: Optional[MemoryProvider] = None,
         existing_tasks_provider: Optional[ExistingTasksProvider] = None,
+        store: Optional[SqliteStore] = None,
+        persist_tasks: bool = True,
+        max_concurrency: int = DEFAULT_GROOM_CONCURRENCY,
         telemetry: Optional[Any] = None,
     ) -> None:
+        resolved_concurrency = int(max_concurrency)
+        if resolved_concurrency < 1:
+            raise ValueError("max_concurrency must be at least 1")
         self._set_model(model, model_factory)
         self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
         self._memory_manager_model = memory_manager_model
@@ -553,7 +565,22 @@ class TaskGroomer(ModelBacked):
         )
         self._memory_provider = memory_provider
         self._existing_tasks_provider = existing_tasks_provider
+        self._store = store
+        self._persist_tasks = persist_tasks
+        self._max_concurrency = resolved_concurrency
+        self._plan_store: Optional[PlanStore] = None
         self._app: Optional[Any] = None
+
+    @property
+    def plan_store(self) -> Optional[PlanStore]:
+        """Task-manager plan store used to commit groomed tasks."""
+        if not self._persist_tasks:
+            return None
+        if self._plan_store is None:
+            store = self._store or bootstrap_store()
+            self._store = store
+            self._plan_store = PlanStore(store)
+        return self._plan_store
 
     @property
     def memory_manager_model(self) -> Any:
@@ -695,11 +722,44 @@ class TaskGroomer(ModelBacked):
         )
         common = {
             "project": project,
+            "plan_id": self._resolve_plan_id(project),
             "chunks": chunks,
             "existing_tasks": existing_tasks,
             "compact_memories": state.get("compact_memories") or [],
         }
         return [Send("groom_chunk", {**common, "chunk": chunk}) for chunk in chunks]
+
+    def _resolve_plan_id(self, project: str) -> str:
+        plan_store = self.plan_store
+        if plan_store is None:
+            return project
+        return ProjectRepository(plan_store.store).resolve_plan_id(project)
+
+    def _commit_task(self, plan_id: str, task: Dict[str, Any]) -> None:
+        """Persist one groomed task in ``review`` status as it returns."""
+        plan_store = self.plan_store
+        if plan_store is None:
+            return
+        position: Optional[int] = None
+        try:
+            order = int(task.get("order") or 0)
+        except (TypeError, ValueError):
+            order = 0
+        if order > 0:
+            position = order - 1
+        saved = plan_store.upsert_task(
+            plan_id,
+            task,
+            position=position,
+            author=PIPELINE_NAME,
+        )
+        self._telemetry_log(
+            "task_committed",
+            stage="groom",
+            plan_id=plan_id,
+            task_id=saved.get("id"),
+            status=saved.get("status"),
+        )
 
     def groom_chunk_node(self, state: GroomerState) -> dict:
         chunk = state.get("chunk") or {}
@@ -715,7 +775,7 @@ class TaskGroomer(ModelBacked):
                 chunk_id=chunk_id,
             )
             memories = self._fetch_task_memories(project, chunk)
-            text = self._invoke_groomer(
+            text = self.e(
                 load_role_prompt(GROOM_ROLE_FILE),
                 memories,
                 groom_user_prompt(
@@ -733,6 +793,9 @@ class TaskGroomer(ModelBacked):
                     raise
                 groomed = raw[0]
             task = merge_task(chunk, groomed)
+            task["status"] = REVIEW_TASK_STATUS
+            plan_id = str(state.get("plan_id") or project)
+            self._commit_task(plan_id, task)
             return {"tasks": [task]}
         except Exception as exc:  # noqa: BLE001 - report through output contract
             return {"errors": [f"groom failed for {chunk_id}: {exc}"]}
@@ -786,7 +849,10 @@ class TaskGroomer(ModelBacked):
 
     def run(self, prompt: str, project: str) -> Dict[str, Any]:
         self._telemetry_project = project
-        state = self.app.invoke({"prompt": prompt, "project": project})
+        state = self.app.invoke(
+            {"prompt": prompt, "project": project},
+            config={"max_concurrency": self._max_concurrency},
+        )
         return build_output(state)
 
 
@@ -816,6 +882,9 @@ def run_pipeline(
     memory_manager_model_factory: Optional[ModelFactory] = None,
     memory_provider: Optional[MemoryProvider] = None,
     existing_tasks_provider: Optional[ExistingTasksProvider] = None,
+    store: Optional[SqliteStore] = None,
+    persist_tasks: bool = True,
+    max_concurrency: int = DEFAULT_GROOM_CONCURRENCY,
     telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the task grooming pipeline and return the output contract dict."""
@@ -826,6 +895,9 @@ def run_pipeline(
         memory_manager_model_factory=memory_manager_model_factory,
         memory_provider=memory_provider,
         existing_tasks_provider=existing_tasks_provider,
+        store=store,
+        persist_tasks=persist_tasks,
+        max_concurrency=max_concurrency,
         telemetry=telemetry,
     )
     return groomer.run(prompt, project)
@@ -838,6 +910,9 @@ def main(
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
     memory_manager_model: Optional[Any] = None,
+    store: Optional[SqliteStore] = None,
+    persist_tasks: bool = True,
+    max_concurrency: int = DEFAULT_GROOM_CONCURRENCY,
     telemetry: Optional[Any] = None,
 ) -> int:
     """CLI entrypoint. Prompt is read from stdin; JSON is written to stdout."""
@@ -854,6 +929,9 @@ def main(
             project,
             model=model,
             memory_manager_model=memory_manager_model,
+            store=store,
+            persist_tasks=persist_tasks,
+            max_concurrency=max_concurrency,
             telemetry=telemetry,
         )
 

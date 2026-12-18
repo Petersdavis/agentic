@@ -31,6 +31,7 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langchain_core.tools import BaseTool  # noqa: E402
 
 from logger.loki import build_loki_telemetry  # noqa: E402
 from logger.telemetry import (  # noqa: E402
@@ -45,6 +46,10 @@ from pipelines.base import (  # noqa: E402
     load_role_prompt,
     message_text,
 )
+from tool_loop import (  # noqa: E402
+    run_tool_loop,
+)
+from tools.role_tools import resolve_role_tools  # noqa: E402
 
 ROLES_DIR = _SRC_DIR / "roles"
 
@@ -70,6 +75,19 @@ def load_role_prompt_from_path(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
+def _bind_tools(model: Any, tools: Sequence[BaseTool]) -> Any:
+    """Bind ``tools`` to ``model`` when it supports tool calling."""
+    if not tools:
+        return model
+    bind = getattr(model, "bind_tools", None)
+    if not callable(bind):
+        return model
+    try:
+        return bind(tools)
+    except NotImplementedError:
+        return model
+
+
 def run_role(
     role: str,
     prompt: str,
@@ -79,19 +97,36 @@ def run_role(
     provider: Optional[str] = None,
     model_name: Optional[str] = None,
     telemetry: Optional[TelemetryLogger] = None,
+    tools: Optional[Sequence[BaseTool]] = None,
+    store: Optional[Any] = None,
+    max_tool_rounds: int = 25,
 ) -> str:
-    """Invoke a role prompt against a chat model and return the reply text."""
+    """Invoke a role prompt against a chat model and return the reply text.
+
+    The role's tool set is resolved from its ``agents.md`` contract unless
+    ``tools`` is passed explicitly. Roles whose prompts forbid tool use get an
+    empty tool set and behave like a single-shot completion.
+    """
     role_path = resolve_role_path(role)
     system_prompt = load_role_prompt_from_path(role_path)
-    if model is None:
-        factory = model_factory or EXEC_MODEL_FACTORY
-        model = factory.create(provider=provider, model=model_name)
     agent_label = role_path.name.removesuffix(".agents.md") or "exec_agent"
     resolved_telemetry = telemetry or build_loki_telemetry(
         default_agent=agent_label,
         default_stream="exec_agent",
     )
+    resolved_tools = (
+        list(tools)
+        if tools is not None
+        else resolve_role_tools(agent_label, store=store)
+    )
+    if model is None:
+        factory = model_factory or EXEC_MODEL_FACTORY
+        model = factory.create(provider=provider, model=model_name)
     resolved_model_name = model_name or model_identity(model)
+    model = _bind_tools(model, resolved_tools)
+    instrumented = resolved_telemetry.wrap_model(
+        model, agent=agent_label, stream="exec_agent"
+    )
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=prompt),
@@ -104,13 +139,28 @@ def run_role(
         role=str(role_path.name),
         provider=provider,
         model=resolved_model_name,
+        tools=[tool.name for tool in resolved_tools],
         prompt=prompt[:2000],
     )
-    response = resolved_telemetry.invoke_model(
-        model,
+
+    def _log_tool_call(name: str, args: dict, result: Any) -> None:
+        resolved_telemetry.log(
+            "tool_call",
+            agent=agent_label,
+            stream="exec_agent",
+            entrypoint="exec_agent",
+            role=str(role_path.name),
+            tool=name,
+            args=args,
+            result=str(result)[:1000],
+        )
+
+    response = run_tool_loop(
+        instrumented,
         messages,
-        agent=agent_label,
-        stream="exec_agent",
+        tools=resolved_tools,
+        max_rounds=max_tool_rounds,
+        on_tool_call=_log_tool_call,
     )
     reply = message_text(response)
     resolved_telemetry.log(
@@ -133,6 +183,8 @@ def main(
     model: Optional[Any] = None,
     telemetry: Optional[TelemetryLogger] = None,
     loki_url: Optional[str] = None,
+    store: Optional[Any] = None,
+    tools: Optional[Sequence[BaseTool]] = None,
 ) -> int:
     """CLI entrypoint for generic role execution."""
     parser = argparse.ArgumentParser(
@@ -176,6 +228,8 @@ def main(
             provider=args.provider,
             model_name=args.model_name,
             telemetry=resolved_telemetry,
+            tools=tools,
+            store=store,
         )
     except Exception as exc:  # noqa: BLE001 - surface as a plain error line
         resolved_telemetry.log(

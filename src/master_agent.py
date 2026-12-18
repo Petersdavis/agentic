@@ -41,6 +41,7 @@ from model_factory import (  # noqa: E402
     ModelFactory,
     default_model_name,
 )
+from tool_loop import execute_tool_calls  # noqa: E402
 
 ROLE_FILE = Path(__file__).resolve().parent / "roles" / "master.agents.md"
 DEFAULT_THREAD_ID = "master"
@@ -194,46 +195,23 @@ class MasterAgent:
     def _tool_node(self, state: MasterState) -> dict:
         last = state["messages"][-1]
         tool_calls = list(getattr(last, "tool_calls", None) or [])
-        results: List[ToolMessage] = []
 
-        for call in tool_calls:
-            name = call.get("name", "")
-            args = call.get("args") or {}
-            call_id = call.get("id") or name
-            tool = self._tool_map.get(name)
-
-            if tool is None:
-                results.append(
-                    ToolMessage(
-                        content=(
-                            f"Tool '{name}' is not available yet. "
-                            "Downstream tools for the master agent have not been implemented."
-                        ),
-                        tool_call_id=call_id,
-                        name=name,
-                    )
-                )
-                continue
-
-            try:
-                result = tool.invoke(args)
-            except Exception as exc:  # noqa: BLE001 - surface tool errors to the model
-                result = f"Tool '{name}' failed: {exc}"
-
-            if self._telemetry is not None:
-                self._telemetry.log(
-                    "tool_call",
-                    agent="master",
-                    stream="master",
-                    tool=name,
-                    args=args,
-                    result=str(result)[:1000],
-                    **self._telemetry_fields(),
-                )
-            results.append(
-                ToolMessage(content=str(result), tool_call_id=call_id, name=name)
+        def _log(name: str, args: dict, result: Any) -> None:
+            if self._telemetry is None:
+                return
+            self._telemetry.log(
+                "tool_call",
+                agent="master",
+                stream="master",
+                tool=name,
+                args=args,
+                result=str(result)[:1000],
+                **self._telemetry_fields(),
             )
 
+        results = execute_tool_calls(
+            self._tool_map, tool_calls, on_tool_call=_log
+        )
         return {"messages": results}
 
     @staticmethod

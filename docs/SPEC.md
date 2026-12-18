@@ -286,6 +286,35 @@ Layer 2 exposes low-level data interaction agents to the master agent.
 - provenance and lineage inspection
 - prompt wrapping for minimal-context execution
 
+### Role tool sets
+
+Roles invoked through [`src/exec_agent.py`](src/exec_agent.py:1) receive the tool
+set that matches their `agents.md` contract. Tools are resolved by
+[`resolve_role_tools()`](src/tools/role_tools.py:1), bound to the chat model,
+and run through the shared tool loop in [`src/tool_loop.py`](src/tool_loop.py:1).
+
+- `task_manager` — `get_plan`, `list_plans`, `upsert_plan`, `upsert_tasks`,
+  `update_task`, `set_task_status`, `delete_task`, `pending_tasks`,
+  `validate_plan`, `execute_sql`, plus read-only file tools.
+- `memory_manager` — `create_memory`, `update_memory`, `query_memory`,
+  `delete_memories_by_type`, `inspect_provenance`, `memory_summary_by_type`,
+  `execute_sql`, plus read-only file tools. Structured JSON content is embedded
+  from its leaf values only; keys and punctuation are never sent to the encoder.
+- `worker` — file tools (including `write_file`), git tools, `execute_command`,
+  `docker_exec`, `create_memory`, `query_memory`, and `todo_write`.
+- `reviewer` — read-only file tools, git inspection, `execute_command`,
+  `create_memory`, `update_task`, and `set_task_status` (no file writes or
+  commits).
+- `repo_ingestion` — read-only file tools and memory persistence/query tools.
+- `task_expounder` — `query_memory` only; it must not read files.
+- `task_chunker`, `task_groomer`, `file_summary` — no tools; their role prompts
+  explicitly forbid tool use and file access, so they run as single-shot
+  completions.
+- `orchestrator` — the full master tool set, except direct worker execution.
+
+The loop stops when the model returns a reply without tool calls, or raises
+after a bounded number of rounds (default 25).
+
 ## Telemetry
 
 Telemetry is verbose by default and should be treated as an audit trail for orchestrator activity.

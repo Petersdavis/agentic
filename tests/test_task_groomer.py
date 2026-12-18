@@ -5,7 +5,11 @@ from __future__ import annotations
 import io
 import json
 import sys
+import threading
+import time
 from pathlib import Path
+
+import pytest
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 if str(SRC) not in sys.path:
@@ -17,11 +21,14 @@ from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
 
 from pipelines.base import parse_json_response  # noqa: E402
 from pipelines.task_groomer import (  # noqa: E402
+    TaskGroomer,
     main,
     merge_task,
     normalize_chunks,
     run_pipeline,
 )
+from storage.sqlite import SqliteStore  # noqa: E402
+from storage.task_store import PlanStore  # noqa: E402
 
 
 BRIEF = {
@@ -189,6 +196,7 @@ def test_run_pipeline_produces_ordered_linked_tasks():
         "proj-1",
         model=model,
         memory_manager_model=MemoryManagerStub(),
+        persist_tasks=False,
     )
     assert output["ok"] is True
     tasks = output["results"]
@@ -196,7 +204,7 @@ def test_run_pipeline_produces_ordered_linked_tasks():
     assert [t["order"] for t in tasks] == [1, 2]
 
     first, second = tasks
-    assert first["status"] == "pending"
+    assert first["status"] == "review"
     assert first["ownership"] == "worker"
     assert first["outputs"][0]["location"] == "docs/decisions/0001-csv.md"
 
@@ -231,6 +239,7 @@ def test_run_pipeline_reports_malformed_chunker_output():
         "proj-1",
         model=model,
         memory_manager_model=MemoryManagerStub(),
+        persist_tasks=False,
     )
     assert output["ok"] is False
     assert "chunk failed" in output["error"]
@@ -246,6 +255,7 @@ def test_run_pipeline_retries_chunker_until_valid_json():
         "proj-1",
         model=model,
         memory_manager_model=MemoryManagerStub(),
+        persist_tasks=False,
     )
     assert output["ok"] is True
     assert [t["id"] for t in output["results"]] == ["task-001"]
@@ -263,6 +273,7 @@ def test_run_pipeline_rejects_dependency_on_later_chunk():
         "proj-1",
         model=model,
         memory_manager_model=MemoryManagerStub(),
+        persist_tasks=False,
     )
     assert output["ok"] is False
     assert "chunk failed" in output["error"]
@@ -316,6 +327,7 @@ def test_groom_stage_queries_memory_manager_and_injects_memories():
         "proj-1",
         model=model,
         memory_manager_model=memory_manager,
+        persist_tasks=False,
     )
     assert output["ok"] is True
     # memory_manager was asked about the specific chunk before grooming.
@@ -350,6 +362,7 @@ def test_cli_entrypoint_reads_stdin_and_writes_json():
         stdout=stdout,
         model=model,
         memory_manager_model=MemoryManagerStub(),
+        persist_tasks=False,
     )
     assert rc == 0
     payload = json.loads(stdout.getvalue())
@@ -366,3 +379,192 @@ def test_cli_entrypoint_errors_when_stdin_empty():
     payload = json.loads(stdout.getvalue())
     assert payload["ok"] is False
     assert "no prompt" in payload["error"]
+
+
+def test_run_pipeline_commits_groomed_tasks_in_review_status():
+    store = SqliteStore(":memory:")
+    model = _scripted_model()
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+        store=store,
+    )
+    assert output["ok"] is True
+
+    plans = PlanStore(store)
+    assert plans.get_plan("proj-1") is not None
+    stored = plans.list_tasks("proj-1")
+    assert [task["id"] for task in stored] == ["task-001", "task-002"]
+    assert [task["status"] for task in stored] == ["review", "review"]
+    assert stored[1]["depends_on"] == ["task-001"]
+    # Groomed detail beyond the core columns is preserved in metadata.
+    assert stored[1]["files_to_create"] == [
+        {"path": "src/task-002.py", "purpose": "impl"}
+    ]
+
+
+def test_run_pipeline_rejects_nonpositive_concurrency():
+    with pytest.raises(ValueError):
+        run_pipeline(
+            "Add CSV export",
+            "proj-1",
+            store=SqliteStore(":memory:"),
+            max_concurrency=0,
+        )
+
+
+class _GatedGroomModel(ScriptedModel):
+    """Blocks the second chunk until the first task has been committed."""
+
+    gate: object = None
+    events: list = []
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        prompt_text = " ".join(
+            str(getattr(message, "content", message)) for message in messages
+        )
+        chunk_id = None
+        for candidate in ("task-001", "task-002"):
+            if candidate in prompt_text:
+                chunk_id = candidate
+                break
+        if chunk_id == "task-002":
+            self.gate.wait(timeout=5)
+        response = super()._generate(messages, stop, run_manager, **kwargs)
+        if chunk_id:
+            self.events.append(f"respond:{chunk_id}")
+        return response
+
+
+class _TrackingGroomer(TaskGroomer):
+    """Records commit order alongside the model's response order."""
+
+    def __init__(self, *args, events=None, gate=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.events = events if events is not None else []
+        self.gate = gate
+
+    def _commit_task(self, plan_id, task):
+        super()._commit_task(plan_id, task)
+        self.events.append(f"commit:{task['id']}")
+        if task["id"] == "task-001" and self.gate is not None:
+            self.gate.set()
+
+
+def test_groom_commits_each_task_as_it_returns():
+    gate = threading.Event()
+    events: list = []
+    model = _GatedGroomModel(
+        responses=[_fenced(BRIEF), _fenced([CHUNK_ONE, CHUNK_TWO])],
+        routed_responses=_scripted_model().routed_responses,
+        gate=gate,
+        events=events,
+    )
+    groomer = _TrackingGroomer(
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+        store=SqliteStore(":memory:"),
+        events=events,
+        gate=gate,
+    )
+    output = groomer.run("Add CSV export", "proj-1")
+    assert output["ok"] is True
+    assert gate.is_set()
+
+    respond_one = events.index("respond:task-001")
+    commit_one = events.index("commit:task-001")
+    respond_two = events.index("respond:task-002")
+    commit_two = events.index("commit:task-002")
+    assert respond_one < commit_one < respond_two < commit_two
+
+
+class _ConcurrencyModel(ScriptedModel):
+    """Delays groom responses and records peak concurrent calls."""
+
+    state: dict = {}
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        prompt_text = " ".join(
+            str(getattr(message, "content", message)) for message in messages
+        )
+        if "Current chunk:" not in prompt_text:
+            return super()._generate(messages, stop, run_manager, **kwargs)
+
+        lock = self.state["lock"]
+        with lock:
+            self.state["active"] += 1
+            self.state["max_active"] = max(
+                self.state["max_active"], self.state["active"]
+            )
+        try:
+            time.sleep(0.15)
+            return super()._generate(messages, stop, run_manager, **kwargs)
+        finally:
+            with lock:
+                self.state["active"] -= 1
+
+
+def _eight_chunks() -> list:
+    chunks = []
+    for index in range(1, 9):
+        chunk = dict(CHUNK_ONE)
+        chunk.update(
+            {
+                "id": f"task-{index:03d}",
+                "title": f"Chunk {index}",
+                "summary": f"Chunk summary {index}",
+                "order": index,
+                "depends_on": [],
+                "inputs": [],
+                "outputs": [
+                    {
+                        "artifact": f"artifact-{index}",
+                        "location": f"docs/decisions/{index:04d}.md",
+                    }
+                ],
+            }
+        )
+        chunks.append(chunk)
+    return chunks
+
+
+def test_groom_processes_at_most_five_chunks_concurrently():
+    chunks = _eight_chunks()
+    routed = {}
+    for chunk in chunks:
+        routed[chunk["id"]] = _fenced(
+            {
+                "id": chunk["id"],
+                "title": f"Groomed {chunk['id']}",
+                "summary": chunk["summary"],
+                "requirements": [f"req {chunk['id']}"],
+                "acceptance_criteria": [f"accept {chunk['id']}"],
+                "api": [],
+                "files_to_create": [],
+                "files_to_modify": [],
+                "tests": [],
+                "notes": "",
+            }
+        )
+    state = {
+        "lock": threading.Lock(),
+        "active": 0,
+        "max_active": 0,
+    }
+    model = _ConcurrencyModel(
+        responses=[_fenced(BRIEF), _fenced(chunks)],
+        routed_responses=routed,
+        state=state,
+    )
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+        store=SqliteStore(":memory:"),
+    )
+    assert output["ok"] is True
+    assert len(output["results"]) == 8
+    assert state["max_active"] == 5
