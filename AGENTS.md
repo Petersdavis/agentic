@@ -48,16 +48,21 @@ This repository distinguishes between **agents** and **pipelines**.
 - A pipeline is a deterministic LangGraph application.
 - A pipeline has a unique Python entrypoint, usually in `src/pipelines/*.py`.
 - A pipeline may have multiple internal stages, but those stages are implementation details of the app.
-- A pipeline is invoked directly as Python code, not through the generic agent runner.
+- A pipeline is invoked from the CLI, not through the generic agent runner.
+
+``` bash
+pdm run python src/pipelines/repo_ingestion.py --project agentic --limit-files 5 < /dev/null
+```
 
 # Coding Standards
  - avoid repeating code favor a single source of truth.
  - keep classes and functions simple avoid writing monolithic files
  - use dependency injection to avoid cross semantic dependencies.
+ - export the minimal API surface area. Keep helpers and members private (leading underscore) unless they must be exposed; if general logic is needed in multiple places, refactor it into its own dedicated helper file/function rather than widening a module's public API.
  - don't add unneccessary comments except for where the code may be exceptionally confusing.
  - don't write ephemeral unit tests -- instead use inline scripting to verify that code works.
  - do write specific unit tests to lock down key business requirements.
- - make sure that these business requirements also land in Spec documentation. 
+ - make sure that these business requirements also land in Spec documentation.
 
 # 🧭 Repository Map
 - [`/src/`](src/)

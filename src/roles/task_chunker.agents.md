@@ -24,7 +24,11 @@ the ordered skeleton that the grooming stage enriches into full tasks.
 ### output contract
 
 Return **only** a JSON array of chunk objects. Do not include prose, markdown
-fences, or commentary outside the JSON array.
+fences, or commentary outside the JSON array. The response must be strictly
+valid JSON that parses with a standard JSON parser: no trailing commas, no
+comments, no unquoted keys, and no truncated arrays. Escape newlines and quotes
+inside string values. If the array would be long, still emit the complete
+closing `]`.
 
 ```json
 [
@@ -54,6 +58,8 @@ fences, or commentary outside the JSON array.
 
 - Number chunks sequentially with ids `task-001`, `task-002`, and so on, and set
   `order` to the matching 1-based position.
+- Emit a single JSON array at the top level (not an object wrapper and not
+  multiple arrays); every element must be a complete chunk object.
 - Every `depends_on` entry must reference an earlier chunk id.
 - Chunks must not overlap: if one chunk owns a file or API, another chunk must
   modify it only through an explicit dependency and input reference.

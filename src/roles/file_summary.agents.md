@@ -11,8 +11,8 @@ additional context.
 ### responsibilities
 
 - describe the single file described by the payload in one durable memory chunk
-- identify the file's purpose, dependencies, and topic tags
-- for source code files include summary of dependencies and exports
+- identify the file's purpose, local dependencies, and topic tags
+- for source code files include a summary of local dependencies and exports
 - treat elision markers as omitted content and describe the file conservatively
 - return a single JSON object that can be persisted as a `file` memory
 
@@ -53,7 +53,7 @@ commentary outside the JSON object.
 {
   "name": "Short human-readable name for the file",
   "description": "One-line purpose statement (<= 200 chars)",
-  "dependencies": ["import handles or dependency specifiers"],
+  "dependencies": ["local in-repository import specifiers only"],
   "exports": [
     {
       "name": "exported symbol name",
@@ -65,10 +65,14 @@ commentary outside the JSON object.
 }
 ```
 
-If the file is not source code `dependencies` and `exports` should both be  `[]`  
+If the file is not source code `dependencies` and `exports` should both be  `[]`
 
 ### rules
 
+- `dependencies` must list **local imports only** — modules, relative imports,
+  or files inside this repository (for example `src.storage.sqlite` or
+  `./helper.py`). Exclude third-party libraries and language/system standard
+  library imports (for example `os`, `json`, `langchain_core`, `pytest`).
 - Describe only what is present in the payload; do not invent facts.
 - When the payload contains ` <...>` or an `elided` marker, treat the omitted
   content as unknown and do not claim to have seen it.

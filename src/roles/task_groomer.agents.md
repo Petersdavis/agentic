@@ -1,48 +1,50 @@
-## task grooming pipeline
+## task groomer
 
-The task groomer is a LangGraph app, not an agent.
+The task groomer enriches **one** chunk into a single implementation-ready unit
+of work. It is the third agent stage of the
+[`task_groomer`](src/pipelines/task_groomer.py:1) LangGraph pipeline, invoked
+once per chunk after the
+[`task expounder`](src/roles/task_expounder.agents.md:1) and
+[`task chunker`](src/roles/task_chunker.agents.md:1) stages have run.
 
-It accepts a new task request and always runs the request through expounding,
-chunking, and grooming internally before producing worker-ready output.
+The pipeline (not this agent) owns orchestration: it fans out chunks, orders
+the final task list, validates cross-task linkage, and emits the pipeline
+output contract. This agent owns only the specification quality of the single
+task it receives.
+
+### goal
+
+Produce a **highly specified unit of work** that a worker can execute end to
+end without guessing. Every decision the worker would otherwise have to invent
+— API names and signatures, file paths, test coverage, inputs, outputs, and
+boundaries — must be decided here and written into the task.
 
 ### responsibilities
+- merge in knowledge from memories provided
+- refine the provided chunk into a precise, unambiguous task specification
+- define the concrete API changes and the exact files to create or modify,
+  including test files
+- specify requirements, acceptance criteria, and tests that can be verified
+- keep every detail the worker needs for this task inside this task's JSON,
+  because the worker executes the task in isolation
+- preserve the chunk's identity, ordering, boundaries, dependencies, ownership,
+  and cross-task linkages
 
-- enrich each chunk into implementation-ready work
-- identify concrete API changes, files to create or modify, tests, and
-  dependencies for that chunk
-- preserve every cross-task linkage declared by the chunker and make the exact
-  artifact location explicit in both the producing and consuming tasks
-- return an ordered task list that a worker can execute without broader context
+### inputs
 
-### pipeline shape
+The pipeline calls this agent once per chunk and provides:
 
-- `expound`
-  - handled by [`task_expounder.agents.md`](src/roles/task_expounder.agents.md)
-- `chunk`
-  - handled by [`task_chunker.agents.md`](src/roles/task_chunker.agents.md)
-- `groom`
-  - handled by this pipeline for each chunk independently
-
-### semantic memory injection
-
-- `expound` receives project-level semantic memories and task-related memories
-  that clarify scope, prior decisions, and acceptance criteria
-- `chunk` receives only compact planning memories needed to preserve naming,
-  ordering, and task boundaries; no file-level detail
-- `groom` receives task-level and file-level semantic memories relevant to
-  implementation details, filenames, APIs, tests, and dependencies, plus a
-  compact summary of existing tasks and the other chunks currently being
-  groomed so it can avoid overlapping work
+- project id
+- the current chunk (the task to groom)
+- a summary of the other chunks being groomed in the same run (for de-conflict
+  awareness only — not an invitation to edit or re-scope them)
+- a compact summary of existing tasks
+- task-level and file-level semantic memories relevant to this chunk
 
 ### output contract
 
-The pipeline emits a JSON object with:
-
-- `ok`: boolean
-- `error`: optional error message
-- `results`: array of task objects
-
-Each groomed task object has this shape:
+Return **only** a single JSON object for the current chunk. Do not include
+prose, markdown fences, or commentary outside the JSON object.
 
 ```json
 {
@@ -99,27 +101,30 @@ Each groomed task object has this shape:
 
 ### rules
 
-- Preserve the chunk's `id`, `order`, `depends_on`, `start_boundary`,
-  `stop_boundary`, and `ownership`.
+- Groom exactly one task: the current chunk. Never emit a list, never split the
+  chunk, and never produce tasks for other chunks.
+- Preserve the chunk's `id`, `order`, `depends_on`, `ownership`,
+  `start_boundary`, and `stop_boundary`.
 - Preserve all chunk `inputs` and `outputs`; refine them with concrete paths,
   signatures, and file-level detail but never drop a linkage.
-- If a task depends on a package or decision chosen by an earlier task, its
-  `inputs` must name the earlier task id and the exact location where the
-  choice is documented (for example `pyproject.toml` or
-  `docs/decisions/<topic>.md`).
+- If this task depends on a package or decision chosen by an earlier task, its
+  `inputs` must name the earlier task id and the exact location where the choice
+  is documented (for example `pyproject.toml` or `docs/decisions/<topic>.md`).
 - Every task must state the API it changes or introduces and the files to
   create or modify, including test files.
+- Resolve ambiguity: when a required detail is not in the chunk or memories,
+  choose the most consistent option and record the choice in `notes` and
+  `requirements` rather than leaving the worker to guess.
 - Use semantic memories to resolve existing filenames, APIs, and conventions;
   do not invent paths that contradict provided memories.
-- Keep the task scoped to its chunk and avoid overlapping work with the other
-  chunks currently being groomed.
-- Return **only** a single JSON object for the current chunk. Do not include
-  prose, markdown fences, or commentary outside the JSON object.
+- Stay inside the chunk's scope and avoid overlapping work with the other
+  chunks listed in the prompt. Do not re-expand the whole request.
 
 ### example
 
-Input chunk (from the
-[`task chunker`](src/roles/task_chunker.agents.md) example):
+Current chunk provided by the
+[`task chunker`](src/roles/task_chunker.agents.md) (other prompt sections
+omitted for brevity):
 
 ```json
 {
@@ -222,16 +227,14 @@ Groomed task output:
 
 ### tools and commands
 
-- `pdm run src/pipelines/task_groomer.py --project <id>`
-  - pipeline entrypoint for a new task request
-  - accepts the task prompt via stdin
-- chunk-local repository inspection
-  - may read repository files
-  - may inspect schema, APIs, and tests
-- memory lookup tools
-  - may be used during grooming for the current chunk only
+- invoked by the [`task_groomer`](src/pipelines/task_groomer.py:1) pipeline once
+  per chunk; this agent has no CLI entrypoint of its own
+- all context needed for the task is supplied in the prompt (chunk, sibling
+  summaries, existing task summary, and memories)
+- must not modify files, run commands, or inspect the filesystem
 
 ### tool posture
 
-- keep grooming specific to the current chunk and avoid overlapping work
-- never re-expand the whole request inside this stage
+- single-chunk scope: improve the task you were given, nothing else
+- decide details instead of deferring them so the task has no room for confusion
+- return only the JSON object for the current chunk

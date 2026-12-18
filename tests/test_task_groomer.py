@@ -12,7 +12,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from langchain_core.language_models.chat_models import BaseChatModel  # noqa: E402
-from langchain_core.messages import AIMessage  # noqa: E402
+from langchain_core.messages import AIMessage, SystemMessage  # noqa: E402
 from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
 
 from pipelines.base import parse_json_response  # noqa: E402
@@ -93,12 +93,14 @@ class ScriptedModel(BaseChatModel):
 
     responses: list
     routed_responses: dict = {}
+    calls: list = []
 
     @property
     def _llm_type(self) -> str:
         return "scripted"
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls.append(list(messages))
         prompt_text = " ".join(
             str(getattr(message, "content", message)) for message in messages
         )
@@ -121,6 +123,25 @@ class ScriptedModel(BaseChatModel):
         section = prompt_text[start:]
         end = section.find("Other chunks")
         return section[:end] if end != -1 else section
+
+
+class MemoryManagerStub(BaseChatModel):
+    """Fake memory_manager model returning a fixed memory list."""
+
+    memories: list = []
+    prompts: list = []
+
+    @property
+    def _llm_type(self) -> str:
+        return "memory-manager-stub"
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.prompts.append(list(messages))
+        return ChatResult(
+            generations=[
+                ChatGeneration(message=AIMessage(content=json.dumps(self.memories)))
+            ]
+        )
 
 
 def _fenced(payload) -> AIMessage:
@@ -163,7 +184,12 @@ def test_parse_json_response_handles_fences_and_prose():
 
 def test_run_pipeline_produces_ordered_linked_tasks():
     model = _scripted_model()
-    output = run_pipeline("Add CSV export", "proj-1", model=model)
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+    )
     assert output["ok"] is True
     tasks = output["results"]
     assert [t["id"] for t in tasks] == ["task-001", "task-002"]
@@ -193,12 +219,37 @@ def test_run_pipeline_produces_ordered_linked_tasks():
 
 def test_run_pipeline_reports_malformed_chunker_output():
     model = ScriptedModel(
-        responses=[_fenced(BRIEF), AIMessage(content="not json at all")]
+        responses=[
+            _fenced(BRIEF),
+            AIMessage(content="not json at all"),
+            AIMessage(content="still not json"),
+            AIMessage(content="nope"),
+        ]
     )
-    output = run_pipeline("Add CSV export", "proj-1", model=model)
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+    )
     assert output["ok"] is False
     assert "chunk failed" in output["error"]
+    assert "3 attempts" in output["error"]
     assert output["results"] == []
+
+
+def test_run_pipeline_retries_chunker_until_valid_json():
+    model = _scripted_model(two_chunks=False)
+    model.responses.insert(1, AIMessage(content="not json at all"))
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+    )
+    assert output["ok"] is True
+    assert [t["id"] for t in output["results"]] == ["task-001"]
+    assert len(model.responses) == 0
 
 
 def test_run_pipeline_rejects_dependency_on_later_chunk():
@@ -207,10 +258,17 @@ def test_run_pipeline_rejects_dependency_on_later_chunk():
     model = ScriptedModel(
         responses=[_fenced(BRIEF), _fenced([bad_chunk, other])]
     )
-    output = run_pipeline("Add CSV export", "proj-1", model=model)
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=MemoryManagerStub(),
+    )
     assert output["ok"] is False
     assert "chunk failed" in output["error"]
     assert "earlier" in output["error"]
+    # No retries: valid JSON whose ordering is wrong fails deterministically.
+    assert len(model.responses) == 0
 
 
 def test_normalize_chunks_assigns_ids_and_orders():
@@ -242,6 +300,46 @@ def test_merge_task_adds_api_from_api_intent_when_groom_empty():
     assert merged["inputs"] == CHUNK_TWO["inputs"]
 
 
+def test_groom_stage_queries_memory_manager_and_injects_memories():
+    memories = [
+        {
+            "type": "file",
+            "name": "src/export/csv_exporter.py",
+            "path": "src/export/csv_exporter.py",
+            "summary": "CSV exporter helper module",
+        }
+    ]
+    memory_manager = MemoryManagerStub(memories=memories)
+    model = _scripted_model(two_chunks=False)
+    output = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=model,
+        memory_manager_model=memory_manager,
+    )
+    assert output["ok"] is True
+    # memory_manager was asked about the specific chunk before grooming.
+    assert len(memory_manager.prompts) == 1
+    manager_text = " ".join(
+        str(getattr(message, "content", message))
+        for message in memory_manager.prompts[0]
+    )
+    assert "Choose CSV dependency" in manager_text
+    # The groomer received the memories as a message directly after the
+    # system prompt, ahead of the user payload.
+    groom_calls = [
+        messages
+        for messages in model.calls
+        if any("Current chunk:" in str(getattr(m, "content", "")) for m in messages)
+    ]
+    assert len(groom_calls) == 1
+    messages = groom_calls[0]
+    assert isinstance(messages[0], SystemMessage)
+    assert "Relevant file memories for this task" in messages[1].content
+    assert "src/export/csv_exporter.py" in messages[1].content
+    assert "Current chunk:" in messages[2].content
+
+
 def test_cli_entrypoint_reads_stdin_and_writes_json():
     model = _scripted_model(two_chunks=False)
     stdin = io.StringIO("Add CSV export\n")
@@ -251,6 +349,7 @@ def test_cli_entrypoint_reads_stdin_and_writes_json():
         stdin=stdin,
         stdout=stdout,
         model=model,
+        memory_manager_model=MemoryManagerStub(),
     )
     assert rc == 0
     payload = json.loads(stdout.getvalue())

@@ -105,14 +105,14 @@ Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scr
 #### Graph stages
 
 1. `expound` — expand a high-level request into a structured brief containing user stories, functional requirements, design decisions, and acceptance criteria from the perspective of a senior software developer.
-2. `chunk` — split the brief into specific subtasks with clear start/stop boundaries, explicit ownership, and enough detail for a worker agent to know when to begin and stop. This stage shall not read files or fetch additional context.
+2. `chunk` — split the brief into specific subtasks with clear start/stop boundaries, explicit ownership, and enough detail for a worker agent to know when to begin and stop. This stage shall not read files or fetch additional context. Because the chunker output is parsed by Python, the pipeline requires a single top-level JSON array of complete chunk objects and retries the chunker (up to 3 attempts) with a parse-error reminder until the response parses and validates.
 3. `groom` — enrich each subtask with the relevant memories, files, API changes, tests, and dependencies needed for implementation. This stage may read files and retrieve context.
 
 #### Semantic memory injection
 
 - `expound`: inject project-level semantic memories and any task-related memories that clarify scope, prior decisions, and acceptance criteria.
 - `chunk`: inject only compact planning memories needed to preserve naming, ordering, and task boundaries; do not inject file-level detail.
-- `groom`: inject task-level and file-level semantic memories relevant to implementation details, filenames, APIs, tests, and dependencies. Also provide a compact summary of existing tasks and the other tasks currently being groomed so the stage can avoid overlapping work.
+- `groom`: immediately before grooming each individual task, the pipeline shall invoke the `memory_manager` agent and ask it for active file memories related to that specific task. The returned memories are passed to the groomer agent as a dedicated context message placed directly after the system prompt and before the user task payload. Also provide a compact summary of existing tasks and the other tasks currently being groomed so the stage can avoid overlapping work.
 
 #### Output contract
 

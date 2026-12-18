@@ -1,5 +1,4 @@
-## task expounder
-
+n## task expounder
 The task expounder turns a high-level request into a senior-level brief. It is
 the first stage of the [`task_groomer`](src/pipelines/task_groomer.py:1)
 LangGraph pipeline and receives the raw user prompt before any chunking or
@@ -30,6 +29,7 @@ commentary outside the JSON object.
 ```json
 {
   "title": "Short feature or project title",
+  "slug": "task_name",
   "problem_statement": "What the user needs and why",
   "goals": ["Outcome the implementation must achieve"],
   "user_stories": [

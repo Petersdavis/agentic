@@ -183,3 +183,28 @@ Opportunities identified while implementing the stubs against
 
 ## 11.  Safety
 - [] we should have a structured store for projects.  containing their
+
+## 12. Reduce exposed API surface area
+
+Large public APIs are a major stumbling block for agents and cause significant
+context creep when memories and prompts must describe every exported symbol.
+Prefer private helpers and narrow module boundaries.
+
+- [ ] Audit each module in `src/` and convert helpers to private
+  (underscore-prefixed) functions/methods unless a symbol is used outside the
+  module. Keep `__all__` / module exports to the true public interface.
+- [ ] In [`src/pipelines/base.py`](src/pipelines/base.py:1), stop re-exporting
+  general helpers used by individual pipelines (e.g. `ensure_list`,
+  `unique_strings`, `prefer`, `parse_json_response`); move them into a
+  dedicated helper module that only the callers that need them import.
+- [ ] Narrow pipeline module surface area ([`task_groomer.py`](src/pipelines/task_groomer.py:1),
+  [`repo_ingestion.py`](src/pipelines/repo_ingestion.py:1),
+  [`worker_agent.py`](src/pipelines/worker_agent.py:1),
+  [`review_agent.py`](src/pipelines/review_agent.py:1)): expose only the CLI
+  `main()` and `run_pipeline()` entrypoints; mark prompt builders, normalizers,
+  and validators private or relocate them to helper files.
+- [ ] Review `src/storage`, `src/tools`, `src/repository_ingestion`, and
+  `src/logger` packages for over-exported symbols; update `__init__.py` files
+  to re-export only the intended public API.
+- [ ] Add this rule to `AGENTS.md` (done) and ensure new code follows it; add a
+  lint/review check that flags unused or overly broad public exports.

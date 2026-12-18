@@ -10,7 +10,7 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${LOKI_PORT:-3100}:3100"
     volumes:
-      - ./observability/config/loki.yaml:/etc/loki/config.yaml:ro
+      - ./docker/observability/config/loki.yaml:/etc/loki/config.yaml:ro
       - loki-data:/loki
     restart: unless-stopped
     networks:
@@ -28,7 +28,7 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${TEMPO_PORT:-3200}:3200"
     volumes:
-      - ./observability/config/tempo.yaml:/etc/tempo/config.yaml:ro
+      - ./docker/observability/config/tempo.yaml:/etc/tempo/config.yaml:ro
       - tempo-data:/var/tempo
     restart: unless-stopped
     networks:
@@ -43,7 +43,7 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${MIMIR_PORT:-9009}:9009"
     volumes:
-      - ./observability/config/mimir.yaml:/etc/mimir/config.yaml:ro
+      - ./docker/observability/config/mimir.yaml:/etc/mimir/config.yaml:ro
       - mimir-data:/data/mimir
     restart: unless-stopped
     networks:

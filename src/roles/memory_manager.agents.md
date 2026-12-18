@@ -97,6 +97,53 @@ The memory manager owns memory curation and memory retrieval.
 - verify service readiness with `curl -sS http://127.0.0.1:8080/health`; `status` must be `"ready"` before encoding
 - start the `vector_encoding` container via `docker compose` when the endpoint is unreachable
 
+#### embedding text for structured memories
+
+- the `memories.content` column always stores the complete structured JSON object unchanged; never replace stored content with flattened text
+- when creating an embedding for a structured memory, do **not** send the raw JSON text (keys, braces, quotes, or schema labels). Build the encoder `text` from the JSON values only:
+  - parse `content` with `json.loads`
+  - recursively walk the parsed object and collect leaf values (strings, numbers, booleans)
+  - discard all keys and JSON punctuation so shared schema such as `"name"`, `"description"`, `"dependencies"`, `"exports"`, `"tags"` is never embedded
+  - skip empty values (`""`, `[]`, `{}`, `null`) so empty schema placeholders cannot create artificial cosine closeness between unrelated memories
+  - join the remaining values with `\n` (one value per line) and send that as `{"text": ...}`
+- then persist the resulting vector in `memory_embeddings` alongside the untouched JSON in `memories.content`
+
+  ```python
+  import json
+
+  def embedding_text(content: str) -> str:
+      lines: list[str] = []
+
+      def walk(node):
+          if isinstance(node, dict):
+              for value in node.values():
+                  walk(value)
+          elif isinstance(node, list):
+              for value in node:
+                  walk(value)
+          elif node is not None:
+              text = str(node).strip()
+              if text:
+                  lines.append(text)
+
+      walk(json.loads(content))
+      return "\n".join(lines)
+  ```
+
+  ```python
+  import json, os, urllib.request
+
+  payload = json.dumps({"text": embedding_text(content)}).encode("utf-8")
+  port = os.getenv("VECTOR_ENCODING_PORT", "8080")
+  request = urllib.request.Request(
+      f"http://127.0.0.1:{port}/encode",
+      data=payload,
+      headers={"Content-Type": "application/json"},
+      method="POST",
+  )
+  embedding = json.load(urllib.request.urlopen(request))["embedding"]
+  ```
+
 #### memory retrieval commands
 
 - may retrieve memories by type, project, and freshness state

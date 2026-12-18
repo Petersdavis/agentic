@@ -16,6 +16,11 @@ Graph stages:
 Generic CLI parsing, stdin/stdout handling, model resolution, and JSON helpers
 live in [`base.py`](src/pipelines/base.py:1). This module owns only the graph
 and its node-specific logic.
+
+Convention: prefer private member/helper functions (leading underscore) unless
+a symbol genuinely needs to be exposed; keep the exported API surface area
+minimal and refactor shared logic into a dedicated helper rather than widening
+the public API.
 """
 
 from __future__ import annotations
@@ -44,6 +49,7 @@ from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import Send  # noqa: E402
 
 from model_factory import (  # noqa: E402
+    MEMORY_MANAGER_MODEL_CONFIG,
     TASK_GROOMER_MODEL_CONFIG,
     ModelBacked,
     ModelFactory,
@@ -72,11 +78,15 @@ MODEL_ENV = PIPELINE_MODEL_CONFIG.model_env
 EXPOUND_ROLE_FILE = "task_expounder.agents.md"
 CHUNK_ROLE_FILE = "task_chunker.agents.md"
 GROOM_ROLE_FILE = "task_groomer.agents.md"
+MEMORY_MANAGER_ROLE_FILE = "memory_manager.agents.md"
+
+MEMORY_MANAGER_MODEL_FACTORY = ModelFactory(MEMORY_MANAGER_MODEL_CONFIG)
 
 MemoryProvider = Callable[[str, str, Sequence[str]], List[dict]]
 ExistingTasksProvider = Callable[[str], List[dict]]
 
 _MEMORY_CONTENT_LIMIT = 400
+_CHUNK_MAX_ATTEMPTS = 3
 
 
 class GroomerState(TypedDict, total=False):
@@ -170,8 +180,19 @@ def _format_memories(memories: Sequence[dict], *, limit: int = 25) -> str:
         return "(none)"
     lines: List[str] = []
     for item in memories[:limit]:
-        kind = item.get("type") or item.get("kind") or item.get("scope") or "memory"
-        name = item.get("name") or item.get("id") or "unnamed"
+        kind = (
+            item.get("type")
+            or item.get("memory_type")
+            or item.get("kind")
+            or item.get("scope")
+            or "memory"
+        )
+        name = (
+            item.get("name")
+            or item.get("path")
+            or item.get("id")
+            or "unnamed"
+        )
         body = (
             item.get("summary")
             or item.get("content")
@@ -183,6 +204,43 @@ def _format_memories(memories: Sequence[dict], *, limit: int = 25) -> str:
             body = body[:_MEMORY_CONTENT_LIMIT].rstrip() + "..."
         lines.append(f"- [{kind}] {name}: {body}")
     return "\n".join(lines)
+
+
+def _format_memory_chunk(memories: Sequence[dict]) -> str:
+    """Render memories as a standalone context message for the groomer agent."""
+    if not memories:
+        return ""
+    return f"Relevant file memories for this task:\n{_format_memories(memories)}"
+
+
+def _memory_manager_user_prompt(project: str, chunk: Dict[str, Any]) -> str:
+    return (
+        f"Project id: {project}\n\n"
+        "Find active file-level semantic memories related to the specific task "
+        "below. Return ONLY a JSON array of memory objects, each with `type`, "
+        "`name`, `path`, `summary`, and `content`. Return `[]` when no memory "
+        "is relevant.\n\n"
+        f"Task:\n{json.dumps(chunk, indent=2, default=str)}"
+    )
+
+
+def _parse_task_memories(text: str) -> List[dict]:
+    """Parse the memory_manager reply into a list of memory objects."""
+    try:
+        payload: Any = parse_json_response(text, list)
+    except ValueError:
+        try:
+            payload = parse_json_response(text, dict)
+        except ValueError:
+            return []
+        for key in ("results", "memories", "file_memories"):
+            candidate = payload.get(key)
+            if isinstance(candidate, list):
+                payload = candidate
+                break
+        else:
+            return []
+    return [dict(item) for item in ensure_list(payload) if isinstance(item, dict)]
 
 
 def _compact_memories(memories: Sequence[dict], *, limit: int = 15) -> List[dict]:
@@ -270,7 +328,6 @@ def groom_user_prompt(
     chunk: Dict[str, Any],
     chunks: Sequence[dict],
     existing_tasks: Sequence[dict],
-    memories: Sequence[dict],
 ) -> str:
     others = _other_chunks_summary(chunks, str(chunk.get("id") or ""))
     return (
@@ -280,7 +337,6 @@ def groom_user_prompt(
         f"{json.dumps(others, indent=2, default=str)}\n\n"
         f"Existing tasks (compact summary):\n"
         f"{_format_existing_tasks(existing_tasks)}\n\n"
-        f"Task and file memories:\n{_format_memories(memories)}\n\n"
         "Return only the JSON task object described in the role instructions. "
         "Preserve all chunk inputs/outputs and dependency links, and include the "
         "API changes and files to create or modify."
@@ -381,6 +437,22 @@ def validate_tasks(tasks: Sequence[dict]) -> None:
     _validate_ordering(tasks, label="task")
 
 
+def _parse_chunks(text: str) -> List[dict]:
+    """Parse chunker output into ordered chunks, raising on invalid JSON."""
+    try:
+        raw_chunks = parse_json_response(text, list)
+    except ValueError:
+        payload = parse_json_response(text, dict)
+        raw_chunks = (
+            payload.get("chunks") or payload.get("results") or payload.get("tasks")
+        )
+        if not isinstance(raw_chunks, list):
+            raise ValueError(
+                "chunker response did not contain a JSON array of chunks"
+            )
+    return normalize_chunks(raw_chunks)
+
+
 def merge_task(chunk: Dict[str, Any], groomed: Optional[Dict[str, Any]]) -> dict:
     """Merge a groomed task with its source chunk.
 
@@ -467,24 +539,74 @@ class TaskGroomer(ModelBacked):
         model: Optional[Any] = None,
         *,
         model_factory: Optional[ModelFactory] = None,
+        memory_manager_model: Optional[Any] = None,
+        memory_manager_model_factory: Optional[ModelFactory] = None,
         memory_provider: Optional[MemoryProvider] = None,
         existing_tasks_provider: Optional[ExistingTasksProvider] = None,
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
         self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
+        self._memory_manager_model = memory_manager_model
+        self._memory_manager_model_factory = (
+            memory_manager_model_factory or MEMORY_MANAGER_MODEL_FACTORY
+        )
         self._memory_provider = memory_provider
         self._existing_tasks_provider = existing_tasks_provider
         self._app: Optional[Any] = None
 
-    def invoke(self, system_prompt: str, user_prompt: str) -> str:
-        response = self.model.invoke(
+    @property
+    def memory_manager_model(self) -> Any:
+        return self._resolve_model(
+            "_memory_manager_model", self._memory_manager_model_factory
+        )
+
+    def _invoke_model(self, model: Any, system_prompt: str, user_prompt: str) -> str:
+        response = model.invoke(
             [
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=user_prompt),
             ]
         )
         return message_text(response)
+
+    def invoke(self, system_prompt: str, user_prompt: str) -> str:
+        return self._invoke_model(self.model, system_prompt, user_prompt)
+
+    def _invoke_groomer(
+        self,
+        system_prompt: str,
+        memories: Sequence[dict],
+        user_prompt: str,
+    ) -> str:
+        messages: List[Any] = [SystemMessage(content=system_prompt)]
+        memory_chunk = _format_memory_chunk(memories)
+        if memory_chunk:
+            messages.append(HumanMessage(content=memory_chunk))
+        messages.append(HumanMessage(content=user_prompt))
+        response = self.model.invoke(messages)
+        return message_text(response)
+
+    def _invoke_memory_manager(
+        self, project: str, chunk: Dict[str, Any]
+    ) -> List[dict]:
+        try:
+            text = self._invoke_model(
+                self.memory_manager_model,
+                load_role_prompt(MEMORY_MANAGER_ROLE_FILE),
+                _memory_manager_user_prompt(project, chunk),
+            )
+        except Exception:  # noqa: BLE001 - memory lookup is best-effort
+            return []
+        return _parse_task_memories(text)
+
+    def _fetch_task_memories(
+        self, project: str, chunk: Dict[str, Any]
+    ) -> List[dict]:
+        query = f"{chunk.get('title', '')} {chunk.get('summary', '')}".strip()
+        if self._memory_provider is not None:
+            return _safe_load_memories(self._memory_provider, project, query, ("file",))
+        return self._invoke_memory_manager(project, chunk)
 
     # -- graph nodes -----------------------------------------------------
 
@@ -526,20 +648,38 @@ class TaskGroomer(ModelBacked):
             brief = state.get("brief") or {}
             compact = state.get("compact_memories") or []
             self._telemetry_log("stage_start", stage="chunk", project=project)
-            text = self.invoke(
-                load_role_prompt(CHUNK_ROLE_FILE),
-                chunk_user_prompt(project, brief, compact),
+            system_prompt = load_role_prompt(CHUNK_ROLE_FILE)
+            base_prompt = chunk_user_prompt(project, brief, compact)
+            last_error: Optional[Exception] = None
+            for attempt in range(1, _CHUNK_MAX_ATTEMPTS + 1):
+                prompt = base_prompt
+                if last_error is not None:
+                    prompt = (
+                        f"{base_prompt}\n\n"
+                        f"Your previous response could not be parsed: {last_error}. "
+                        "Return only a single valid JSON array of chunk objects "
+                        "with no prose, markdown fences, trailing commas, or "
+                        "comments."
+                    )
+                text = self.invoke(system_prompt, prompt)
+                try:
+                    chunks = _parse_chunks(text)
+                except ValueError as exc:
+                    last_error = exc
+                    self._telemetry_log(
+                        "chunk_retry",
+                        stage="chunk",
+                        project=project,
+                        attempt=attempt,
+                        error=str(exc),
+                    )
+                    continue
+                _validate_ordering(chunks, label="chunk")
+                return {"chunks": chunks}
+            raise ValueError(
+                "chunker did not return valid JSON chunks after "
+                f"{_CHUNK_MAX_ATTEMPTS} attempts: {last_error}"
             )
-            try:
-                raw_chunks = parse_json_response(text, list)
-            except ValueError:
-                payload = parse_json_response(text, dict)
-                raw_chunks = payload.get("chunks") or payload.get("results")
-                if not isinstance(raw_chunks, list):
-                    raise
-            chunks = normalize_chunks(raw_chunks)
-            _validate_ordering(chunks, label="chunk")
-            return {"chunks": chunks}
         except Exception as exc:  # noqa: BLE001 - report through output contract
             return {"errors": [f"chunk failed: {exc}"]}
 
@@ -568,26 +708,21 @@ class TaskGroomer(ModelBacked):
             project = str(state.get("project") or "")
             chunks = state.get("chunks") or []
             existing_tasks = state.get("existing_tasks") or []
-            memories = _safe_load_memories(
-                self._memory_provider,
-                project,
-                f"{chunk.get('title', '')} {chunk.get('summary', '')}".strip(),
-                ("task", "file", "folder"),
-            )
             self._telemetry_log(
                 "stage_start",
                 stage="groom",
                 project=project,
                 chunk_id=chunk_id,
             )
-            text = self.invoke(
+            memories = self._fetch_task_memories(project, chunk)
+            text = self._invoke_groomer(
                 load_role_prompt(GROOM_ROLE_FILE),
+                memories,
                 groom_user_prompt(
                     project,
                     chunk,
                     chunks,
                     existing_tasks,
-                    memories,
                 ),
             )
             try:
@@ -677,6 +812,8 @@ def run_pipeline(
     *,
     model: Optional[Any] = None,
     model_factory: Optional[ModelFactory] = None,
+    memory_manager_model: Optional[Any] = None,
+    memory_manager_model_factory: Optional[ModelFactory] = None,
     memory_provider: Optional[MemoryProvider] = None,
     existing_tasks_provider: Optional[ExistingTasksProvider] = None,
     telemetry: Optional[Any] = None,
@@ -685,6 +822,8 @@ def run_pipeline(
     groomer = TaskGroomer(
         model=model,
         model_factory=model_factory,
+        memory_manager_model=memory_manager_model,
+        memory_manager_model_factory=memory_manager_model_factory,
         memory_provider=memory_provider,
         existing_tasks_provider=existing_tasks_provider,
         telemetry=telemetry,
@@ -698,6 +837,7 @@ def main(
     stdin: Optional[Any] = None,
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
+    memory_manager_model: Optional[Any] = None,
     telemetry: Optional[Any] = None,
 ) -> int:
     """CLI entrypoint. Prompt is read from stdin; JSON is written to stdout."""
@@ -709,7 +849,13 @@ def main(
         model: Optional[Any] = None,
         telemetry: Optional[Any] = None,
     ) -> Dict[str, Any]:
-        return run_pipeline(prompt, project, model=model, telemetry=telemetry)
+        return run_pipeline(
+            prompt,
+            project,
+            model=model,
+            memory_manager_model=memory_manager_model,
+            telemetry=telemetry,
+        )
 
     return run_pipeline_cli(
         _runner,
