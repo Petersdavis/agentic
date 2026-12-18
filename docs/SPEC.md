@@ -33,6 +33,55 @@ The master agent is the only human-facing agent and owns high-level coordination
   2. delegate to sub-agent if a sub-agent fits the purpose
   3. wait for final spec approval before initiating project work
 
+### Tools
+
+Tools are the only way the master agent acts on the repository or delegates
+work to a subsystem. The master agent is a tool-calling LangGraph loop: when
+the model returns structured tool calls, the graph routes them to the tool node
+and feeds the tool results back to the model until a text reply is produced.
+
+#### Attachment
+
+- Tools are LangChain `BaseTool` instances assembled by
+  [`build_master_tools()`](src/tools/master_tools.py:36) in
+  [`src/tools/master_tools.py`](src/tools/master_tools.py:1).
+- [`default_tools()`](src/master_agent.py:78) returns that registry and
+  [`MasterAgent`](src/master_agent.py:136) binds it to the chat model with
+  `model.bind_tools(tools)` before compiling the graph. Without bound tools the
+  model cannot emit structured tool calls and may print tool markup as text.
+- Each tool exposes a JSON schema derived from its Pydantic `args_schema`. The
+  model only sees registered tools; an unknown tool name receives an explicit
+  "not available" `ToolMessage` instead of crashing the turn.
+- Callers may replace or extend the tool set by passing `tools=[...]` to
+  `MasterAgent`. Tools return strings (JSON strings for structured results);
+  failures are returned as text so the conversation stays interactive.
+
+#### Tool categories
+
+- file tools — `read_file`, `list_files`, `search_text`, `write_file`; paths are
+  confined to the repository root and `write_file` rejects `projects/**` because
+  the orchestrator owns project mutations.
+- CLI entrypoint tools — `run_pipeline` runs
+  `src/pipelines/<pipeline>.py --project <id>` for the MCP layer 1 pipelines
+  (`task_groomer`, `repo_ingestion`, `worker_agent`, `review_agent`), and
+  `run_agent` runs `src/exec_agent.py <role>.agents.md` for the layer 2 roles.
+- shell, git, and docker tools — `execute_command`, `docker_exec`, `git_status`,
+  `git_diff`, `git_commit`, `git_create_branch`, `git_create_worktree`, and
+  `git_remove_worktree`. These are privileged and remain subject to the role
+  prompt restrictions (no direct worker execution, no project file writes).
+- progress tool — `todo_write` records the master agent's structured todo list
+  for multi-step work.
+
+#### Loop bounds and recovery
+
+- A single user turn may execute many tool calls before the model replies. The
+  master agent runs with a recursion limit of 80 (`DEFAULT_RECURSION_LIMIT`) so
+  multi-step investigations and pipeline delegations complete in one turn.
+- A turn that still hits the limit stops mid-loop with an `AIMessage` whose
+  `tool_calls` have no matching `ToolMessage`. Before the next turn, the master
+  agent appends synthetic aborted `ToolMessage`s for every unanswered call so
+  the checkpointed history stays valid for the provider.
+
 ## Orchestrator Agent
 
 The orchestrator agent owns execution after the final spec has been approved.

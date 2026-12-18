@@ -13,8 +13,9 @@ from langchain_core.language_models.chat_models import BaseChatModel  # noqa: E4
 from langchain_core.messages import AIMessage  # noqa: E402
 from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
 from langchain_core.tools import tool  # noqa: E402
+from langgraph.errors import GraphRecursionError  # noqa: E402
 
-from master_agent import MasterAgent  # noqa: E402
+from master_agent import DEFAULT_RECURSION_LIMIT, MasterAgent  # noqa: E402
 
 
 class FakeModel(BaseChatModel):
@@ -98,3 +99,46 @@ def test_reset_clears_thread_history():
     agent.reset()
     state = agent.app.get_state({"configurable": {"thread_id": "master"}})
     assert state.values.get("messages", []) == []
+
+
+def test_default_recursion_limit_is_80():
+    assert DEFAULT_RECURSION_LIMIT == 80
+
+
+def test_aborted_tool_loop_is_repaired_before_next_turn():
+    @tool
+    def ping(x: str) -> str:
+        """Ping tool."""
+        return f"pong:{x}"
+
+    def tool_call(call_id: str) -> AIMessage:
+        return AIMessage(
+            content="",
+            tool_calls=[{"name": "ping", "args": {"x": "a"}, "id": call_id}],
+        )
+
+    agent = MasterAgent(
+        model=FakeModel(
+            responses=[
+                tool_call("call-1"),
+                tool_call("call-2"),
+                tool_call("call-3"),
+                AIMessage("ok"),
+            ]
+        ),
+        tools=[ping],
+        recursion_limit=5,
+    )
+
+    try:
+        agent.send("loop forever")
+    except GraphRecursionError:
+        pass
+
+    assert agent.send("hello again") == "ok"
+    state = agent.app.get_state({"configurable": {"thread_id": "master"}})
+    messages = state.values["messages"]
+    tool_messages = [m for m in messages if type(m).__name__ == "ToolMessage"]
+    assert any(m.tool_call_id == "call-3" for m in tool_messages)
+    assert messages[-2].content == "hello again"
+    assert messages[-1].content == "ok"

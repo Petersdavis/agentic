@@ -130,6 +130,32 @@ PYTHONPATH=.shared_orchestrator python -m dag_schema.migration.cli check \
      4. Reviewer verifies criteria and diff.
      5. On approval: atomic commit created, workspace cleaned up, and status updated to `done`.
 
+### Master agent tools
+
+The master agent is a tool-calling LangGraph loop. Tools are the only way it
+inspects the repository, tracks progress, or delegates to sub-systems, and they
+are attached to the chat model with `model.bind_tools(...)`:
+
+- [`build_master_tools()`](src/tools/master_tools.py:36) in
+  [`src/tools/master_tools.py`](src/tools/master_tools.py:1) assembles the tool
+  registry from every tool module under [`src/tools/`](src/tools/).
+- [`default_tools()`](src/master_agent.py:78) returns that registry to
+  [`MasterAgent`](src/master_agent.py:136), which binds it before compiling the
+  conversation graph. Without bound tools the model cannot emit structured tool
+  calls and may print tool markup as plain text.
+- Each tool is a LangChain `BaseTool` with a JSON schema, and unknown tool names
+  return an explicit "not available" tool message rather than crashing the turn.
+- Callers can inject a custom tool set with `MasterAgent(tools=[...])`.
+
+Tool categories:
+
+| Category | Tools | Purpose |
+|----------|-------|---------|
+| File | `read_file`, `list_files`, `search_text`, `write_file` | Inspect and summarize repository context; writes under `projects/**` are rejected |
+| CLI entrypoints | `run_pipeline`, `run_agent` | Run MCP layer 1 pipelines (`task_groomer`, `repo_ingestion`, `worker_agent`, `review_agent`) and layer 2 roles via `src/exec_agent.py` |
+| Shell / Docker / Git | `execute_command`, `docker_exec`, `git_status`, `git_diff`, `git_commit`, `git_create_branch`, `git_create_worktree`, `git_remove_worktree` | Privileged environment operations, governed by the role prompt |
+| Progress | `todo_write` | Track multi-step master-agent work |
+
 ---
 
 ## 📋 Plan & Task Schema

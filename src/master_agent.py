@@ -44,7 +44,7 @@ from model_factory import (  # noqa: E402
 
 ROLE_FILE = Path(__file__).resolve().parent / "roles" / "master.agents.md"
 DEFAULT_THREAD_ID = "master"
-DEFAULT_RECURSION_LIMIT = 25
+DEFAULT_RECURSION_LIMIT = 80
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are the master agent, the human-facing control plane for the "
@@ -76,13 +76,15 @@ def load_role_prompt() -> str:
 
 
 def default_tools() -> List[BaseTool]:
-    """Return the tools currently available to the master agent.
+    """Return the tools available to the master agent.
 
-    Downstream agents and tools from ``src/roles/master.agents.md`` are not
-    implemented yet. Register tools here or pass them to :class:`MasterAgent`
-    when they become available.
+    The default set combines repository file tools with CLI tools that invoke
+    the M1 pipelines and the generic role runner. Callers may still inject a
+    custom ``tools`` sequence into :class:`MasterAgent`.
     """
-    return []
+    from tools.master_tools import build_master_tools
+
+    return build_master_tools()
 
 
 def _default_model_name(provider: str) -> str:
@@ -280,8 +282,9 @@ class MasterAgent:
     def send(self, prompt: str, *, thread_id: Optional[str] = None) -> str:
         """Send a user prompt and return the master agent's latest text reply."""
         app = self._ensure_app()
+        target_thread = thread_id or self._thread_id
         config = {
-            "configurable": {"thread_id": thread_id or self._thread_id},
+            "configurable": {"thread_id": target_thread},
             "recursion_limit": self._recursion_limit,
         }
         if self._telemetry is not None:
@@ -292,8 +295,9 @@ class MasterAgent:
                 prompt=prompt[:1000],
                 **self._telemetry_fields(),
             )
+        pending = self._unanswered_tool_messages(target_thread)
         result = app.invoke(
-            {"messages": [HumanMessage(content=prompt)]},
+            {"messages": [*pending, HumanMessage(content=prompt)]},
             config=config,
         )
         reply = self._extract_reply(result.get("messages", []))
@@ -310,6 +314,41 @@ class MasterAgent:
     def chat(self, prompt: str) -> str:
         """CLI-compatible alias for :meth:`send`."""
         return self.send(prompt)
+
+    def _unanswered_tool_messages(self, thread_id: str) -> List[ToolMessage]:
+        """Close tool calls left unanswered by an aborted graph turn.
+
+        A turn that stops mid-loop (for example when the recursion limit is
+        reached) leaves the checkpoint with an ``AIMessage`` whose ``tool_calls``
+        have no matching ``ToolMessage``. Providers reject that history on the
+        next request, so synthetic aborted results are appended to the input.
+        """
+        try:
+            state = self._app.get_state(
+                {"configurable": {"thread_id": thread_id}}
+            )
+        except Exception:  # noqa: BLE001 - recovery must never block a turn
+            return []
+        messages = list(
+            (getattr(state, "values", None) or {}).get("messages") or []
+        )
+        pending: dict[str, str] = {}
+        for message in messages:
+            if isinstance(message, AIMessage):
+                for call in getattr(message, "tool_calls", None) or []:
+                    call_id = call.get("id") or call.get("name") or ""
+                    if call_id:
+                        pending[call_id] = call.get("name") or call_id
+            elif isinstance(message, ToolMessage):
+                pending.pop(getattr(message, "tool_call_id", None), None)
+        return [
+            ToolMessage(
+                content="tool call aborted before completion",
+                tool_call_id=call_id,
+                name=name,
+            )
+            for call_id, name in pending.items()
+        ]
 
     def reset(self, *, thread_id: Optional[str] = None) -> None:
         """Drop stored history for the given thread so the next turn starts fresh."""
