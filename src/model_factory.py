@@ -21,11 +21,11 @@ from typing import Any, Optional, Sequence
 
 from dotenv import load_dotenv
 
-DEFAULT_PROVIDER = "openai"
+DEFAULT_PROVIDER = "deepseek"
 
 DEFAULT_PROVIDER_MODELS: dict[str, str] = {
     "openai": "gpt-4o",
-    "deepseek": "deepseek-chat",
+    "deepseek": "deepseek-flash",
     "anthropic": "claude-3-5-sonnet-latest",
     "gemini": "gemini-2.0-flash",
 }

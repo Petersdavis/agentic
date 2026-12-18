@@ -160,6 +160,16 @@ class MasterAgent:
         self._app: Optional[Any] = None
         self._lock = threading.Lock()
 
+    def _telemetry_fields(self) -> dict:
+        fields: dict = {}
+        resolved = getattr(self, "_resolved_model", None) or self._model
+        model_name = getattr(resolved, "model_name", None) or getattr(
+            resolved, "model", None
+        )
+        if isinstance(model_name, str) and model_name.strip():
+            fields["model"] = model_name.strip()
+        return fields
+
     # -- graph construction ----------------------------------------------
 
     def _agent_node(self, state: MasterState) -> dict:
@@ -171,7 +181,7 @@ class MasterAgent:
 
         model = self._resolved_model
         span = (
-            self._telemetry.span("master.turn", agent="master")
+            self._telemetry.span("master.turn", agent="master", stream="master")
             if self._telemetry is not None
             else _null_context()
         )
@@ -212,9 +222,11 @@ class MasterAgent:
                 self._telemetry.log(
                     "tool_call",
                     agent="master",
+                    stream="master",
                     tool=name,
                     args=args,
                     result=str(result)[:1000],
+                    **self._telemetry_fields(),
                 )
             results.append(
                 ToolMessage(content=str(result), tool_call_id=call_id, name=name)
@@ -252,7 +264,9 @@ class MasterAgent:
                 if self._tools:
                     model = model.bind_tools(self._tools)
                 if self._telemetry is not None:
-                    model = self._telemetry.wrap_model(model, agent="master")
+                    model = self._telemetry.wrap_model(
+                        model, agent="master", stream="master"
+                    )
                 self._app = self._build_graph(model)
             return self._app
 
@@ -274,8 +288,9 @@ class MasterAgent:
             self._telemetry.log(
                 "agent_turn",
                 agent="master",
-                thread_id=thread_id or self._thread_id,
+                stream="master",
                 prompt=prompt[:1000],
+                **self._telemetry_fields(),
             )
         result = app.invoke(
             {"messages": [HumanMessage(content=prompt)]},
@@ -286,8 +301,9 @@ class MasterAgent:
             self._telemetry.log(
                 "agent_reply",
                 agent="master",
-                thread_id=thread_id or self._thread_id,
+                stream="master",
                 reply=reply[:1000],
+                **self._telemetry_fields(),
             )
         return reply
 

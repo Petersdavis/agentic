@@ -1,17 +1,22 @@
-"""Telemetry facade and LLM request instrumentation.
+"""Abstract telemetry facade and LLM request instrumentation.
 
-:class:`TelemetryLogger` is a thin facade composing injectable components:
+:class:`TelemetryLogger` is an abstract, backend-agnostic facade. Concrete
+implementations (for example :class:`logger.loki.LokiTelemetryLogger`) own
+record delivery. The base class owns:
 
-* :class:`~logger.tracer.Tracer` — OpenTelemetry spans and trace correlation
-* :class:`~logger.sinks.LokiSink` / :class:`~logger.sinks.FileSink` — output
-* :class:`~logger.tokens.TokenUsage` — token accounting for cost validation
+* record construction and identity enrichment (the OpenTelemetry ``trace_id``);
+* OpenTelemetry span helpers;
+* LLM request instrumentation (token usage, duration, model identity, and
+  truncated prompt/response text).
 
-Each record is a structured JSON-serializable dict carrying a unique ``event``
-name, an ``agent`` label, optional ``project``/``stream`` labels, and whatever
-fields the call site provides. Every LLM request is captured through
-:meth:`TelemetryLogger.record_llm_request` (via :meth:`TelemetryLogger.wrap_model`
-or :meth:`TelemetryLogger.invoke_model`), including token usage, duration,
-model identity, and truncated prompt/response text.
+Identity model:
+
+* ``trace_id`` is the single identity attribute on every record. It comes from
+  OpenTelemetry and is propagated across processes through the standard W3C
+  ``TRACEPARENT`` header: the initial entrypoint starts a root span and exports
+  the header, and child processes inherit it from the environment.
+
+Every LLM request record includes the model name as the ``model`` attribute.
 """
 
 from __future__ import annotations
@@ -19,15 +24,9 @@ from __future__ import annotations
 import contextlib
 import time
 import uuid
-from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, Optional, Sequence
+from abc import ABC, abstractmethod
+from typing import Any, Dict, Iterator, Optional
 
-from logger.sinks import (
-    FallbackSink,
-    FileSink,
-    LokiSink,
-    TelemetrySink,
-)
 from logger.tokens import TokenUsage, extract_token_usage
 from logger.tracer import Tracer, otel_enabled, shutdown_tracing
 
@@ -38,16 +37,20 @@ DEFAULT_RESPONSE_CHAR_LIMIT = 4_000
 TelemetryRecord = Dict[str, Any]
 
 
-def new_thread_id(project_id: Optional[str] = None) -> str:
-    """Generate a unique thread_id for a single execution."""
-    suffix = uuid.uuid4().hex[:12]
-    prefix = f"orchestrator-{project_id}" if project_id else "orchestrator"
-    return f"{prefix}-{suffix}"
-
-
 def new_conversation_id(prefix: str = "conversation") -> str:
     """Generate a unique conversation_id for a human<->agent interaction."""
     return f"{prefix}-{uuid.uuid4().hex[:12]}"
+
+
+def model_identity(model: Any) -> Optional[str]:
+    """Return the model name for a chat model, if it exposes one."""
+    if model is None:
+        return None
+    for attr in ("model_name", "model", "model_id"):
+        value = getattr(model, attr, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
 
 
 def _truncate_text(value: Any, limit: int) -> Optional[str]:
@@ -81,38 +84,31 @@ def _messages_summary(messages: Any, limit: int) -> Optional[str]:
     return _truncate_text("\n".join(parts), limit)
 
 
-class TelemetryLogger:
-    """Structured telemetry facade with injectable sinks and tracing."""
+class TelemetryLogger(ABC):
+    """Abstract structured telemetry facade with injectable tracing."""
 
     def __init__(
         self,
         *,
-        sinks: Optional[Sequence[TelemetrySink]] = None,
         tracer: Optional[Tracer] = None,
-        logs_dir: Optional[Path | str] = None,
-        loki_url: Optional[str] = None,
         service_name: str = "agentic-orchestrator",
         default_agent: str = "orchestrator",
+        default_stream: str = "orchestrator",
         prompt_char_limit: int = DEFAULT_PROMPT_CHAR_LIMIT,
         response_char_limit: int = DEFAULT_RESPONSE_CHAR_LIMIT,
         enabled: bool = True,
     ) -> None:
-        self._sinks: list[TelemetrySink] = list(sinks) if sinks else self._default_sinks(logs_dir, loki_url)
         self._tracer = tracer or Tracer(service_name=service_name)
         self._default_agent = default_agent
+        self._default_stream = default_stream or "orchestrator"
         self._prompt_char_limit = prompt_char_limit
         self._response_char_limit = response_char_limit
         self._enabled = enabled
+        self._tracer.ensure_trace_id()
 
-    @staticmethod
-    def _default_sinks(
-        logs_dir: Optional[Path | str], loki_url: Optional[str]
-    ) -> list[TelemetrySink]:
-        """Loki first, falling back to a JSONL file when Loki is unreachable."""
-        loki = LokiSink(loki_url)
-        if logs_dir is None:
-            return [loki]
-        return [FallbackSink(loki, FileSink(Path(logs_dir) / "telemetry.jsonl"))]
+    @abstractmethod
+    def emit(self, record: TelemetryRecord) -> bool:
+        """Deliver a fully enriched telemetry record to the backend."""
 
     @property
     def enabled(self) -> bool:
@@ -122,51 +118,55 @@ class TelemetryLogger:
     def tracer(self) -> Tracer:
         return self._tracer
 
+    @property
+    def trace_id(self) -> Optional[str]:
+        return self._tracer.current_trace_id()
+
     def set_enabled(self, enabled: bool) -> None:
         self._enabled = bool(enabled)
 
     # -- record emission -------------------------------------------------
 
-    def _emit(self, record: TelemetryRecord) -> None:
+    def _publish(self, record: TelemetryRecord) -> None:
         if not self._enabled:
             return
         enriched = dict(record)
         enriched.setdefault("agent", self._default_agent)
         trace_id = self._tracer.current_trace_id()
-        span_id = self._tracer.current_span_id()
-        if trace_id and "trace_id" not in enriched:
+        if trace_id:
             enriched["trace_id"] = trace_id
-        if span_id and "span_id" not in enriched:
+        span_id = self._tracer.current_span_id()
+        if span_id:
             enriched["span_id"] = span_id
-        for sink in self._sinks:
-            try:
-                sink.emit(enriched)
-            except Exception:  # noqa: BLE001 - telemetry must never break callers
-                continue
+        try:
+            self.emit(enriched)
+        except Exception:  # noqa: BLE001 - telemetry must never break callers
+            return
 
     def log(
         self,
         event: str,
         *,
         agent: Optional[str] = None,
-        stream: str = "orchestrator",
+        stream: Optional[str] = None,
         project: Optional[str] = None,
         level: str = "info",
         **fields: Any,
     ) -> None:
         """Emit an arbitrary structured record."""
+        resolved_stream = stream or self._default_stream
         record: TelemetryRecord = {
             "event": event,
             "agent": agent or self._default_agent,
-            "component": stream,
-            "stream": stream,
+            "component": resolved_stream,
+            "stream": resolved_stream,
             "level": level,
             "timestamp": _now_iso(),
         }
         if project:
             record["project"] = project
         record.update({key: value for key, value in fields.items() if value is not None})
-        self._emit(record)
+        self._publish(record)
 
     def log_orchestrator(self, message: str, **fields: Any) -> None:
         self.log("message", stream="orchestrator", level="info", message=message, **fields)
@@ -200,9 +200,7 @@ class TelemetryLogger:
         self,
         *,
         agent: str,
-        stream: str = "orchestrator",
-        thread_id: Optional[str] = None,
-        span_id: Optional[str] = None,
+        stream: Optional[str] = None,
         conversation_id: Optional[str] = None,
         model: Optional[str] = None,
         input_tokens: Optional[int] = None,
@@ -216,8 +214,6 @@ class TelemetryLogger:
     ) -> None:
         """Log a structured agent execution event with token/observability fields."""
         fields: Dict[str, Any] = {
-            "thread_id": thread_id,
-            "span_id": span_id,
             "conversation_id": conversation_id,
             "model": model,
             "input_tokens": input_tokens,
@@ -241,8 +237,6 @@ class TelemetryLogger:
         span = self._active_span()
         if span is not None:
             attrs: Dict[str, Any] = {"agent.name": agent}
-            if thread_id:
-                attrs["agent.thread_id"] = thread_id
             if conversation_id:
                 attrs["agent.conversation_id"] = conversation_id
             if model:
@@ -300,14 +294,14 @@ class TelemetryLogger:
         response: Any = None,
         usage: Optional[TokenUsage] = None,
         duration_ms: Optional[float] = None,
-        stream: str = "orchestrator",
+        stream: Optional[str] = None,
         project: Optional[str] = None,
         error: Optional[str] = None,
         **fields: Any,
     ) -> TokenUsage:
         """Record one LLM request including token usage for cost validation."""
         resolved_usage = usage or extract_token_usage(response)
-        model_name = resolved_usage.model or _model_identity(model)
+        model_name = resolved_usage.model or model_identity(model)
         text = _response_text(response)
         record_fields: Dict[str, Any] = {
             "model": model_name,
@@ -328,7 +322,7 @@ class TelemetryLogger:
             stream=stream,
             project=project,
             level="error" if error else "info",
-            **{k: v for k, v in record_fields.items() if v is not None},
+            **{key: value for key, value in record_fields.items() if value is not None},
         )
         span = self._active_span()
         if span is not None:
@@ -351,7 +345,7 @@ class TelemetryLogger:
         model: Any,
         *,
         agent: str,
-        stream: str = "orchestrator",
+        stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
     ) -> Any:
@@ -381,7 +375,7 @@ class TelemetryLogger:
         messages: Any,
         *,
         agent: str,
-        stream: str = "orchestrator",
+        stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
         **invoke_kwargs: Any,
@@ -412,7 +406,7 @@ class InstrumentedModel:
         *,
         telemetry: TelemetryLogger,
         agent: str,
-        stream: str = "orchestrator",
+        stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
     ) -> None:
@@ -425,9 +419,16 @@ class InstrumentedModel:
 
     def invoke(self, messages: Any, **kwargs: Any) -> Any:
         started = time.perf_counter()
+        span_attributes: Dict[str, Any] = {}
+        model_name = model_identity(self._model)
+        if model_name:
+            span_attributes["llm.model"] = model_name
         try:
             with self._telemetry.span(
-                "llm.request", agent=self._agent, kind="client"
+                "llm.request",
+                agent=self._agent,
+                kind="client",
+                attributes=span_attributes,
             ):
                 response = self._model.invoke(messages, **kwargs)
         except Exception as exc:  # noqa: BLE001 - record failure then re-raise
@@ -459,13 +460,8 @@ class InstrumentedModel:
 
 
 def _model_identity(model: Any) -> Optional[str]:
-    if model is None:
-        return None
-    for attr in ("model_name", "model", "model_id"):
-        value = getattr(model, attr, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
+    """Backwards-compatible private alias for :func:`model_identity`."""
+    return model_identity(model)
 
 
 def _response_text(response: Any) -> Optional[str]:
@@ -495,37 +491,16 @@ def _now_iso() -> str:
     )
 
 
-def build_telemetry(
-    *,
-    logs_dir: Optional[Path | str] = None,
-    loki_url: Optional[str] = None,
-    default_agent: str = "orchestrator",
-    enabled: bool = True,
-) -> TelemetryLogger:
-    """Factory for a default-configured :class:`TelemetryLogger`.
-
-    Callers inject the returned instance into pipelines and agents; there is no
-    hidden global singleton.
-    """
-    return TelemetryLogger(
-        logs_dir=logs_dir,
-        loki_url=loki_url,
-        default_agent=default_agent,
-        enabled=enabled,
-    )
-
-
 __all__ = [
-    "DEFAULT_RESPONSE_CHAR_LIMIT",
     "DEFAULT_PROMPT_CHAR_LIMIT",
+    "DEFAULT_RESPONSE_CHAR_LIMIT",
     "InstrumentedModel",
     "TelemetryLogger",
     "TelemetryRecord",
     "TokenUsage",
-    "build_telemetry",
     "extract_token_usage",
+    "model_identity",
     "new_conversation_id",
-    "new_thread_id",
     "otel_enabled",
     "shutdown_tracing",
 ]

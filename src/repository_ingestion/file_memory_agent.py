@@ -59,6 +59,7 @@ def _call_model(
     *,
     telemetry: Any = None,
     project: Optional[str] = None,
+    stream: str = "memory",
     stage: str = "file_memory",
 ) -> Optional[str]:
     """Invoke ``model`` with the role first and the user payload second."""
@@ -76,7 +77,7 @@ def _call_model(
                     model,
                     messages,
                     agent="file_summary",
-                    stream="memory",
+                    stream=stream,
                     project=project,
                     record_fields={"stage": stage},
                 )
@@ -126,6 +127,7 @@ class FileMemoryAgent:
         embedder: Optional[EmbeddingCallable] = None,
         embed_on_persist: bool = True,
         telemetry: Optional[Any] = None,
+        stream: str = "memory",
     ) -> None:
         self._model = model
         self._memory_store = memory_store
@@ -138,6 +140,7 @@ class FileMemoryAgent:
         self._embed_on_persist = embed_on_persist
         self._model_name: Optional[str] = None
         self._telemetry = telemetry
+        self._stream = stream or "memory"
 
     @property
     def project(self) -> str:
@@ -155,6 +158,7 @@ class FileMemoryAgent:
             embedder=self._embedder,
             embed_on_persist=self._embed_on_persist,
             telemetry=self._telemetry,
+            stream=self._stream,
         )
 
     @property
@@ -180,6 +184,7 @@ class FileMemoryAgent:
             prompt,
             telemetry=self._telemetry,
             project=self._project,
+            stream=self._stream,
             stage=stage,
         )
 
@@ -540,6 +545,8 @@ def create_file_memory_chunks(
     project: str = "default",
     persist_memories: bool = True,
     scan_config: Optional[ScanConfig] = None,
+    telemetry: Optional[Any] = None,
+    stream: str = "memory",
 ) -> FileMemoryBatchResult:
     """Convenience wrapper: author memories for every file under ``root``."""
     agent = FileMemoryAgent(
@@ -548,5 +555,7 @@ def create_file_memory_chunks(
         project=project,
         scan_config=scan_config,
         persist_memories=persist_memories,
+        telemetry=telemetry,
+        stream=stream,
     )
     return agent.create_chunks_for_repository(root, project=project)

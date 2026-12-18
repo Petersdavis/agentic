@@ -173,7 +173,10 @@ def build_cli(
     if telemetry is None:
         from pipelines.base import resolve_telemetry
 
-        telemetry = resolve_telemetry()
+        telemetry = resolve_telemetry(
+            default_agent="master",
+            default_stream="master",
+        )
     if agent is None:
         agent = MasterAgent(telemetry=telemetry)
     emit = output or print
@@ -185,7 +188,8 @@ def build_cli(
         telemetry.log(
             "cli_prompt",
             agent="master",
-            thread_id=getattr(agent, "_thread_id", None),
+            stream="master",
+            entrypoint="main",
             prompt=prompt[:2000],
         )
         try:
@@ -196,6 +200,8 @@ def build_cli(
             telemetry.log(
                 "cli_error",
                 agent="master",
+                stream="master",
+                entrypoint="main",
                 level="error",
                 error=str(exc),
             )
@@ -210,6 +216,8 @@ def build_cli(
         telemetry.log(
             "cli_execute",
             agent="orchestrator",
+            stream="orchestrator",
+            entrypoint="main",
             project=project,
             prompt=prompt[:2000],
         )
@@ -221,6 +229,8 @@ def build_cli(
             telemetry.log(
                 "cli_error",
                 agent="orchestrator",
+                stream="orchestrator",
+                entrypoint="main",
                 project=project,
                 level="error",
                 error=str(exc),
@@ -233,6 +243,8 @@ def build_cli(
             telemetry.log(
                 "cli_error",
                 agent="orchestrator",
+                stream="orchestrator",
+                entrypoint="main",
                 project=project,
                 level="error",
                 error=f"orchestrator exited with code {result.returncode}",

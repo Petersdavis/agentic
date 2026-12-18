@@ -472,7 +472,7 @@ class TaskGroomer(ModelBacked):
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
-        self._set_telemetry(telemetry, agent=PIPELINE_NAME)
+        self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
         self._memory_provider = memory_provider
         self._existing_tasks_provider = existing_tasks_provider
         self._app: Optional[Any] = None
@@ -641,7 +641,13 @@ class TaskGroomer(ModelBacked):
         telemetry = getattr(self, "_telemetry", None)
         if telemetry is None:
             return
-        telemetry.log(event, agent=PIPELINE_NAME, **fields)
+        telemetry.log(
+            event,
+            agent=PIPELINE_NAME,
+            stream=PIPELINE_NAME,
+            entrypoint=PIPELINE_NAME,
+            **fields,
+        )
 
     def run(self, prompt: str, project: str) -> Dict[str, Any]:
         self._telemetry_project = project
@@ -709,6 +715,7 @@ def main(
         _runner,
         description=PIPELINE_DESCRIPTION,
         agent=PIPELINE_NAME,
+        stream=PIPELINE_NAME,
         argv=argv,
         stdin=stdin,
         stdout=stdout,

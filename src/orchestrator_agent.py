@@ -195,7 +195,7 @@ class OrchestratorAgent(ModelBacked):
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
-        self._set_telemetry(telemetry, agent="orchestrator")
+        self._set_telemetry(telemetry, agent="orchestrator", stream="orchestrator")
         self._task_manager_model = task_manager_model
         self._task_manager_model_factory = (
             task_manager_model_factory or TASK_MANAGER_MODEL_FACTORY
@@ -238,7 +238,13 @@ class OrchestratorAgent(ModelBacked):
         telemetry = getattr(self, "_telemetry", None)
         if telemetry is None:
             return
-        telemetry.log(event, agent="orchestrator", **fields)
+        fields.setdefault("entrypoint", "orchestrator")
+        telemetry.log(
+            event,
+            agent="orchestrator",
+            stream="orchestrator",
+            **fields,
+        )
 
     def _fetch_pending_tasks(self, project: str) -> List[dict]:
         if self._pending_tasks_provider is not None:
@@ -482,6 +488,12 @@ def main(
         default=DEFAULT_MAX_ITERATIONS,
         help="Maximum orchestrator iterations before stopping",
     )
+    parser.add_argument(
+        "--loki-url",
+        dest="loki_url",
+        default=None,
+        help="Loki base URL override for telemetry.",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     stdin = stdin if stdin is not None else sys.stdin
@@ -492,7 +504,11 @@ def main(
     if resolved_telemetry is None:
         from pipelines.base import resolve_telemetry
 
-        resolved_telemetry = resolve_telemetry()
+        resolved_telemetry = resolve_telemetry(
+            default_agent="orchestrator",
+            default_stream="orchestrator",
+            loki_url=args.loki_url,
+        )
 
     def emit(text: str) -> None:
         if not text:
@@ -513,7 +529,13 @@ def main(
         )
     except Exception as exc:  # noqa: BLE001 - surface as an error line
         resolved_telemetry.log(
-            "agent_error", agent="orchestrator", project=args.project, level="error", error=str(exc)
+            "agent_error",
+            agent="orchestrator",
+            stream="orchestrator",
+            entrypoint="orchestrator",
+            project=args.project,
+            level="error",
+            error=str(exc),
         )
         emit(f"[orchestrator] error: {exc}")
         return 1
@@ -521,6 +543,8 @@ def main(
     resolved_telemetry.log(
         "agent_complete",
         agent="orchestrator",
+        stream="orchestrator",
+        entrypoint="orchestrator",
         project=args.project,
         level="info" if result.get("ok") else "error",
         ok=bool(result.get("ok")),

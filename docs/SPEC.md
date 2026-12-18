@@ -251,20 +251,45 @@ Telemetry is verbose by default and should be treated as an audit trail for orch
 ### Dependency injection
 
 - telemetry shall be injected into pipelines and agents; there is no module-global telemetry singleton
-- a `TelemetryLogger` facade composes injectable components: `Tracer` (OpenTelemetry), `LokiSink`, `FileSink`, and `TokenUsage`
-- every pipeline CLI entrypoint, the main agents (`MasterAgent`, `OrchestratorAgent`), and the generic role runner (`exec_agent`) shall emit structured telemetry records
+- `TelemetryLogger` is an abstract facade owning record construction, span helpers, and LLM instrumentation
+- `LokiTelemetryLogger` is the concrete backend that pushes every record to Loki via `LokiSink`
+- telemetry is Loki-only: there is no file sink and no disk persistence of telemetry records
+- `resolve_telemetry` builds a Loki logger scoped with `loki_url`, `default_agent`, and `default_stream`; it never writes to disk
+- every pipeline CLI entrypoint, the main agents (`MasterAgent`, `OrchestratorAgent`), the interactive CLI (`main`), and the generic role runner (`exec_agent`) shall emit structured telemetry records
+
+### Identity model
+
+- every emitted record carries exactly two identity attributes: `trace_id` and `span_id`, both OpenTelemetry ids
+- `trace_id` is shared across processes: the initial entrypoint starts a root span and exports the W3C `TRACEPARENT` (and `TRACESTATE`) header to the environment; child processes inherit and propagate the same `trace_id`
+- `span_id` identifies the emitting process span; each process has its own root span id and records the active OTel span id when a span is open
+- `orchestrator_runner` forwards the inherited trace context environment to subprocesses
+- `--loki-url` lets any CLI override the Loki endpoint used for telemetry
 
 ### LLM request capture
 
 - every LLM request shall emit an `llm_request` telemetry record
-- each `llm_request` record shall include the `agent` label, the model identity, `input_tokens`, `output_tokens`, `total_tokens`, `cached_tokens`, `duration_ms`, and truncated prompt/response text for cost validation
+- each `llm_request` record shall include the `agent` label, the model name as a `model` attribute, `input_tokens`, `output_tokens`, `total_tokens`, `cached_tokens`, `duration_ms`, and truncated prompt/response text for cost validation
+- agent lifecycle records (`agent_start`, `agent_complete`, `agent_turn`, `agent_reply`) shall include the model name as a `model` attribute
 
 ### Loki
 
-- all telemetry should be sent to Loki; file-based logs are deprecated
+- all telemetry should be sent to Loki; file-based logs are purged
 - Loki records should use the application name `agentic`
 - each Loki stream shall carry the `agent` label in addition to `app`/`component`
 - structured records shall be emitted as JSON lines so token counts and trace identifiers are queryable
+
+### Pipeline entrypoint identity
+
+- `TelemetryLogger` accepts `default_agent` and `default_stream` so an injected
+  logger can tag records without every call site repeating the label
+- every pipeline CLI passes its entrypoint name as both `stream` and
+  `entrypoint`; lifecycle records (`pipeline_start`, `pipeline_complete`,
+  `pipeline_error`) shall carry these fields so pipelines never appear under the
+  `orchestrator` stream
+- pipeline stage records shall use the pipeline entrypoint as their `stream`
+  and `entrypoint` field, while the `agent` label keeps the pipeline name
+- agents outside a pipeline keep their role label as `agent` and default to the
+  `orchestrator` stream unless they declare their own `stream`
 
 ### Expectations
 

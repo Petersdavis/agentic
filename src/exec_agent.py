@@ -32,13 +32,16 @@ if str(_SRC_DIR) not in sys.path:
 
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 
-from logger.telemetry import TelemetryLogger, build_telemetry  # noqa: E402
+from logger.loki import build_loki_telemetry  # noqa: E402
+from logger.telemetry import (  # noqa: E402
+    TelemetryLogger,
+    model_identity,
+)
 from model_factory import (  # noqa: E402
     EXEC_AGENT_MODEL_CONFIG,
     ModelFactory,
 )
 from pipelines.base import (  # noqa: E402
-    default_telemetry_logs_dir,
     load_role_prompt,
     message_text,
 )
@@ -83,8 +86,12 @@ def run_role(
     if model is None:
         factory = model_factory or EXEC_MODEL_FACTORY
         model = factory.create(provider=provider, model=model_name)
-    resolved_telemetry = telemetry or default_exec_telemetry()
     agent_label = role_path.name.removesuffix(".agents.md") or "exec_agent"
+    resolved_telemetry = telemetry or build_loki_telemetry(
+        default_agent=agent_label,
+        default_stream="exec_agent",
+    )
+    resolved_model_name = model_name or model_identity(model)
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=prompt),
@@ -92,29 +99,30 @@ def run_role(
     resolved_telemetry.log(
         "agent_start",
         agent=agent_label,
+        stream="exec_agent",
+        entrypoint="exec_agent",
         role=str(role_path.name),
         provider=provider,
-        model=model_name,
+        model=resolved_model_name,
         prompt=prompt[:2000],
     )
     response = resolved_telemetry.invoke_model(
         model,
         messages,
         agent=agent_label,
+        stream="exec_agent",
     )
     reply = message_text(response)
     resolved_telemetry.log(
         "agent_complete",
         agent=agent_label,
+        stream="exec_agent",
+        entrypoint="exec_agent",
         role=str(role_path.name),
+        model=resolved_model_name,
         reply=reply[:2000],
     )
     return reply
-
-
-def default_exec_telemetry() -> TelemetryLogger:
-    """Build the default telemetry facade used when none is injected."""
-    return build_telemetry(logs_dir=default_telemetry_logs_dir())
 
 
 def main(
@@ -124,6 +132,7 @@ def main(
     stdout: Optional[Any] = None,
     model: Optional[Any] = None,
     telemetry: Optional[TelemetryLogger] = None,
+    loki_url: Optional[str] = None,
 ) -> int:
     """CLI entrypoint for generic role execution."""
     parser = argparse.ArgumentParser(
@@ -138,7 +147,9 @@ def main(
     )
     parser.add_argument("--provider", default=None)
     parser.add_argument("--model", dest="model_name", default=None)
+    parser.add_argument("--loki-url", dest="loki_url", default=None)
     args = parser.parse_args(list(argv) if argv is not None else None)
+    resolved_loki_url = loki_url or args.loki_url
 
     stdin = stdin if stdin is not None else sys.stdin
     stdout = stdout if stdout is not None else sys.stdout
@@ -153,7 +164,10 @@ def main(
         stdout.flush()
         return 1
 
-    resolved_telemetry = telemetry or default_exec_telemetry()
+    resolved_telemetry = telemetry or build_loki_telemetry(
+        loki_url=resolved_loki_url,
+        default_stream="exec_agent",
+    )
     try:
         reply = run_role(
             args.role,
@@ -165,7 +179,12 @@ def main(
         )
     except Exception as exc:  # noqa: BLE001 - surface as a plain error line
         resolved_telemetry.log(
-            "agent_error", agent=str(args.role), level="error", error=str(exc)
+            "agent_error",
+            agent=str(args.role),
+            stream="exec_agent",
+            entrypoint="exec_agent",
+            level="error",
+            error=str(exc),
         )
         stdout.write(f"agent execution failed: {exc}\n")
         stdout.flush()

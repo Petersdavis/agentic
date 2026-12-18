@@ -15,7 +15,7 @@ if str(SRC) not in sys.path:
 
 from langchain_core.messages import AIMessage  # noqa: E402
 
-from logger.sinks import FileSink, LokiSink, TelemetrySink  # noqa: E402
+from logger.sinks import LokiSink, TelemetrySink  # noqa: E402
 from logger.telemetry import TelemetryLogger  # noqa: E402
 from logger.tokens import TokenUsage, extract_token_usage  # noqa: E402
 from model_factory import ModelBacked  # noqa: E402
@@ -33,6 +33,17 @@ class RecordingSink(TelemetrySink):
 
     def events(self, name: str) -> List[Dict[str, Any]]:
         return [r for r in self.records if r.get("event") == name]
+
+
+class RecordingTelemetry(TelemetryLogger):
+    """Concrete in-memory telemetry logger for unit tests."""
+
+    def __init__(self, sink: RecordingSink, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._sink = sink
+
+    def emit(self, record: Dict[str, Any]) -> bool:
+        return self._sink.emit(record)
 
 
 class UsageModel:
@@ -58,7 +69,7 @@ class UsageModel:
 
 
 def _telemetry(sink: RecordingSink) -> TelemetryLogger:
-    return TelemetryLogger(sinks=[sink], enabled=True)
+    return RecordingTelemetry(sink, enabled=True)
 
 
 def test_extract_token_usage_from_usage_metadata():
@@ -231,11 +242,90 @@ def test_loki_sink_pushes_agent_label(tmp_path, monkeypatch):
     assert line["total_tokens"] == 12
 
 
-def test_file_sink_writes_jsonl(tmp_path):
-    sink = FileSink(tmp_path / "telemetry.jsonl")
-    assert sink.emit({"event": "x", "agent": "a"}) is True
-    lines = (tmp_path / "telemetry.jsonl").read_text(encoding="utf-8").splitlines()
-    assert json.loads(lines[0]) == {"event": "x", "agent": "a"}
+def test_log_uses_default_stream_when_none_given():
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(
+        sink, default_agent="review_agent", default_stream="review_agent"
+    )
+    telemetry.log("pipeline_complete", project="agentic")
+    record = sink.events("pipeline_complete")[0]
+    assert record["stream"] == "review_agent"
+    assert record["component"] == "review_agent"
+    assert record["agent"] == "review_agent"
+
+
+def test_explicit_stream_overrides_default_stream():
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink, default_stream="orchestrator")
+    telemetry.log("pipeline_complete", stream="repo_ingestion")
+    record = sink.events("pipeline_complete")[0]
+    assert record["stream"] == "repo_ingestion"
+    assert record["component"] == "repo_ingestion"
+
+
+def test_records_carry_only_otel_trace_and_span_identity(monkeypatch):
+    monkeypatch.setenv(
+        "TRACEPARENT",
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    )
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    telemetry.log("pipeline_start", project="agentic")
+    record = sink.events("pipeline_start")[0]
+    assert record["trace_id"] == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert record["span_id"]
+    assert "thread_id" not in record
+    assert "conversation_thread_id" not in record
+    assert "otel_span_id" not in record
+
+
+def test_trace_id_is_created_and_exported_for_child_processes(monkeypatch):
+    import os
+
+    monkeypatch.delenv("TRACEPARENT", raising=False)
+    monkeypatch.delenv("TRACESTATE", raising=False)
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    trace_id = telemetry.trace_id
+    assert trace_id and len(trace_id) == 32
+    assert os.environ["TRACEPARENT"].split("-")[1] == trace_id
+
+
+def test_trace_id_is_inherited_from_traceparent(monkeypatch):
+    monkeypatch.setenv(
+        "TRACEPARENT",
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+    )
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    assert telemetry.trace_id == "0af7651916cd43dd8448eb211c80319c"
+
+
+def test_trace_id_from_traceparent_rejects_invalid_values():
+    from logger.tracer import trace_id_from_traceparent
+
+    assert trace_id_from_traceparent("bad") is None
+    assert trace_id_from_traceparent("00-" + "0" * 32 + "-abc-01") is None
+    assert (
+        trace_id_from_traceparent("00-0AF7651916CD43DD8448EB211C80319C-abc-01")
+        == "0af7651916cd43dd8448eb211c80319c"
+    )
+
+
+def test_llm_request_records_model_name_attribute():
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    telemetry.record_llm_request(
+        agent="file_summary",
+        model=type("M", (), {"model_name": "deepseek-flash"})(),
+        prompt=["hi"],
+        response=AIMessage(
+            content="ok",
+            usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+        ),
+    )
+    record = sink.events("llm_request")[0]
+    assert record["model"] == "deepseek-flash"
 
 
 def test_no_global_telemetry_singleton():

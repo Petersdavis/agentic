@@ -1,13 +1,10 @@
-"""Structured telemetry sinks.
+"""Structured Loki telemetry sink.
 
-A sink accepts a single telemetry record and emits it somewhere. All sinks are
-best-effort and never raise into caller code.
+A sink accepts a single telemetry record and emits it to Loki. All sink
+operations are best-effort and never raise into caller code.
 
-* :class:`LokiSink` pushes structured JSON lines to Loki with the labels
-  required by the SPEC (``app``, ``component``, ``agent``, ``service_name``,
-  ``project``) plus trace correlation metadata.
-* :class:`FileSink` writes JSONL records to a local file as a fallback when
-  Loki is unavailable.
+Loki records carry the labels required by the SPEC (``app``, ``component``,
+``agent``, ``service_name``, ``project``) plus trace correlation metadata.
 """
 
 from __future__ import annotations
@@ -15,7 +12,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -130,40 +126,3 @@ class LokiSink(TelemetrySink):
         except (HTTPError, URLError, TimeoutError, OSError):
             self._reset_available()
             return False
-
-
-class FileSink(TelemetrySink):
-    """Append structured JSONL records to a local file (fallback sink)."""
-
-    def __init__(self, path: Path | str) -> None:
-        self._path = Path(path)
-        self._lock = threading.Lock()
-
-    @property
-    def path(self) -> Path:
-        return self._path
-
-    def emit(self, record: Dict[str, Any]) -> bool:
-        line = json.dumps(record, separators=(",", ":"), default=str)
-        try:
-            with self._lock:
-                self._path.parent.mkdir(parents=True, exist_ok=True)
-                with open(self._path, "a", encoding="utf-8") as handle:
-                    handle.write(line + "\n")
-                    handle.flush()
-            return True
-        except OSError:
-            return False
-
-
-class FallbackSink(TelemetrySink):
-    """Emit to the first sink that succeeds (for example Loki, then a file)."""
-
-    def __init__(self, *sinks: TelemetrySink) -> None:
-        self._sinks = list(sinks)
-
-    def emit(self, record: Dict[str, Any]) -> bool:
-        for sink in self._sinks:
-            if sink.emit(record):
-                return True
-        return False

@@ -17,9 +17,9 @@ from model_factory import (  # noqa: E402
 )
 
 
-def test_default_model_name_falls_back_to_openai():
+def test_default_model_name_falls_back_to_deepseek_flash():
     assert default_model_name("anthropic") == "claude-3-5-sonnet-latest"
-    assert default_model_name("unknown") == "gpt-4o"
+    assert default_model_name("unknown") == "deepseek-flash"
 
 
 def test_model_config_resolve_uses_provider_default(monkeypatch):
@@ -30,7 +30,7 @@ def test_model_config_resolve_uses_provider_default(monkeypatch):
         model_env=("TEST_MODEL",),
         provider="deepseek",
     )
-    assert config.resolve() == ("deepseek", "deepseek-chat")
+    assert config.resolve() == ("deepseek", "deepseek-flash")
 
 
 def test_model_config_resolve_explicit_wins_over_env(monkeypatch):
@@ -40,9 +40,9 @@ def test_model_config_resolve_explicit_wins_over_env(monkeypatch):
         provider_env=("TEST_PROVIDER",),
         model_env=("TEST_MODEL",),
         provider="deepseek",
-        model="deepseek-chat",
+        model="deepseek-flash",
     )
-    assert config.resolve() == ("deepseek", "deepseek-chat")
+    assert config.resolve() == ("deepseek", "deepseek-flash")
 
 
 def test_model_config_resolve_prefers_env_over_default_provider(monkeypatch):

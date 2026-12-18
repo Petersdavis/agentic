@@ -129,6 +129,10 @@ def run_orchestrator_stream(
         cmd = _build_command(project, resolved_script, max_iterations=max_iterations)
     else:
         cmd = list(command)
+    resolved_env = dict(os.environ if env is None else env)
+    for key in ("TRACEPARENT", "TRACESTATE"):
+        if os.environ.get(key):
+            resolved_env.setdefault(key, os.environ[key])
 
     proc = subprocess.Popen(
         cmd,
@@ -138,7 +142,7 @@ def run_orchestrator_stream(
         stderr=subprocess.STDOUT,
         text=True,
         bufsize=1,
-        env=env,
+        env=resolved_env,
     )
     assert proc.stdin is not None and proc.stdout is not None
 

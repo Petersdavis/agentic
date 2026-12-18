@@ -35,10 +35,8 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from logger.telemetry import (  # noqa: E402
-    TelemetryLogger,
-    build_telemetry,
-)
+from logger.loki import build_loki_telemetry  # noqa: E402
+from logger.telemetry import TelemetryLogger  # noqa: E402
 from model_factory import (  # noqa: E402  (re-exported for compatibility)
     DEFAULT_MODEL_ENV,
     DEFAULT_PROVIDER_ENV,
@@ -51,17 +49,15 @@ from model_factory import (  # noqa: E402  (re-exported for compatibility)
 ROLES_DIR = _SRC_DIR / "roles"
 
 
-def default_telemetry_logs_dir() -> Path:
-    """Return the default local fallback telemetry directory."""
-    return _SRC_DIR.parent / "docker" / "observability" / "logs"
-
-
 def resolve_telemetry(
     telemetry: Optional[TelemetryLogger] = None,
     *,
     disabled: bool = False,
+    loki_url: Optional[str] = None,
+    default_agent: str = "orchestrator",
+    default_stream: str = "orchestrator",
 ) -> TelemetryLogger:
-    """Return the injected telemetry facade or build a default one.
+    """Return the injected telemetry facade or build a Loki-backed one.
 
     ``disabled`` short-circuits telemetry so CLI calls can opt out with no
     side effects. Injection is preferred; this factory is only the safety net
@@ -69,8 +65,10 @@ def resolve_telemetry(
     """
     if telemetry is not None:
         return telemetry
-    return build_telemetry(
-        logs_dir=default_telemetry_logs_dir(),
+    return build_loki_telemetry(
+        loki_url=loki_url,
+        default_agent=default_agent,
+        default_stream=default_stream,
         enabled=not disabled,
     )
 
@@ -262,6 +260,12 @@ def build_base_parser(description: str) -> argparse.ArgumentParser:
         default=None,
         help="Optional model name override",
     )
+    parser.add_argument(
+        "--loki-url",
+        dest="loki_url",
+        default=None,
+        help="Loki base URL override for telemetry.",
+    )
     return parser
 
 
@@ -284,6 +288,7 @@ def run_pipeline_cli(
     require_prompt: Optional[Callable[[argparse.Namespace], bool]] = None,
     telemetry: Optional[TelemetryLogger] = None,
     agent: Optional[str] = None,
+    stream: Optional[str] = None,
 ) -> int:
     """Generic pipeline CLI loop shared by all MCP layer 1 pipelines.
 
@@ -334,8 +339,14 @@ def run_pipeline_cli(
             model=args.model,
         )
 
-    resolved_telemetry = resolve_telemetry(telemetry)
     resolved_agent = agent or description.split(":", 1)[0].strip() or "pipeline"
+    resolved_stream = stream or resolved_agent
+    resolved_telemetry = resolve_telemetry(
+        telemetry,
+        default_agent=resolved_agent,
+        default_stream=resolved_stream,
+        loki_url=getattr(args, "loki_url", None),
+    )
     extra_kwargs = (
         resolve_runner_kwargs(args) if resolve_runner_kwargs is not None else {}
     )
@@ -343,6 +354,8 @@ def run_pipeline_cli(
     resolved_telemetry.log(
         "pipeline_start",
         agent=resolved_agent,
+        stream=resolved_stream,
+        entrypoint=resolved_agent,
         project=args.project,
         description=description,
         model=getattr(resolved_model, "model_name", None),
@@ -360,6 +373,8 @@ def run_pipeline_cli(
         resolved_telemetry.log(
             "pipeline_error",
             agent=resolved_agent,
+            stream=resolved_stream,
+            entrypoint=resolved_agent,
             project=args.project,
             level="error",
             error=str(exc),
@@ -373,6 +388,8 @@ def run_pipeline_cli(
     resolved_telemetry.log(
         "pipeline_complete",
         agent=resolved_agent,
+        stream=resolved_stream,
+        entrypoint=resolved_agent,
         project=args.project,
         level="info" if ok else "error",
         ok=ok,

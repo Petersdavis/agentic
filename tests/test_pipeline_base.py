@@ -18,6 +18,20 @@ from pipelines.base import (  # noqa: E402
     resolve_model_settings,
     run_pipeline_cli,
 )
+from logger.telemetry import TelemetryLogger  # noqa: E402
+
+
+class RecordingTelemetry(TelemetryLogger):
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append(record)
+        return True
+
+    def events(self, name):
+        return [r for r in self.records if r.get("event") == name]
 
 
 def test_resolve_model_settings_uses_env_fallbacks(monkeypatch):
@@ -121,6 +135,57 @@ def test_run_pipeline_cli_requires_project_argument():
         assert exc.code == 2
     else:  # pragma: no cover
         raise AssertionError("expected argparse SystemExit")
+
+
+def test_run_pipeline_cli_tags_lifecycle_records_with_entrypoint():
+    telemetry = RecordingTelemetry(enabled=True)
+
+    def runner(prompt, project, *, model=None, telemetry=None):
+        return {"ok": True, "count": 2}
+
+    stdout = io.StringIO()
+    rc = run_pipeline_cli(
+        runner,
+        description="repo_ingestion: scan repository",
+        agent="repo_ingestion",
+        stream="repo_ingestion",
+        argv=["--project", "agentic"],
+        stdin=io.StringIO(""),
+        stdout=stdout,
+        require_prompt=lambda args: False,
+        telemetry=telemetry,
+    )
+    assert rc == 0
+    for event in ("pipeline_start", "pipeline_complete"):
+        records = telemetry.events(event)
+        assert len(records) == 1
+        assert records[0]["stream"] == "repo_ingestion"
+        assert records[0]["entrypoint"] == "repo_ingestion"
+        assert records[0]["agent"] == "repo_ingestion"
+        assert records[0]["trace_id"]
+        assert records[0]["span_id"]
+    assert telemetry.events("pipeline_complete")[0]["result_summary"] == "count=2"
+
+
+def test_run_pipeline_cli_stream_defaults_to_agent_name():
+    telemetry = RecordingTelemetry(enabled=True)
+
+    def runner(prompt, project, *, model=None, telemetry=None):
+        return {"ok": True, "count": 1}
+
+    run_pipeline_cli(
+        runner,
+        description="task_groomer: groom tasks",
+        agent="task_groomer",
+        argv=["--project", "agentic"],
+        stdin=io.StringIO(""),
+        stdout=io.StringIO(),
+        require_prompt=lambda args: False,
+        telemetry=telemetry,
+    )
+    record = telemetry.events("pipeline_complete")[0]
+    assert record["stream"] == "task_groomer"
+    assert record["entrypoint"] == "task_groomer"
 
 
 def test_parse_json_response_rejects_wrong_type():

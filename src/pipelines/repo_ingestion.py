@@ -204,7 +204,7 @@ class RepoIngestionPipeline(ModelBacked):
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
-        self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream="memory")
+        self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
         self._memory_store = memory_store
         self._store = store
         self._scan_config = scan_config or ScanConfig()
@@ -262,13 +262,20 @@ class RepoIngestionPipeline(ModelBacked):
             embedder=self._embedder,
             embed_on_persist=self._embed_on_persist,
             telemetry=self._telemetry,
+            stream=PIPELINE_NAME,
         )
 
     def _telemetry_log(self, event: str, **fields: Any) -> None:
         telemetry = getattr(self, "_telemetry", None)
         if telemetry is None:
             return
-        telemetry.log(event, agent=PIPELINE_NAME, stream="memory", **fields)
+        telemetry.log(
+            event,
+            agent=PIPELINE_NAME,
+            stream=PIPELINE_NAME,
+            entrypoint=PIPELINE_NAME,
+            **fields,
+        )
 
     def _emit_stream(self, payload: Dict[str, Any]) -> None:
         """Write a single compact JSON record to the dry-run stream."""
@@ -715,6 +722,7 @@ def main(
         _runner,
         description=PIPELINE_DESCRIPTION,
         agent=PIPELINE_NAME,
+        stream=PIPELINE_NAME,
         argv=argv,
         stdin=stdin,
         stdout=resolved_stdout,
