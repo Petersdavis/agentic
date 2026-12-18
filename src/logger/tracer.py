@@ -48,6 +48,33 @@ _PROVIDER_LOCK = threading.Lock()
 _PROVIDER_INITIALIZED = False
 _PROVIDER: Any = None
 
+_ROOT_LOCK = threading.Lock()
+_ROOT_CM: Optional[Any] = None
+_ROOT_TOKEN: Optional[Any] = None
+_ROOT_SPAN_ID: Optional[str] = None
+
+
+def reset_trace_context() -> None:
+    """Detach and clear the process root span (used by tests and shutdown)."""
+    global _ROOT_CM, _ROOT_TOKEN, _ROOT_SPAN_ID
+    with _ROOT_LOCK:
+        root_cm, root_token = _ROOT_CM, _ROOT_TOKEN
+        _ROOT_CM = None
+        _ROOT_TOKEN = None
+        _ROOT_SPAN_ID = None
+    if root_cm is not None:
+        try:
+            root_cm.__exit__(None, None, None)
+        except Exception:  # noqa: BLE001
+            pass
+    if root_token is not None:
+        try:
+            otel_context.detach(root_token)
+        except Exception:  # noqa: BLE001
+            pass
+    os.environ.pop(TRACEPARENT_ENV, None)
+    os.environ.pop(TRACESTATE_ENV, None)
+
 
 def trace_id_from_traceparent(value: Optional[str]) -> Optional[str]:
     """Parse a 32-hex trace id out of a W3C ``traceparent`` header."""
@@ -145,9 +172,6 @@ class Tracer:
         )
         self._tracer_name = tracer_name
         self._enabled = otel_enabled() if enabled is None else bool(enabled)
-        self._root_cm: Optional[Any] = None
-        self._root_token: Optional[Any] = None
-        self._root_span_id: Optional[str] = None
 
     @property
     def enabled(self) -> bool:
@@ -164,52 +188,60 @@ class Tracer:
             return None
 
     def ensure_trace_id(self) -> str:
-        """Ensure one trace id for this run and export it for child processes.
+        """Ensure one process-wide trace id and export it for child processes.
 
         Joins an inherited W3C ``TRACEPARENT`` when present; otherwise starts a
         new root span. Outside OTel the same propagation header is synthesized
-        so child processes still share the trace id.
+        so child processes still share the trace id. The root span is global so
+        every logger in the process shares one ``trace_id``.
         """
-        if self.enabled and self._root_cm is None:
+        global _ROOT_CM, _ROOT_TOKEN, _ROOT_SPAN_ID
+        if self.enabled and _ROOT_CM is None and _ROOT_SPAN_ID is None:
             tracer = self.get_tracer()
             if tracer is not None:
-                try:
-                    carrier = {
-                        key: os.environ[key]
-                        for key in (TRACEPARENT_ENV, TRACESTATE_ENV)
-                        if os.environ.get(key)
-                    }
-                    parent_ctx = extract(carrier) if carrier else otel_context.Context()
-                    parent_span = trace.get_current_span(parent_ctx)
-                    parent_valid = bool(
-                        parent_span is not None
-                        and parent_span.get_span_context().is_valid
-                    )
-                    if parent_valid:
-                        self._root_token = otel_context.attach(parent_ctx)
-                    self._root_cm = tracer.start_as_current_span("agentic.trace")
-                    self._root_cm.__enter__()
-                    root_ctx = trace.get_current_span().get_span_context()
-                    if getattr(root_ctx, "is_valid", False):
-                        self._root_span_id = format(root_ctx.span_id, "016x")
-                    out: Dict[str, Any] = {}
-                    inject(out)
-                    if out.get("traceparent"):
-                        os.environ[TRACEPARENT_ENV] = str(out["traceparent"])
-                    if out.get("tracestate"):
-                        os.environ[TRACESTATE_ENV] = str(out["tracestate"])
-                except Exception:  # noqa: BLE001 - tracing must never break callers
-                    self._root_cm = None
+                with _ROOT_LOCK:
+                    if _ROOT_CM is None and _ROOT_SPAN_ID is None:
+                        try:
+                            carrier: Dict[str, str] = {}
+                            if os.environ.get(TRACEPARENT_ENV):
+                                carrier["traceparent"] = os.environ[TRACEPARENT_ENV]
+                            if os.environ.get(TRACESTATE_ENV):
+                                carrier["tracestate"] = os.environ[TRACESTATE_ENV]
+                            parent_ctx = (
+                                extract(carrier) if carrier else None
+                            )
+                            if parent_ctx is not None and trace.get_current_span(
+                                parent_ctx
+                            ).get_span_context().is_valid:
+                                _ROOT_TOKEN = otel_context.attach(parent_ctx)
+                            _ROOT_CM = tracer.start_as_current_span("agentic.trace")
+                            _ROOT_CM.__enter__()
+                            root_ctx = trace.get_current_span().get_span_context()
+                            if getattr(root_ctx, "is_valid", False):
+                                _ROOT_SPAN_ID = format(root_ctx.span_id, "016x")
+                            out: Dict[str, Any] = {}
+                            inject(out)
+                            if out.get("traceparent"):
+                                os.environ[TRACEPARENT_ENV] = str(out["traceparent"])
+                            if out.get("tracestate"):
+                                os.environ[TRACESTATE_ENV] = str(out["tracestate"])
+                        except Exception:  # noqa: BLE001 - tracing must never break callers
+                            _ROOT_CM = None
+                            _ROOT_SPAN_ID = None
 
         if trace_id_from_traceparent(os.environ.get(TRACEPARENT_ENV)) is None:
             trace_id = uuid.uuid4().hex
             span_id = uuid.uuid4().hex[:16]
             os.environ[TRACEPARENT_ENV] = f"00-{trace_id}-{span_id}-01"
-            self._root_span_id = span_id
-        elif self._root_span_id is None:
-            self._root_span_id = span_id_from_traceparent(
-                os.environ.get(TRACEPARENT_ENV)
-            )
+            with _ROOT_LOCK:
+                if _ROOT_SPAN_ID is None:
+                    _ROOT_SPAN_ID = span_id
+        elif _ROOT_SPAN_ID is None:
+            with _ROOT_LOCK:
+                if _ROOT_SPAN_ID is None:
+                    _ROOT_SPAN_ID = span_id_from_traceparent(
+                        os.environ.get(TRACEPARENT_ENV)
+                    )
 
         return self.current_trace_id() or ""
 
@@ -234,8 +266,8 @@ class Tracer:
                     return format(ctx.span_id, "016x")
             except Exception:  # noqa: BLE001
                 pass
-        if self._root_span_id:
-            return self._root_span_id
+        if _ROOT_SPAN_ID:
+            return _ROOT_SPAN_ID
         return span_id_from_traceparent(os.environ.get(TRACEPARENT_ENV))
 
     def span(
@@ -298,16 +330,5 @@ class Tracer:
 
     def shutdown(self) -> None:
         """Detach the root trace context and shut down the provider."""
-        if self._root_cm is not None:
-            try:
-                self._root_cm.__exit__(None, None, None)
-            except Exception:  # noqa: BLE001
-                pass
-            self._root_cm = None
-        if self._root_token is not None:
-            try:
-                otel_context.detach(self._root_token)
-            except Exception:  # noqa: BLE001
-                pass
-            self._root_token = None
+        reset_trace_context()
         shutdown_tracing()

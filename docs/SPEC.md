@@ -271,6 +271,15 @@ Telemetry is verbose by default and should be treated as an audit trail for orch
 - each `llm_request` record shall include the `agent` label, the model name as a `model` attribute, `input_tokens`, `output_tokens`, `total_tokens`, `cached_tokens`, `duration_ms`, and truncated prompt/response text for cost validation
 - agent lifecycle records (`agent_start`, `agent_complete`, `agent_turn`, `agent_reply`) shall include the model name as a `model` attribute
 
+### LLM metrics (Tempo attributes → Mimir)
+
+- every LLM request shall also emit OpenTelemetry metrics through `MetricsRecorder`
+- metrics are low-cardinality and exported over OTLP (Alloy `:4317` → Mimir via `/otlp`)
+- `llm.tokens` counter (`{token}`) with attributes `agent.name`, `gen_ai.request.model`, `gen_ai.system` (provider), `stream`, `project`, and `gen_ai.token.type` (`input` | `output` | `cached`)
+- `llm.request.duration` histogram (seconds) with the same base attributes
+- `llm.request.count` counter with the same base attributes plus `status` (`ok` | `error`)
+- metric attributes must never include `trace_id`, `span_id`, prompts, or response text
+
 ### Loki
 
 - all telemetry should be sent to Loki; file-based logs are purged

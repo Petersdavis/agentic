@@ -1,6 +1,7 @@
-"""Telemetry package: tracer, Loki sink/client, token accounting, and facade."""
+"""Telemetry package: tracer, metrics, Loki sink/client, token accounting, and facade."""
 
 from .loki import LokiTelemetryLogger, build_loki_telemetry
+from .metrics import MetricsRecorder, shutdown_metrics
 from .sinks import (
     DEFAULT_APP_NAME,
     DEFAULT_LOKI_TIMEOUT,
@@ -40,6 +41,7 @@ __all__ = [
     "InstrumentedModel",
     "LokiSink",
     "LokiTelemetryLogger",
+    "MetricsRecorder",
     "TRACEPARENT_ENV",
     "TelemetryLogger",
     "TelemetryRecord",
@@ -51,6 +53,7 @@ __all__ = [
     "model_identity",
     "new_conversation_id",
     "otel_enabled",
+    "shutdown_metrics",
     "shutdown_tracing",
     "span_id_from_traceparent",
     "trace_id_from_traceparent",

@@ -27,6 +27,7 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterator, Optional
 
+from logger.metrics import MetricsRecorder
 from logger.tokens import TokenUsage, extract_token_usage
 from logger.tracer import Tracer, otel_enabled, shutdown_tracing
 
@@ -91,6 +92,7 @@ class TelemetryLogger(ABC):
         self,
         *,
         tracer: Optional[Tracer] = None,
+        metrics: Optional[MetricsRecorder] = None,
         service_name: str = "agentic-orchestrator",
         default_agent: str = "orchestrator",
         default_stream: str = "orchestrator",
@@ -99,6 +101,7 @@ class TelemetryLogger(ABC):
         enabled: bool = True,
     ) -> None:
         self._tracer = tracer or Tracer(service_name=service_name)
+        self._metrics = metrics
         self._default_agent = default_agent
         self._default_stream = default_stream or "orchestrator"
         self._prompt_char_limit = prompt_char_limit
@@ -117,6 +120,10 @@ class TelemetryLogger(ABC):
     @property
     def tracer(self) -> Tracer:
         return self._tracer
+
+    @property
+    def metrics(self) -> Optional[MetricsRecorder]:
+        return self._metrics
 
     @property
     def trace_id(self) -> Optional[str]:
@@ -324,6 +331,19 @@ class TelemetryLogger(ABC):
             level="error" if error else "info",
             **{key: value for key, value in record_fields.items() if value is not None},
         )
+        if self._metrics is not None:
+            self._metrics.record_llm_request(
+                agent=agent,
+                model=model_name,
+                provider=resolved_usage.provider,
+                stream=stream or self._default_stream,
+                project=project,
+                input_tokens=resolved_usage.input_tokens,
+                output_tokens=resolved_usage.output_tokens,
+                cached_tokens=resolved_usage.cached_tokens,
+                duration_ms=duration_ms,
+                status="error" if error else "ok",
+            )
         span = self._active_span()
         if span is not None:
             attrs: Dict[str, Any] = {"llm.model": model_name}

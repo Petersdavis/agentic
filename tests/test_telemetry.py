@@ -18,7 +18,15 @@ from langchain_core.messages import AIMessage  # noqa: E402
 from logger.sinks import LokiSink, TelemetrySink  # noqa: E402
 from logger.telemetry import TelemetryLogger  # noqa: E402
 from logger.tokens import TokenUsage, extract_token_usage  # noqa: E402
+from logger.tracer import reset_trace_context  # noqa: E402
 from model_factory import ModelBacked  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_trace_context():
+    reset_trace_context()
+    yield
+    reset_trace_context()
 
 
 class RecordingSink(TelemetrySink):
@@ -326,6 +334,90 @@ def test_llm_request_records_model_name_attribute():
     )
     record = sink.events("llm_request")[0]
     assert record["model"] == "deepseek-flash"
+
+
+class _RecordingInstrument:
+    def __init__(self, name):
+        self.name = name
+        self.adds = []
+        self.recorded = []
+
+    def add(self, value, attributes=None, **kwargs):
+        self.adds.append((value, dict(attributes or {})))
+
+    def record(self, value, attributes=None, **kwargs):
+        self.recorded.append((value, dict(attributes or {})))
+
+
+class _RecordingMeter:
+    def __init__(self):
+        self.instruments = {}
+
+    def create_counter(self, name, **kwargs):
+        return self.instruments.setdefault(name, _RecordingInstrument(name))
+
+    def create_histogram(self, name, **kwargs):
+        return self.instruments.setdefault(name, _RecordingInstrument(name))
+
+
+def test_llm_request_emits_token_and_latency_metrics():
+    from logger.metrics import MetricsRecorder
+
+    meter = _RecordingMeter()
+    metrics = MetricsRecorder(meter=meter, enabled=True)
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    telemetry._metrics = metrics
+    telemetry.record_llm_request(
+        agent="file_summary",
+        model=type("M", (), {"model_name": "deepseek-flash"})(),
+        prompt=["hi"],
+        response=AIMessage(
+            content="ok",
+            usage_metadata={
+                "input_tokens": 100,
+                "output_tokens": 20,
+                "total_tokens": 120,
+                "input_token_details": {"cache_read": 40},
+            },
+            response_metadata={"model_name": "deepseek-flash"},
+        ),
+        duration_ms=250.0,
+        stream="repo_ingestion",
+        project="agentic",
+    )
+    tokens = meter.instruments["llm.tokens"]
+    counts = {
+        attrs["gen_ai.token.type"]: value for value, attrs in tokens.adds
+    }
+    assert counts == {"input": 100, "output": 20, "cached": 40}
+    assert tokens.adds[0][1]["gen_ai.request.model"] == "deepseek-flash"
+    assert tokens.adds[0][1]["agent.name"] == "file_summary"
+    assert tokens.adds[0][1]["stream"] == "repo_ingestion"
+    duration = meter.instruments["llm.request.duration"].recorded[0]
+    assert duration[0] == pytest.approx(0.25)
+    assert duration[1]["project"] == "agentic"
+    requests = meter.instruments["llm.request.count"].adds[0]
+    assert requests[0] == 1
+    assert requests[1]["status"] == "ok"
+
+
+def test_llm_request_error_is_counted_with_error_status():
+    from logger.metrics import MetricsRecorder
+
+    meter = _RecordingMeter()
+    sink = RecordingSink()
+    telemetry = RecordingTelemetry(sink)
+    telemetry._metrics = MetricsRecorder(meter=meter, enabled=True)
+    telemetry.record_llm_request(
+        agent="review_agent",
+        model="deepseek-flash",
+        error="provider down",
+        duration_ms=10.0,
+    )
+    assert meter.instruments["llm.request.count"].adds[0][1]["status"] == "error"
+    tokens = meter.instruments.get("llm.tokens")
+    assert tokens is None or not tokens.adds
 
 
 def test_no_global_telemetry_singleton():
