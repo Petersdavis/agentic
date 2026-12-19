@@ -158,3 +158,72 @@ def test_pending_tasks_provider_avoids_task_manager_model():
     assert result["ok"] is True
     assert result["results"]["stop_reason"] == "no_pending_tasks"
     assert projects == ["proj", "proj"]
+
+
+def test_orchestrator_runs_tool_loop_for_tool_calling_models():
+    """The orchestrator must execute tool calls rather than ignore them."""
+    from langchain_core.tools import tool
+
+    from orchestrator_agent import OrchestratorAgent
+
+    calls: list[str] = []
+
+    @tool("run_pipeline")
+    def run_pipeline(pipeline: str, project: str, prompt: str = "") -> str:
+        """Record a pipeline invocation."""
+        calls.append(f"{pipeline}:{project}")
+        return '{"ok": true, "summary": "reviewed"}'
+
+    tool_request = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "run_pipeline",
+                "args": {"pipeline": "review_agent", "project": "proj", "prompt": "{}"},
+                "id": "call-1",
+            }
+        ],
+    )
+    model = ScriptedModel(responses=[tool_request, AIMessage(content="task merged")])
+    agent = OrchestratorAgent(
+        model=model,
+        pending_tasks_provider=lambda project: [{"id": "t1"}] if not calls else [],
+        tools=[run_pipeline],
+    )
+    result = agent.run("", "proj")
+
+    assert calls == ["review_agent:proj"]
+    assert result["results"]["outputs"] == ["task merged"]
+
+
+def test_orchestrator_role_tools_cover_delegation_and_workspace():
+    """The orchestrator role must own delegation, git and container tools."""
+    from tools.role_tools import resolve_role_tools
+
+    names = {tool.name for tool in resolve_role_tools("orchestrator")}
+    assert {"run_pipeline", "run_agent", "execute_command"} <= names
+    assert {"git_create_worktree", "git_remove_worktree", "git_commit"} <= names
+    assert "docker_exec" in names
+
+
+def test_default_pending_tasks_provider_reads_plan_store():
+    """fetch_tasks reads SQLite instead of asking a model to invent tasks."""
+    from orchestrator_agent import default_pending_tasks_provider
+    from storage.projects import ProjectRepository
+    from storage.sqlite import SqliteStore
+    from storage.task_store import PlanStore
+
+    store = SqliteStore(":memory:")
+    ProjectRepository(store).register_project("demo", ".", description="demo")
+    PlanStore(store).replace_plan_tasks(
+        "demo",
+        [
+            {"id": "t1", "title": "Ready", "status": "pending"},
+            {"id": "t2", "title": "Blocked by t1", "status": "pending", "depends_on": ["t1"]},
+        ],
+    )
+
+    pending = default_pending_tasks_provider("demo", store=store)
+
+    assert [task["id"] for task in pending] == ["t1"]
+    assert pending[0]["ready"] is True

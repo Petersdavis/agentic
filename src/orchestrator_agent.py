@@ -46,6 +46,7 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langchain_core.tools import BaseTool  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
 from model_factory import (  # noqa: E402
@@ -61,12 +62,20 @@ from pipelines.base import (  # noqa: E402
     message_text,
     parse_json_response,
 )
+from tool_loop import (  # noqa: E402
+    DEFAULT_MAX_TOOL_ROUNDS,
+    run_tool_loop,
+)
+from tools.role_tools import resolve_role_tools  # noqa: E402
+
+REPO_ROOT = _SRC_DIR.parent
 
 ORCHESTRATOR_DESCRIPTION = (
     "Orchestrator agent: deterministic LangGraph loop over pending project tasks"
 )
 ORCHESTRATOR_ROLE_FILE = "orchestrator.agents.md"
 TASK_MANAGER_ROLE_FILE = "task_manager.agents.md"
+ORCHESTRATOR_ROLE_NAME = "orchestrator"
 
 ORCHESTRATOR_MODEL_FACTORY = ModelFactory(ORCHESTRATOR_AGENT_MODEL_CONFIG)
 TASK_MANAGER_MODEL_FACTORY = ModelFactory(TASK_MANAGER_MODEL_CONFIG)
@@ -191,6 +200,8 @@ class OrchestratorAgent(ModelBacked):
         model_factory: Optional[ModelFactory] = None,
         task_manager_model_factory: Optional[ModelFactory] = None,
         pending_tasks_provider: Optional[PendingTasksProvider] = None,
+        tools: Optional[Sequence[BaseTool]] = None,
+        max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
         on_output: Optional[OutputCallback] = None,
         telemetry: Optional[Any] = None,
     ) -> None:
@@ -201,6 +212,8 @@ class OrchestratorAgent(ModelBacked):
             task_manager_model_factory or TASK_MANAGER_MODEL_FACTORY
         )
         self._pending_tasks_provider = pending_tasks_provider
+        self._tools = list(tools) if tools is not None else None
+        self._max_tool_rounds = int(max_tool_rounds)
         self._on_output = on_output
         self._app: Optional[Any] = None
 
@@ -225,12 +238,21 @@ class OrchestratorAgent(ModelBacked):
         user_prompt: str,
         *,
         stage: str = "orchestrate",
+        use_tools: bool = False,
     ) -> str:
-        response = model.invoke(
-            [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=user_prompt),
-            ]
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_prompt),
+        ]
+        tools = self._resolve_tools() if use_tools else []
+        if not tools:
+            return message_text(model.invoke(messages))
+        response = run_tool_loop(
+            self._bind_tools(model),
+            messages,
+            tools=tools,
+            max_rounds=self._max_tool_rounds,
+            on_tool_call=self._log_tool_call,
         )
         return message_text(response)
 
@@ -245,6 +267,36 @@ class OrchestratorAgent(ModelBacked):
             stream="orchestrator",
             **fields,
         )
+
+    def _resolve_tools(self) -> List[BaseTool]:
+        """Return the orchestrator role tool set, resolving it once."""
+        if self._tools is None:
+            self._tools = list(
+                resolve_role_tools(ORCHESTRATOR_ROLE_NAME, root=REPO_ROOT)
+            )
+        return self._tools
+
+    def _bind_tools(self, model: Any) -> Any:
+        """Bind the orchestrator tool set to ``model`` when it supports it."""
+        tools = self._resolve_tools()
+        if not tools:
+            return model
+        bind = getattr(model, "bind_tools", None)
+        if not callable(bind):
+            return model
+        try:
+            return bind(tools)
+        except NotImplementedError:
+            return model
+
+    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
+        self._telemetry_log(
+            "tool_call",
+            tool=name,
+            args=args,
+            result=str(result)[:1000],
+        )
+        self._emit(f"[orchestrate] tool={name} result={str(result)[:200]}")
 
     def _fetch_pending_tasks(self, project: str) -> List[dict]:
         if self._pending_tasks_provider is not None:
@@ -309,6 +361,7 @@ class OrchestratorAgent(ModelBacked):
                     outputs,
                 ),
                 stage="orchestrate",
+                use_tools=True,
             )
         except Exception as exc:  # noqa: BLE001 - report through output contract
             self._emit(f"[orchestrate] error={exc}")
@@ -393,6 +446,19 @@ class OrchestratorAgent(ModelBacked):
 # ----------------------------------------------------------------------
 # Output contract and entrypoints
 # ----------------------------------------------------------------------
+
+
+def default_pending_tasks_provider(
+    project: str, *, store: Optional[Any] = None
+) -> List[dict]:
+    """Return ready pending tasks for ``project`` from the SQLite plan store."""
+    from storage.projects import ProjectRepository
+    from storage.sqlite import bootstrap_store
+    from storage.task_store import PlanStore
+
+    resolved_store = store or bootstrap_store(repo_root=REPO_ROOT)
+    plan_id = ProjectRepository(resolved_store).resolve_plan_id(project)
+    return PlanStore(resolved_store).get_pending_tasks(plan_id, ready_only=True)
 
 
 def determine_stop_reason(state: OrchestratorState) -> str:
@@ -522,7 +588,9 @@ def main(
             args.project,
             model=model,
             task_manager_model=task_manager_model,
-            pending_tasks_provider=pending_tasks_provider,
+            pending_tasks_provider=(
+                pending_tasks_provider or default_pending_tasks_provider
+            ),
             max_iterations=args.max_iterations,
             on_output=emit,
             telemetry=resolved_telemetry,
