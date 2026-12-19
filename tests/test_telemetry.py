@@ -425,3 +425,40 @@ def test_no_global_telemetry_singleton():
 
     assert not hasattr(telemetry_module, "get_telemetry")
     assert not hasattr(telemetry_module, "set_telemetry")
+
+
+def test_instrumented_model_bind_tools_keeps_instrumentation():
+    """Bound models must still record llm_request, not fall through __getattr__."""
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.outputs import ChatGeneration, ChatResult
+    from langchain_core.tools import tool
+
+    from logger.telemetry import InstrumentedModel
+
+    class _ToolModel(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "tool-model"
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            return ChatResult(
+                generations=[ChatGeneration(message=AIMessage(content="ok"))]
+            )
+
+        def bind_tools(self, tools, **kwargs):
+            return self.bind(tools=list(tools))
+
+    @tool("noop")
+    def noop() -> str:
+        """Do nothing."""
+        return "ok"
+
+    sink = RecordingSink()
+    telemetry = _telemetry(sink)
+    wrapped = telemetry.wrap_model(_ToolModel(), agent="worker_agent")
+
+    bound = wrapped.bind_tools([noop])
+
+    assert isinstance(bound, InstrumentedModel)
+    bound.invoke([("human", "hi")])
+    assert len(sink.events("llm_request")) == 1

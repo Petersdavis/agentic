@@ -475,6 +475,25 @@ class InstrumentedModel:
         )
         return response
 
+    def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
+        """Bind tools while staying instrumented.
+
+        ``__getattr__`` would forward to the wrapped model and return a plain
+        ``RunnableBinding``, silently dropping LLM request records for every
+        tool-bound agent.
+        """
+        bound = self._model.bind_tools(tools, **kwargs)
+        if isinstance(bound, InstrumentedModel):
+            return bound
+        return InstrumentedModel(
+            bound,
+            telemetry=self._telemetry,
+            agent=self._agent,
+            stream=self._stream,
+            project=self._project,
+            record_fields=self._record_fields,
+        )
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._model, name)
 
