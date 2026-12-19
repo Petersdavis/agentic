@@ -47,6 +47,7 @@ from pipelines.base import (  # noqa: E402
     message_text,
 )
 from tool_loop import (  # noqa: E402
+    bind_tools,
     run_tool_loop,
 )
 from tools.role_tools import resolve_role_tools  # noqa: E402
@@ -73,19 +74,6 @@ def resolve_role_path(role: str) -> Path:
 def load_role_prompt_from_path(path: Path) -> str:
     """Read and strip a role prompt file."""
     return path.read_text(encoding="utf-8").strip()
-
-
-def _bind_tools(model: Any, tools: Sequence[BaseTool]) -> Any:
-    """Bind ``tools`` to ``model`` when it supports tool calling."""
-    if not tools:
-        return model
-    bind = getattr(model, "bind_tools", None)
-    if not callable(bind):
-        return model
-    try:
-        return bind(tools)
-    except NotImplementedError:
-        return model
 
 
 def run_role(
@@ -123,7 +111,7 @@ def run_role(
         factory = model_factory or EXEC_MODEL_FACTORY
         model = factory.create(provider=provider, model=model_name)
     resolved_model_name = model_name or model_identity(model)
-    model = _bind_tools(model, resolved_tools)
+    model = bind_tools(model, resolved_tools)
     instrumented = resolved_telemetry.wrap_model(
         model, agent=agent_label, stream="exec_agent"
     )

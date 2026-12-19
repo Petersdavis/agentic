@@ -5,7 +5,9 @@ The worker agent performs implementation work inside the provisioned workspace a
 ### responsibilities
 
 - execute the selected task using the provided workspace and context
-- modify files, run commands, and gather evidence for the task
+- work inside the provided workspace path; it is an isolated git worktree on
+  the task branch
+- modify files, run commands, and commit the task work in that worktree
 - follow the task boundary precisely and stop when the task is complete
 - emit structured memory discoveries when useful
 - keep changes localized to the requested work

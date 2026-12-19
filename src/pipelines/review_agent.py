@@ -14,8 +14,9 @@ Graph stages:
 
 1. ``prepare`` — normalize the task, workspace, container, diff, and
    validation payload.
-2. ``review`` — run the ``reviewer`` role prompt and parse a structured
-   decision (approve/reject plus actionable feedback).
+2. ``review`` — run the ``reviewer`` role prompt with the reviewer role tool
+   set bound (read-only files, git inspection, command execution, task and
+   memory tools) and parse a structured decision (approve/reject plus feedback).
 3. ``finalize`` — assemble the review output contract.
 
 Output contract: ``ok``, optional ``error``, terse ``summary``, and an
@@ -43,7 +44,7 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langchain_core.tools import BaseTool  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
 from model_factory import (  # noqa: E402
@@ -54,7 +55,6 @@ from model_factory import (  # noqa: E402
 from pipelines.base import (  # noqa: E402
     error_result,
     load_role_prompt,
-    message_text,
     parse_json_response,
     run_pipeline_cli,
 )
@@ -64,6 +64,10 @@ from pipelines.inputs import (  # noqa: E402
     first_present,
     parse_structured_input,
 )
+from role_loop import run_role_loop  # noqa: E402
+from storage.sqlite import SqliteStore, bootstrap_store  # noqa: E402
+from tool_loop import DEFAULT_MAX_TOOL_ROUNDS  # noqa: E402
+from tools.role_tools import resolve_role_tools  # noqa: E402
 
 PIPELINE_NAME = "review_agent"
 PIPELINE_DESCRIPTION = "Review agent pipeline: validate worker output"
@@ -72,6 +76,7 @@ PIPELINE_MODEL_FACTORY = ModelFactory(REVIEW_AGENT_MODEL_CONFIG)
 PROVIDER_ENV = PIPELINE_MODEL_CONFIG.provider_env
 MODEL_ENV = PIPELINE_MODEL_CONFIG.model_env
 ROLE_FILE = "reviewer.agents.md"
+ROLE_NAME = "reviewer"
 
 _SUMMARY_CHAR_LIMIT = 350
 _DIFF_CHAR_LIMIT = 20_000
@@ -170,10 +175,16 @@ class ReviewAgent(ModelBacked):
         *,
         model: Optional[Any] = None,
         model_factory: Optional[ModelFactory] = None,
+        tools: Optional[Sequence[BaseTool]] = None,
+        store: Optional[SqliteStore] = None,
+        max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
         self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
+        self._tools = list(tools) if tools is not None else None
+        self._store = store
+        self._max_tool_rounds = int(max_tool_rounds)
         self._app: Optional[Any] = None
 
     # -- graph nodes -----------------------------------------------------
@@ -204,6 +215,17 @@ class ReviewAgent(ModelBacked):
         except Exception as exc:  # noqa: BLE001 - report through output contract
             return {"errors": [f"prepare failed: {exc}"]}
 
+    def _resolve_tools(self, state: "ReviewState") -> List[BaseTool]:
+        """Return the reviewer role tool set, rooted at the task workspace."""
+        if self._tools is not None:
+            return self._tools
+        workspace = str(state.get("workspace") or "").strip()
+        return resolve_role_tools(
+            ROLE_NAME,
+            store=self._store or bootstrap_store(),
+            root=Path(workspace) if workspace else None,
+        )
+
     def review_node(self, state: ReviewState) -> dict:
         if state.get("errors"):
             return {}
@@ -213,15 +235,15 @@ class ReviewAgent(ModelBacked):
                 stage="review",
                 project=str(state.get("project") or ""),
             )
-            system_prompt = load_role_prompt(ROLE_FILE)
-            user_prompt = build_review_prompt(state)
-            response = self.model.invoke(
-                [
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=user_prompt),
-                ]
-            )
-            text = message_text(response).strip()
+            text = run_role_loop(
+                self.model,
+                role=ROLE_NAME,
+                system_prompt=load_role_prompt(ROLE_FILE),
+                user_prompt=build_review_prompt(state),
+                tools=self._resolve_tools(state),
+                max_rounds=self._max_tool_rounds,
+                on_tool_call=self._log_tool_call,
+            ).strip()
             parsed = parse_decision(text)
             results = {
                 "task_id": (state.get("task") or {}).get("id"),
@@ -269,6 +291,14 @@ class ReviewAgent(ModelBacked):
             self._app = self.build_graph()
         return self._app
 
+    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
+        self._telemetry_log(
+            "tool_call",
+            tool=name,
+            args=args,
+            result=str(result)[:1000],
+        )
+
     def _telemetry_log(self, event: str, **fields: Any) -> None:
         telemetry = getattr(self, "_telemetry", None)
         if telemetry is None:
@@ -310,12 +340,16 @@ def run_pipeline(
     *,
     model: Optional[Any] = None,
     model_factory: Optional[ModelFactory] = None,
+    tools: Optional[Sequence[BaseTool]] = None,
+    store: Optional[SqliteStore] = None,
     telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the review agent pipeline and return the output contract dict."""
     agent = ReviewAgent(
         model=model,
         model_factory=model_factory,
+        tools=tools,
+        store=store,
         telemetry=telemetry,
     )
     return agent.run(prompt, project)

@@ -13,8 +13,8 @@ Graph stages:
 
 1. ``prepare`` — normalize the incoming task, workspace, container, and
    context payload.
-2. ``execute`` — run the task against the ``worker`` role prompt, invoking an
-   injected executor for any tool/command requests when provided.
+2. ``execute`` — run the task against the ``worker`` role prompt with the
+   worker role tool set bound, looping until the model stops calling tools.
 3. ``finalize`` — assemble the structured output contract.
 
 Output contract: ``ok``, optional ``error``, terse ``summary``, and an
@@ -42,7 +42,7 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langchain_core.tools import BaseTool  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
 from model_factory import (  # noqa: E402
@@ -53,8 +53,6 @@ from model_factory import (  # noqa: E402
 from pipelines.base import (  # noqa: E402
     error_result,
     load_role_prompt,
-    message_text,
-    parse_json_response,
     run_pipeline_cli,
 )
 from pipelines.inputs import (  # noqa: E402
@@ -63,6 +61,10 @@ from pipelines.inputs import (  # noqa: E402
     first_present,
     parse_structured_input,
 )
+from role_loop import run_role_loop  # noqa: E402
+from storage.sqlite import SqliteStore, bootstrap_store  # noqa: E402
+from tool_loop import DEFAULT_MAX_TOOL_ROUNDS  # noqa: E402
+from tools.role_tools import resolve_role_tools  # noqa: E402
 
 PIPELINE_NAME = "worker_agent"
 PIPELINE_DESCRIPTION = "Worker agent pipeline: execute a task inside a workspace"
@@ -71,9 +73,7 @@ PIPELINE_MODEL_FACTORY = ModelFactory(WORKER_AGENT_MODEL_CONFIG)
 PROVIDER_ENV = PIPELINE_MODEL_CONFIG.provider_env
 MODEL_ENV = PIPELINE_MODEL_CONFIG.model_env
 ROLE_FILE = "worker.agents.md"
-
-#: Optional callable executing a tool/command request: (command, workspace) -> str
-Executor = Callable[[str, str], str]
+ROLE_NAME = "worker"
 
 _SUMMARY_CHAR_LIMIT = 350
 
@@ -131,12 +131,16 @@ class WorkerAgent(ModelBacked):
         *,
         model: Optional[Any] = None,
         model_factory: Optional[ModelFactory] = None,
-        executor: Optional[Executor] = None,
+        tools: Optional[Sequence[BaseTool]] = None,
+        store: Optional[SqliteStore] = None,
+        max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
         telemetry: Optional[Any] = None,
     ) -> None:
         self._set_model(model, model_factory)
         self._set_telemetry(telemetry, agent=PIPELINE_NAME, stream=PIPELINE_NAME)
-        self._executor = executor
+        self._tools = list(tools) if tools is not None else None
+        self._store = store
+        self._max_tool_rounds = int(max_tool_rounds)
         self._app: Optional[Any] = None
 
     # -- graph nodes -----------------------------------------------------
@@ -167,6 +171,17 @@ class WorkerAgent(ModelBacked):
         except Exception as exc:  # noqa: BLE001 - report through output contract
             return {"errors": [f"prepare failed: {exc}"]}
 
+    def _resolve_tools(self, state: "WorkerState") -> List[BaseTool]:
+        """Return the worker role tool set, rooted at the task workspace."""
+        if self._tools is not None:
+            return self._tools
+        workspace = str(state.get("workspace") or "").strip()
+        return resolve_role_tools(
+            ROLE_NAME,
+            store=self._store or bootstrap_store(),
+            root=Path(workspace) if workspace else None,
+        )
+
     def execute_node(self, state: WorkerState) -> dict:
         if state.get("errors"):
             return {}
@@ -176,52 +191,32 @@ class WorkerAgent(ModelBacked):
                 stage="execute",
                 project=str(state.get("project") or ""),
             )
-            system_prompt = load_role_prompt(ROLE_FILE)
-            user_prompt = build_worker_prompt(state)
-            response = self.model.invoke(
-                [
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=user_prompt),
-                ]
-            )
-            text = message_text(response).strip()
+            text = run_role_loop(
+                self.model,
+                role=ROLE_NAME,
+                system_prompt=load_role_prompt(ROLE_FILE),
+                user_prompt=build_worker_prompt(state),
+                tools=self._resolve_tools(state),
+                max_rounds=self._max_tool_rounds,
+                on_tool_call=self._log_tool_call,
+            ).strip()
             results: Dict[str, Any] = {
                 "task_id": (state.get("task") or {}).get("id"),
                 "workspace": state.get("workspace"),
                 "container": state.get("container"),
                 "output": text,
             }
-            command_result = self._maybe_execute_commands(text, state)
-            if command_result is not None:
-                results["tool_outputs"] = command_result
             return {"summary": _truncate(text), "results": results}
         except Exception as exc:  # noqa: BLE001 - report through output contract
             return {"errors": [f"execute failed: {exc}"]}
 
-    def _maybe_execute_commands(
-        self, text: str, state: WorkerState
-    ) -> Optional[List[Any]]:
-        """Run any JSON-encoded command requests when an executor is injected."""
-        if self._executor is None:
-            return None
-        try:
-            payload = parse_json_response(text, dict)
-        except ValueError:
-            return None
-        commands = payload.get("commands")
-        if not isinstance(commands, list) or not commands:
-            return None
-        workspace = str(state.get("workspace") or "")
-        outputs: List[Any] = []
-        for command in commands:
-            try:
-                output = self._executor(str(command), workspace)
-                outputs.append({"command": str(command), "output": str(output)})
-            except Exception as exc:  # noqa: BLE001 - report tool error as evidence
-                outputs.append(
-                    {"command": str(command), "error": str(exc)}
-                )
-        return outputs
+    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
+        self._telemetry_log(
+            "tool_call",
+            tool=name,
+            args=args,
+            result=str(result)[:1000],
+        )
 
     # -- graph assembly --------------------------------------------------
 
@@ -292,14 +287,16 @@ def run_pipeline(
     *,
     model: Optional[Any] = None,
     model_factory: Optional[ModelFactory] = None,
-    executor: Optional[Executor] = None,
+    tools: Optional[Sequence[BaseTool]] = None,
+    store: Optional[SqliteStore] = None,
     telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the worker agent pipeline and return the output contract dict."""
     agent = WorkerAgent(
         model=model,
         model_factory=model_factory,
-        executor=executor,
+        tools=tools,
+        store=store,
         telemetry=telemetry,
     )
     return agent.run(prompt, project)

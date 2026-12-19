@@ -18,6 +18,19 @@ ToolCallLogger = Callable[[str, Dict[str, Any], Any], None]
 DEFAULT_MAX_TOOL_ROUNDS = 25
 
 
+def bind_tools(model: Any, tools: Sequence[BaseTool]) -> Any:
+    """Bind ``tools`` to ``model`` when it supports tool calling."""
+    if not tools:
+        return model
+    bind = getattr(model, "bind_tools", None)
+    if not callable(bind):
+        return model
+    try:
+        return bind(tools)
+    except NotImplementedError:
+        return model
+
+
 def execute_tool_calls(
     tool_map: Mapping[str, BaseTool],
     tool_calls: Sequence[dict],

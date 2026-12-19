@@ -8,6 +8,9 @@ The reviewer agent validates worker output before acceptance.
 - verify the work is complete and coherent
 - reject incomplete, incorrect, or risky work with actionable feedback
 - approve work only when tests and requirements are satisfied
+- report `decision` (`approve` or `reject`), a terse `summary`, and actionable
+  `feedback`; the orchestrator makes the final merge decision from your result
+  and the diff, so state the evidence your decision rests on
 
 ### tools and commands
 

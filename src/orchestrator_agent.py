@@ -64,6 +64,7 @@ from pipelines.base import (  # noqa: E402
 )
 from tool_loop import (  # noqa: E402
     DEFAULT_MAX_TOOL_ROUNDS,
+    bind_tools,
     run_tool_loop,
 )
 from tools.role_tools import resolve_role_tools  # noqa: E402
@@ -248,7 +249,7 @@ class OrchestratorAgent(ModelBacked):
         if not tools:
             return message_text(model.invoke(messages))
         response = run_tool_loop(
-            self._bind_tools(model),
+            bind_tools(model, tools),
             messages,
             tools=tools,
             max_rounds=self._max_tool_rounds,
@@ -275,19 +276,6 @@ class OrchestratorAgent(ModelBacked):
                 resolve_role_tools(ORCHESTRATOR_ROLE_NAME, root=REPO_ROOT)
             )
         return self._tools
-
-    def _bind_tools(self, model: Any) -> Any:
-        """Bind the orchestrator tool set to ``model`` when it supports it."""
-        tools = self._resolve_tools()
-        if not tools:
-            return model
-        bind = getattr(model, "bind_tools", None)
-        if not callable(bind):
-            return model
-        try:
-            return bind(tools)
-        except NotImplementedError:
-            return model
 
     def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
         self._telemetry_log(
