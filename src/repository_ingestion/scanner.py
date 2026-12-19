@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
@@ -226,20 +228,23 @@ class GitIgnoreMatcher:
             cleaned = line.strip()
             if cleaned and not cleaned.startswith("#") and not cleaned.startswith("!"):
                 if prefix and "/" in cleaned:
-                    # Scope anchored nested patterns to their directory.
-                    self._add(f"{prefix}/{cleaned}")
+                    # A nested pattern containing a slash is anchored to its own
+                    # directory; drop the leading slash so the prefixed pattern
+                    # does not collapse into an unmatchable double slash.
+                    self._add(f"{prefix}/{cleaned.lstrip('/')}")
                     continue
             self._add(cleaned)
 
     @staticmethod
     def _matches(pattern: str, relative_path: str, name: str) -> bool:
+        """Match a pattern against a repo-relative path using gitignore rules."""
         if "/" not in pattern:
             return fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(
                 relative_path, pattern
             )
         trimmed = pattern.lstrip("/")
-        return fnmatch.fnmatch(relative_path, trimmed) or fnmatch.fnmatch(
-            relative_path, f"*/{trimmed}"
+        return bool(_gitignore_regex(trimmed).match(relative_path)) or bool(
+            _gitignore_regex(f"**/{trimmed}").match(relative_path)
         )
 
     def is_ignored(self, relative_path: str, *, is_dir: bool) -> bool:
@@ -251,6 +256,37 @@ class GitIgnoreMatcher:
             if self._matches(pattern, relative_path, name):
                 ignored = not negated
         return ignored
+
+
+@lru_cache(maxsize=1024)
+def _gitignore_regex(pattern: str) -> "re.Pattern[str]":
+    """Compile a ``.gitignore`` pattern with git-compatible wildcard semantics.
+
+    Unlike :mod:`fnmatch`, ``*`` must not cross ``/`` while ``**`` may, and a
+    ``**/`` segment may match zero directories so that ``lib/**/*.js`` also
+    matches ``lib/index.js``.
+    """
+    parts: List[str] = ["^"]
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "*":
+            if pattern.startswith("**", index):
+                index += 2
+                if index < len(pattern) and pattern[index] == "/":
+                    index += 1
+                    parts.append("(?:.*/)?")
+                else:
+                    parts.append(".*")
+                continue
+            parts.append("[^/]*")
+        elif char == "?":
+            parts.append("[^/]")
+        else:
+            parts.append(re.escape(char))
+        index += 1
+    parts.append("$")
+    return re.compile("".join(parts))
 
 
 def detect_language(path: str | Path) -> str:
