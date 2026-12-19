@@ -22,6 +22,7 @@ from tools import memory_tools, task_tools
 from tools.bash_tools import execute_command
 from tools.docker_tools import docker_exec
 from tools.file_tools import build_file_tools
+from tools.cli_tools import DEFAULT_AGENT_ROLES
 from tools.git_tools import git_commit, git_diff, git_status
 from tools.master_tools import build_master_tools
 from tools.todo_tools import todo_write
@@ -353,8 +354,15 @@ def resolve_role_tools(
 
     if not key or key in _NO_TOOL_ROLES:
         return []
-    if key in {"master", "orchestrator"}:
+    if key == "master":
         return build_master_tools(root=resolved_root)
+    if key == "orchestrator":
+        # The orchestrator delegates implementation through the worker role,
+        # which is the only worker entrypoint that binds a tool set.
+        return build_master_tools(
+            root=resolved_root,
+            roles=(*DEFAULT_AGENT_ROLES, "worker"),
+        )
 
     resolved_store = store or bootstrap_store(repo_root=resolved_root)
     file_tools = build_file_tools(root=resolved_root)

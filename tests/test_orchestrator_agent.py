@@ -227,3 +227,13 @@ def test_default_pending_tasks_provider_reads_plan_store():
 
     assert [task["id"] for task in pending] == ["t1"]
     assert pending[0]["ready"] is True
+
+
+def test_orchestrator_may_delegate_to_the_worker_role():
+    """Only the worker role binds tools, so the orchestrator must reach it."""
+    from tools.role_tools import resolve_role_tools
+
+    tools = {tool.name: tool for tool in resolve_role_tools("orchestrator")}
+    assert "worker" in tools["run_agent"].description
+    master = {tool.name: tool for tool in resolve_role_tools("master")}
+    assert "worker" not in master["run_agent"].description

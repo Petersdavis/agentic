@@ -31,12 +31,14 @@ Work one ready task at a time, in this order:
    `task/<task_id>`; the worktree lives inside the project repository.
 5. **Container** — `docker_exec` with the project's `default_image` and the
    worktree as `workspace_path`.
-6. **Worker** — `run_pipeline` with `worker_agent` and a JSON payload:
+6. **Worker** — `run_agent` with the `worker` role and a JSON payload:
    `{"task": {...}, "workspace": "<worktree>", "container": "<image>",
-   "context": [...]}`. The worker implements and commits inside the worktree.
-7. **Review** — `run_pipeline` with `review_agent` and a JSON payload:
+   "context": [...]}`. The worker role binds the file, git, command,
+   container, and memory tools; it implements and commits inside the worktree.
+7. **Review** — `run_agent` with the `reviewer` role and a JSON payload:
    `{"task": {...}, "workspace": "<worktree>", "container": "<image>",
-   "diff": "<git diff>", "validation": [...]}`.
+   "diff": "<git diff>", "validation": [...]}`. The reviewer returns an
+   approve/reject decision with feedback.
 8. **On approval** —
    - merge the task branch into the base branch with `execute_command`
      (`git merge --no-ff task/<task_id> -m "Merge task/<task_id> into main"`),
@@ -55,14 +57,17 @@ Never merge unreviewed work, and never leave a worktree behind after a merge.
 
 ### tools and commands
 
-- `run_pipeline` — allowed pipelines: `task_groomer`, `repo_ingestion`,
-  `worker_agent`, `review_agent`
-  - use `worker_agent` to implement a task and `review_agent` to validate it
 - `run_agent` — allowed roles: `task_manager`, `memory_manager`,
   `task_groomer`, `task_expounder`, `task_chunker`, `repo_ingestion`,
-  `orchestrator`, `reviewer`
+  `orchestrator`, `reviewer`, `worker`
+  - use `worker` to implement a task and `reviewer` to validate it; only these
+    role invocations bind a tool set
   - use `task_manager` for plans, tasks, dependencies, statuses, and notes
   - use `memory_manager` for memory lookups, curation, provenance, and embeddings
+- `run_pipeline` — allowed pipelines: `task_groomer`, `repo_ingestion`,
+  `worker_agent`, `review_agent`
+  - single-shot completions with no tools; do not use them to implement or
+    review work
 - git tools — `git_status`, `git_diff`, `git_commit`, `git_create_branch`,
   `git_create_worktree`, `git_remove_worktree`
   - use to provision and tear down the worker workspace
