@@ -415,27 +415,35 @@ def test_run_pipeline_rejects_nonpositive_concurrency():
         )
 
 
-class _GatedGroomModel(ScriptedModel):
-    """Blocks the second chunk until the first task has been committed."""
+def _gated_groom_model(
+    *, gate: threading.Event, events: list
+) -> ScriptedModel:
+    """Build a model that blocks task-002 until task-001 has been committed."""
 
-    gate: object = None
-    events: list = []
+    class _GatedGroomModel(ScriptedModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            prompt_text = " ".join(
+                str(getattr(message, "content", message)) for message in messages
+            )
+            current = prompt_text.split("Current chunk:", 1)[-1].split(
+                "Other chunks", 1
+            )[0]
+            chunk_id = None
+            for candidate in ("task-001", "task-002"):
+                if f'"id": "{candidate}"' in current:
+                    chunk_id = candidate
+                    break
+            if chunk_id == "task-002":
+                gate.wait(timeout=5)
+            response = super()._generate(messages, stop, run_manager, **kwargs)
+            if chunk_id:
+                events.append(f"respond:{chunk_id}")
+            return response
 
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        prompt_text = " ".join(
-            str(getattr(message, "content", message)) for message in messages
-        )
-        chunk_id = None
-        for candidate in ("task-001", "task-002"):
-            if candidate in prompt_text:
-                chunk_id = candidate
-                break
-        if chunk_id == "task-002":
-            self.gate.wait(timeout=5)
-        response = super()._generate(messages, stop, run_manager, **kwargs)
-        if chunk_id:
-            self.events.append(f"respond:{chunk_id}")
-        return response
+    return _GatedGroomModel(
+        responses=[_fenced(BRIEF), _fenced([CHUNK_ONE, CHUNK_TWO])],
+        routed_responses=_scripted_model().routed_responses,
+    )
 
 
 class _TrackingGroomer(TaskGroomer):
@@ -456,12 +464,7 @@ class _TrackingGroomer(TaskGroomer):
 def test_groom_commits_each_task_as_it_returns():
     gate = threading.Event()
     events: list = []
-    model = _GatedGroomModel(
-        responses=[_fenced(BRIEF), _fenced([CHUNK_ONE, CHUNK_TWO])],
-        routed_responses=_scripted_model().routed_responses,
-        gate=gate,
-        events=events,
-    )
+    model = _gated_groom_model(gate=gate, events=events)
     groomer = _TrackingGroomer(
         model=model,
         memory_manager_model=MemoryManagerStub(),
@@ -480,30 +483,36 @@ def test_groom_commits_each_task_as_it_returns():
     assert respond_one < commit_one < respond_two < commit_two
 
 
-class _ConcurrencyModel(ScriptedModel):
-    """Delays groom responses and records peak concurrent calls."""
+def _concurrency_model(
+    *, state: dict, responses: list, routed_responses: dict
+) -> ScriptedModel:
+    """Build a model that delays groom calls and records peak concurrency."""
 
-    state: dict = {}
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        prompt_text = " ".join(
-            str(getattr(message, "content", message)) for message in messages
-        )
-        if "Current chunk:" not in prompt_text:
-            return super()._generate(messages, stop, run_manager, **kwargs)
-
-        lock = self.state["lock"]
-        with lock:
-            self.state["active"] += 1
-            self.state["max_active"] = max(
-                self.state["max_active"], self.state["active"]
+    class _ConcurrencyModel(ScriptedModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            prompt_text = " ".join(
+                str(getattr(message, "content", message)) for message in messages
             )
-        try:
-            time.sleep(0.15)
-            return super()._generate(messages, stop, run_manager, **kwargs)
-        finally:
+            if "Current chunk:" not in prompt_text:
+                return super()._generate(messages, stop, run_manager, **kwargs)
+
+            lock = state["lock"]
             with lock:
-                self.state["active"] -= 1
+                state["active"] += 1
+                state["max_active"] = max(
+                    state["max_active"], state["active"]
+                )
+            try:
+                time.sleep(0.15)
+                return super()._generate(messages, stop, run_manager, **kwargs)
+            finally:
+                with lock:
+                    state["active"] -= 1
+
+    return _ConcurrencyModel(
+        responses=responses,
+        routed_responses=routed_responses,
+    )
 
 
 def _eight_chunks() -> list:
@@ -553,10 +562,10 @@ def test_groom_processes_at_most_five_chunks_concurrently():
         "active": 0,
         "max_active": 0,
     }
-    model = _ConcurrencyModel(
+    model = _concurrency_model(
+        state=state,
         responses=[_fenced(BRIEF), _fenced(chunks)],
         routed_responses=routed,
-        state=state,
     )
     output = run_pipeline(
         "Add CSV export",

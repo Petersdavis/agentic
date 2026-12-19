@@ -11,7 +11,9 @@ Graph stages:
 1. ``expound`` — expand the incoming prompt into a structured senior-level brief.
 2. ``chunk`` — split the brief into ordered, explicitly linked work chunks.
 3. ``groom`` — fan out each chunk to an independent grooming node that enriches
-   it into a worker-ready task.
+   it into a worker-ready task. At most five chunks groom concurrently, and
+   each groomed task is committed to the task manager in ``review`` status as
+   soon as it returns.
 
 Generic CLI parsing, stdin/stdout handling, model resolution, and JSON helpers
 live in [`base.py`](src/pipelines/base.py:1). This module owns only the graph
@@ -775,7 +777,7 @@ class TaskGroomer(ModelBacked):
                 chunk_id=chunk_id,
             )
             memories = self._fetch_task_memories(project, chunk)
-            text = self.e(
+            text = self._invoke_groomer(
                 load_role_prompt(GROOM_ROLE_FILE),
                 memories,
                 groom_user_prompt(
