@@ -237,3 +237,112 @@ def test_orchestrator_may_delegate_to_the_worker_role():
     assert "worker" in tools["run_agent"].description
     master = {tool.name: tool for tool in resolve_role_tools("master")}
     assert "worker" not in master["run_agent"].description
+
+
+class _LoopingToolModel(BaseChatModel):
+    """Fake model that requests a tool on every round (never finishes)."""
+
+    @property
+    def _llm_type(self) -> str:
+        return "looping"
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        return ChatResult(
+            generations=[
+                ChatGeneration(
+                    message=AIMessage(
+                        content="",
+                        tool_calls=[
+                            {"name": "noop", "args": {}, "id": "call-loop"}
+                        ],
+                    )
+                )
+            ]
+        )
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def test_orchestrator_tool_budget_exhaustion_is_recoverable():
+    """Hitting the tool-round budget halts the pass instead of failing the run."""
+    from langchain_core.tools import tool
+
+    from orchestrator_agent import OrchestratorAgent
+
+    @tool("noop")
+    def noop() -> str:
+        """Do nothing."""
+        return "ok"
+
+    seen: list[str] = []
+
+    def provider(project: str):
+        seen.append(project)
+        return [{"id": "t1"}] if len(seen) == 1 else []
+
+    agent = OrchestratorAgent(
+        model=_LoopingToolModel(),
+        pending_tasks_provider=provider,
+        tools=[noop],
+        max_tool_rounds=2,
+    )
+    result = agent.run("", "proj")
+
+    assert result["ok"] is True
+    assert "halted" in " ".join(result["results"]["outputs"])
+
+
+def test_orchestrator_default_tool_round_budget_is_100():
+    from orchestrator_agent import DEFAULT_MAX_TOOL_ROUNDS, OrchestratorAgent
+
+    assert DEFAULT_MAX_TOOL_ROUNDS == 100
+    assert OrchestratorAgent(model=object())._max_tool_rounds == 100
+
+
+def test_release_claimed_tasks_resets_in_progress():
+    """An aborted run must not leave a task stuck in in_progress."""
+    from orchestrator_agent import release_claimed_tasks
+    from storage.projects import ProjectRepository
+    from storage.sqlite import SqliteStore
+    from storage.task_store import PlanStore
+
+    store = SqliteStore(":memory:")
+    ProjectRepository(store).register_project("demo", ".")
+    plans = PlanStore(store)
+    plans.replace_plan_tasks(
+        "demo",
+        [
+            {"id": "t1", "title": "Claimed", "status": "in_progress"},
+            {"id": "t2", "title": "Untouched", "status": "done"},
+        ],
+    )
+
+    released = release_claimed_tasks("demo", "tool budget exhausted", store=store)
+
+    assert released == ["t1"]
+    tasks = {task["id"]: task for task in plans.list_tasks("demo")}
+    assert tasks["t1"]["status"] == "pending"
+    assert "tool budget exhausted" in tasks["t1"]["notes"]
+    assert tasks["t2"]["status"] == "done"
+
+
+def test_cli_accepts_max_tool_rounds_flag():
+    import io
+
+    import orchestrator_agent as oa
+
+    class _NoTelemetry:
+        def log(self, *args, **kwargs):
+            return None
+
+    stdout = io.StringIO()
+    code = oa.main(
+        argv=["--project", "proj", "--max-tool-rounds", "7"],
+        stdin=io.StringIO(""),
+        stdout=stdout,
+        model=object(),
+        pending_tasks_provider=lambda project: [],
+        telemetry=_NoTelemetry(),
+    )
+    assert code == 0

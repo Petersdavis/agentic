@@ -47,6 +47,7 @@ from pipelines.base import (  # noqa: E402
     message_text,
 )
 from tool_loop import (  # noqa: E402
+    DEFAULT_MAX_TOOL_ROUNDS,
     bind_tools,
     run_tool_loop,
 )
@@ -87,7 +88,7 @@ def run_role(
     telemetry: Optional[TelemetryLogger] = None,
     tools: Optional[Sequence[BaseTool]] = None,
     store: Optional[Any] = None,
-    max_tool_rounds: int = 25,
+    max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
 ) -> str:
     """Invoke a role prompt against a chat model and return the reply text.
 

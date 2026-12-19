@@ -15,7 +15,15 @@ from langchain_core.tools import BaseTool
 
 ToolCallLogger = Callable[[str, Dict[str, Any], Any], None]
 
-DEFAULT_MAX_TOOL_ROUNDS = 25
+DEFAULT_MAX_TOOL_ROUNDS = 100
+
+
+class ToolLoopBudgetExceeded(RuntimeError):
+    """Raised when a tool loop exhausts its ``max_rounds`` budget.
+
+    Callers that can make partial progress (the orchestrator) may treat this as
+    a recoverable stop rather than an error.
+    """
 
 
 def bind_tools(model: Any, tools: Sequence[BaseTool]) -> Any:
@@ -87,6 +95,6 @@ def run_tool_loop(
             execute_tool_calls(tool_map, tool_calls, on_tool_call=on_tool_call)
         )
 
-    raise RuntimeError(
+    raise ToolLoopBudgetExceeded(
         f"tool loop exceeded {rounds} round(s) without a final reply"
     )

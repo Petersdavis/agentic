@@ -208,3 +208,81 @@ def test_merge_prompt_names_branches():
         }
     )
     assert "task/t1" in prompt and "main" in prompt
+
+
+def test_parse_merge_result_prefers_the_git_merge_tool_output():
+    """The sha comes from git_merge output even when the reply only summarises."""
+    from pipelines.merge_agent import parse_merge_result
+
+    tool_out = (
+        "Merged 'task/t1' into 'main'.\n"
+        "merge_commit: abc1234def\n"
+        "changed_files:\n  b.txt\n  c.txt"
+    )
+    parsed = parse_merge_result("Done — the branch is merged into main.", [tool_out])
+
+    assert parsed["merged"] is True
+    assert parsed["merge_commit_sha"] == "abc1234def"
+    assert parsed["merged_files"] == ["b.txt", "c.txt"]
+
+
+def test_merge_agent_succeeds_when_only_the_tool_reports_the_sha(tmp_path: Path) -> None:
+    """Regression: a summarising reply must not turn a real merge into a failure."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "t@t.co"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
+    (repo / "a.txt").write_text("a\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-qb", "task/t1"], cwd=repo, check=True)
+    (repo / "b.txt").write_text("b\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "task work"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+
+    model = ScriptedToolModel(
+        responses=[
+            _tool_call(
+                "git_merge",
+                {"branch": "task/t1", "base_branch": "main", "cwd": str(repo)},
+            ),
+            AIMessage(content="All done: the task branch is merged into main."),
+        ]
+    )
+    agent = MergeAgent(model=model, store=SqliteStore(":memory:"))
+    result = agent.run(
+        json.dumps(
+            {
+                "task": {"id": "t1"},
+                "workspace": str(repo),
+                "branch": "task/t1",
+                "base_branch": "main",
+                "decision": "approve",
+            }
+        ),
+        "proj",
+    )
+
+    assert result["ok"] is True
+    assert result["results"]["merged"] is True
+    assert len(result["results"]["merge_commit_sha"]) >= 7
+
+
+def test_run_tool_loop_raises_budget_exceeded() -> None:
+    from tool_loop import ToolLoopBudgetExceeded, run_tool_loop
+
+    @tool("noop")
+    def noop() -> str:
+        """Do nothing."""
+        return "ok"
+
+    model = ScriptedToolModel(responses=[_tool_call("noop", {})] * 4)
+
+    try:
+        run_tool_loop(model, [("human", "go")], tools=[noop], max_rounds=2)
+    except ToolLoopBudgetExceeded as exc:
+        assert "2 round" in str(exc)
+    else:
+        raise AssertionError("expected ToolLoopBudgetExceeded")

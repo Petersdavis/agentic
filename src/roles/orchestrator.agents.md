@@ -20,7 +20,7 @@ workspace is removed, and the task's state and memories reflect that.
 
 ### execution pipeline
 
-Work one ready task at a time, in this order:
+Work **one** ready task per orchestrate pass, in this order. Finish it (select through merge) and then stop and report what you did; the loop calls you again for the next task. Do not start a second task in the same pass — each pass has a bounded tool-round budget.
 
 1. **Select** — `run_agent` with the `task_manager` role: list pending tasks,
    confirm the task's dependencies are done, and mark it `in_progress`.

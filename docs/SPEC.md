@@ -404,7 +404,7 @@ each rooted at the task workspace. `src/role_loop.py` is the shared helper for
 that binding and loop.
 
 The loop stops when the model returns a reply without tool calls, or raises
-after a bounded number of rounds (default 25).
+after a bounded number of rounds (default 100; the orchestrator exposes `--max-tool-rounds`). A pass that exhausts its tool budget halts recoverably instead of failing the run.
 
 ## Telemetry
 

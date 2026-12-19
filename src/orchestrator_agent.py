@@ -64,6 +64,7 @@ from pipelines.base import (  # noqa: E402
 )
 from tool_loop import (  # noqa: E402
     DEFAULT_MAX_TOOL_ROUNDS,
+    ToolLoopBudgetExceeded,
     bind_tools,
     run_tool_loop,
 )
@@ -351,6 +352,15 @@ class OrchestratorAgent(ModelBacked):
                 stage="orchestrate",
                 use_tools=True,
             )
+        except ToolLoopBudgetExceeded as exc:
+            # Running out of tool rounds is a recoverable stop, not a failure:
+            # partial progress is kept and the caller decides what to do next.
+            notice = (
+                f"[orchestrate] halted: {exc}. Partial progress retained; "
+                "tasks left in_progress are released by the runner."
+            )
+            self._emit(notice)
+            return {"outputs": [notice], "iteration": iteration + 1}
         except Exception as exc:  # noqa: BLE001 - report through output contract
             self._emit(f"[orchestrate] error={exc}")
             return {"errors": [f"orchestrate failed: {exc}"]}
@@ -449,6 +459,46 @@ def default_pending_tasks_provider(
     return PlanStore(resolved_store).get_pending_tasks(plan_id, ready_only=True)
 
 
+def release_claimed_tasks(project: str, reason: str, *, store: Optional[Any] = None) -> List[str]:
+    """Return tasks left ``in_progress`` by a stopped orchestrator to ``pending``.
+
+    Deterministic cleanup for an aborted run: a task claimed by the orchestrator
+    must not stay ``in_progress`` with no orchestrator working it. Each released
+    task gets a note recording why the run stopped.
+    """
+    from storage.projects import ProjectRepository
+    from storage.sqlite import bootstrap_store
+    from storage.task_store import PlanStore
+
+    resolved_store = store or bootstrap_store(repo_root=REPO_ROOT)
+    plans = PlanStore(resolved_store)
+    plan_id = ProjectRepository(resolved_store).resolve_plan_id(project)
+    released: List[str] = []
+    for task in plans.list_tasks(plan_id):
+        if task.get("status") != "in_progress":
+            continue
+        plans.update_task_status(
+            plan_id,
+            task["id"],
+            status="pending",
+            notes=f"Orchestrator run stopped: {reason}. Reset to pending.",
+            author="orchestrator",
+        )
+        released.append(str(task["id"]))
+    return released
+
+
+def _release_after_stop(project: str, reason: str) -> str:
+    """Release claimed tasks after a failed run; return a status line (best effort)."""
+    try:
+        released = release_claimed_tasks(project, reason)
+    except Exception as exc:  # noqa: BLE001 - cleanup must never mask the failure
+        return f"[orchestrator] could not release in_progress tasks: {exc}"
+    if not released:
+        return ""
+    return f"[orchestrator] reset in_progress task(s) to pending: {', '.join(released)}"
+
+
 def determine_stop_reason(state: OrchestratorState) -> str:
     """Return why the orchestrator loop stopped."""
     if state.get("errors"):
@@ -507,6 +557,7 @@ def run_orchestrator(
     task_manager_model_factory: Optional[ModelFactory] = None,
     pending_tasks_provider: Optional[PendingTasksProvider] = None,
     max_iterations: int = DEFAULT_MAX_ITERATIONS,
+    max_tool_rounds: int = DEFAULT_MAX_TOOL_ROUNDS,
     on_output: Optional[OutputCallback] = None,
     telemetry: Optional[Any] = None,
 ) -> Dict[str, Any]:
@@ -517,6 +568,7 @@ def run_orchestrator(
         model_factory=model_factory,
         task_manager_model_factory=task_manager_model_factory,
         pending_tasks_provider=pending_tasks_provider,
+        max_tool_rounds=max_tool_rounds,
         on_output=on_output,
         telemetry=telemetry,
     )
@@ -541,6 +593,12 @@ def main(
         type=int,
         default=DEFAULT_MAX_ITERATIONS,
         help="Maximum orchestrator iterations before stopping",
+    )
+    parser.add_argument(
+        "--max-tool-rounds",
+        type=int,
+        default=DEFAULT_MAX_TOOL_ROUNDS,
+        help="Maximum tool rounds per orchestrate pass before it halts",
     )
     parser.add_argument(
         "--loki-url",
@@ -580,6 +638,7 @@ def main(
                 pending_tasks_provider or default_pending_tasks_provider
             ),
             max_iterations=args.max_iterations,
+            max_tool_rounds=args.max_tool_rounds,
             on_output=emit,
             telemetry=resolved_telemetry,
         )
@@ -593,6 +652,7 @@ def main(
             level="error",
             error=str(exc),
         )
+        emit(_release_after_stop(args.project, str(exc)))
         emit(f"[orchestrator] error: {exc}")
         return 1
 
@@ -607,9 +667,21 @@ def main(
         summary=result.get("summary"),
     )
     if result.get("ok"):
+        stop_reason = str((result.get("results") or {}).get("stop_reason") or "completed")
+        release_line = _release_after_stop(
+            args.project, f"orchestrator stopped ({stop_reason})"
+        )
+        if release_line:
+            emit(release_line)
         emit(f"[orchestrator] {result.get('summary')}")
         return 0
 
+    release_line = _release_after_stop(
+        args.project,
+        str(result.get("error") or "orchestrator run stopped with an error"),
+    )
+    if release_line:
+        emit(release_line)
     emit(f"[orchestrator] error: {result.get('error')}")
     return 1
 
