@@ -63,12 +63,15 @@ and feeds the tool results back to the model until a text reply is produced.
   the orchestrator owns project mutations.
 - CLI entrypoint tools — `run_pipeline` runs
   `src/pipelines/<pipeline>.py --project <id>` for the MCP layer 1 pipelines
-  (`task_groomer`, `repo_ingestion`, `worker_agent`, `review_agent`), and
-  `run_agent` runs `src/exec_agent.py <role>.agents.md` for the layer 2 roles.
+  (`task_groomer`, `repo_ingestion`, `worker_agent`, `review_agent`,
+  `merge_agent`), and `run_agent` runs `src/exec_agent.py <role>.agents.md` for
+  the layer 2 roles.
 - shell, git, and docker tools — `execute_command`, `docker_exec`, `git_status`,
   `git_diff`, `git_commit`, `git_create_branch`, `git_create_worktree`, and
-  `git_remove_worktree`. These are privileged and remain subject to the role
-  prompt restrictions (no direct worker execution, no project file writes).
+  `git_remove_worktree`. Merges are not performed with these: the orchestrator
+  delegates them to `merge_agent` (`git_merge`, `git_delete_branch`). These are
+  privileged and remain subject to the role prompt restrictions (no direct
+  worker execution, no project file writes).
 - progress tool — `todo_write` records the master agent's structured todo list
   for multi-step work.
 
@@ -99,6 +102,10 @@ The orchestrator agent owns execution after the final spec has been approved.
 - provision a docker container with the workspace and packages volume mounted
 - run an interactive prompt with a worker agent inside the container environment
 - hand completed work to a review agent for validation
+- inspect the worker diff and the reviewer result and decide whether the task
+  is satisfied
+- delegate the approved merge and workspace cleanup to the merge agent
+- record the merged task as `done` and summarise the merged change in memory
 
 ### Execution flow
 
@@ -110,16 +117,31 @@ The orchestrator agent owns execution after the final spec has been approved.
 6. create the worker workspace and container
 7. delegate execution to the worker agent
 8. pass the result to the review agent
-9. continue only after review succeeds or a blocking issue is recorded
+9. **decide** — the orchestrator reads the reviewer payload and the diff itself
+   and makes the merge decision; the reviewer verdict is input, not an order
+10. on approval, delegate the merge to the merge agent, then set the task to
+    `done` and record a memory summary
+11. continue only after the merge succeeds or a blocking issue is recorded
+
+### Merge ownership
+
+Merging is the orchestrator's decision. The orchestrator may read the worker
+diff and the reviewer payload, but it delegates the mechanical merge to
+`merge_agent`, which merges the task branch, removes the worktree, deletes the
+merged branch, and reports the merge commit sha. The orchestrator never merges
+unreviewed work and never merges a task whose diff it has not inspected.
 
 ### LangGraph shape
 
 The orchestrator agent is a deterministic LangGraph application. It alternates
 between two stages:
 
-1. `fetch_tasks` — ask the `task_manager` role for pending tasks.
-2. `orchestrate` — ask the `orchestrator` role to make progress on the pending
-   tasks.
+1. `fetch_tasks` — read ready pending tasks from the SQLite plan store
+   (`PlanStore.get_pending_tasks`, `ready_only=True`); the task manager model is
+   only used when no pending-tasks provider is injected.
+2. `orchestrate` — run the `orchestrator` role with its tool set bound and loop
+   until the model stops calling tools, so it can reach `run_pipeline`,
+   `run_agent`, git, and container tools.
 
 After the `orchestrate` stage the graph returns to `fetch_tasks`. The loop stops
 when:
@@ -148,6 +170,7 @@ Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scr
 - `repo_ingestion` — converts a repository into semantic file and folder memories.
 - `worker_agent` — executes task work inside a workspace and container.
 - `review_agent` — validates worker output against the task and repository state.
+- `merge_agent` — merges orchestrator-approved task work and tears down the workspace.
 
 ### `task_groomer`
 
@@ -156,6 +179,22 @@ Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scr
 1. `expound` — expand a high-level request into a structured brief containing user stories, functional requirements, design decisions, and acceptance criteria from the perspective of a senior software developer.
 2. `chunk` — split the brief into specific subtasks with clear start/stop boundaries, explicit ownership, and enough detail for a worker agent to know when to begin and stop. This stage shall not read files or fetch additional context. Because the chunker output is parsed by Python, the pipeline requires a single top-level JSON array of complete chunk objects and retries the chunker (up to 3 attempts) with a parse-error reminder until the response parses and validates.
 3. `groom` — enrich each subtask with the relevant memories, files, API changes, tests, and dependencies needed for implementation. This stage may read files and retrieve context.
+
+#### Parallel grooming
+
+The `groom` stage fans each chunk out to an independent node and processes at
+most **five** chunks concurrently (`DEFAULT_GROOM_CONCURRENCY`, configurable via
+`max_concurrency` and applied as the LangGraph `max_concurrency` config value).
+A `max_concurrency` below 1 is rejected.
+
+#### Task persistence
+
+As each groomed task returns, the pipeline commits it to the task manager
+(`PlanStore`, resolved through the project's `plan_id`) in **`review`** status so
+the human can inspect it before execution. Task persistence is enabled by
+default and can be disabled with `persist_tasks=False`. Each commit preserves
+groomed detail beyond the core columns in task metadata, while `id`, `order`,
+`depends_on`, and `status` are stored on the task row.
 
 #### Semantic memory injection
 
@@ -167,7 +206,7 @@ Layer 1 provides heavy-weight custom LangGraph pipelines that combine Python scr
 
 - `ok`: boolean
 - `error`: optional error message
-- `results`: array of task objects
+- `results`: array of task objects (each groomed task carries `status: "review"`)
 
 
 ### `repo_ingestion`
@@ -206,6 +245,12 @@ Before starting a new ingestion run, the pipeline shall ask the `memory_manager`
 - write or update files, run commands, and gather task-specific evidence
 - emit structured execution feedback for review
 
+#### Tool binding
+
+`execute` binds the `worker` role tool set rooted at the task workspace and
+loops until the model stops calling tools, so the worker can edit files, run
+commands, use the container, and commit inside the worktree.
+
 #### Output contract
 
 - `ok`: boolean
@@ -227,12 +272,48 @@ Before starting a new ingestion run, the pipeline shall ask the `memory_manager`
 - approve work only when the task is complete and validation succeeds
 - return the final review decision for the orchestrator
 
+#### Tool binding
+
+`review` binds the `reviewer` role tool set rooted at the task workspace
+(read-only files, git inspection, `execute_command`, `create_memory`,
+`update_task`, `set_task_status`; no file writes or commits) and loops until the
+model stops calling tools.
+
 #### Output contract
 
 - `ok`: boolean
 - `error`: optional error message
 - `summary`: terse summary of review outcome
 - `results`: optional review payload
+
+### `merge_agent`
+
+#### Purpose
+
+`merge_agent` executes an orchestrator-approved merge and tears down the task
+workspace. The orchestrator owns the decision; this pipeline performs the git
+mechanics and will not run without an explicit approval decision.
+
+#### Graph stages
+
+1. `prepare` — normalize the task, repository workspace, task branch, base
+   branch, and approval decision. Fails when no approval decision is present.
+2. `merge` — run the `merge` role with the merge role tool set bound
+   (`git_merge`, `git_remove_worktree`, `git_delete_branch`, `git_status`,
+   `git_diff`, `execute_command`).
+
+#### Input payload
+
+`task`, `workspace` (the project repository root, not the worktree), `branch`,
+`base_branch`, `decision` (`approve`), and optional `review`.
+
+#### Output contract
+
+- `ok`: boolean
+- `error`: optional error message
+- `summary`: terse summary of the merge
+- `results`: `merge_commit_sha`, `merged_files`, `merged`, `branch`,
+  `base_branch`, `workspace`
 
 ## MCP layer 2
 Layer 2 exposes low-level data interaction agents to the master agent.
@@ -305,12 +386,22 @@ and run through the shared tool loop in [`src/tool_loop.py`](src/tool_loop.py:1)
 - `reviewer` — read-only file tools, git inspection, `execute_command`,
   `create_memory`, `update_task`, and `set_task_status` (no file writes or
   commits).
+- `merge` — `git_status`, `git_diff`, `git_merge`, `git_remove_worktree`,
+  `git_delete_branch`, and `execute_command`.
 - `repo_ingestion` — read-only file tools and memory persistence/query tools.
 - `task_expounder` — `query_memory` only; it must not read files.
 - `task_chunker`, `task_groomer`, `file_summary` — no tools; their role prompts
   explicitly forbid tool use and file access, so they run as single-shot
   completions.
-- `orchestrator` — the full master tool set, except direct worker execution.
+- `orchestrator` — the full master tool set (file tools, `run_pipeline`,
+  `run_agent`, git tools, `execute_command`, `docker_exec`, `todo_write`), with
+  the `worker` role additionally allowed on `run_agent` so implementation work
+  is delegated rather than performed directly.
+
+The layer-1 pipelines bind the same role tool sets: `worker_agent` binds
+`worker`, `review_agent` binds `reviewer`, and `merge_agent` binds `merge`,
+each rooted at the task workspace. `src/role_loop.py` is the shared helper for
+that binding and loop.
 
 The loop stops when the model returns a reply without tool calls, or raises
 after a bounded number of rounds (default 25).
@@ -443,6 +534,8 @@ The repository shall keep source code under [`/src/`](src/) and keep the top lev
 - [`/src/`](src/)
   - [`master_agent.py`](src/master_agent.py)
   - [`orchestrator_agent.py`](src/orchestrator_agent.py)
+  - [`tool_loop.py`](src/tool_loop.py) — shared tool-call execution loop
+  - [`role_loop.py`](src/role_loop.py) — role tool-set binding + loop helper
   - [`logger/`](src/logger/)
     - [`logger.py`](src/logger/logger.py)
   - [`storage/`](src/storage/)
