@@ -128,10 +128,8 @@ def build_merge_prompt(state: MergeState) -> str:
     return "\n\n".join(parts)
 
 
-def parse_merge_result(text: str) -> Dict[str, Any]:
-    """Extract the merge commit sha and merged files from the merge reply."""
-    sha_match = _MERGE_SHA_RE.search(text or "")
-    merged = "Merged '" in (text or "") or "merge_commit:" in (text or "")
+def _parse_changed_files(text: str) -> List[str]:
+    """Read the ``changed_files:`` block emitted by the ``git_merge`` tool."""
     files: List[str] = []
     capture = False
     for line in (text or "").splitlines():
@@ -144,11 +142,26 @@ def parse_merge_result(text: str) -> Dict[str, Any]:
                 capture = False
                 continue
             files.append(stripped)
-    return {
-        "merged": bool(merged and sha_match),
-        "merge_commit_sha": sha_match.group(1) if sha_match else "",
-        "merged_files": files,
-    }
+    return files
+
+
+def parse_merge_result(text: str, tool_results: Sequence[str] = ()) -> Dict[str, Any]:
+    """Extract the merge commit sha and merged files from the merge run.
+
+    The ``git_merge`` tool output is authoritative; the model's final reply is
+    only a fallback because it may summarise instead of echoing the sha.
+    """
+    candidates = [str(item) for item in tool_results if str(item).strip()]
+    candidates.append(text or "")
+    for candidate in candidates:
+        sha_match = _MERGE_SHA_RE.search(candidate)
+        if sha_match:
+            return {
+                "merged": True,
+                "merge_commit_sha": sha_match.group(1),
+                "merged_files": _parse_changed_files(candidate),
+            }
+    return {"merged": False, "merge_commit_sha": "", "merged_files": []}
 
 
 class MergeAgent(ModelBacked):
@@ -171,6 +184,7 @@ class MergeAgent(ModelBacked):
         self._tools = list(tools) if tools is not None else None
         self._store = store
         self._max_tool_rounds = int(max_tool_rounds)
+        self._merge_tool_results: List[str] = []
         self._app: Optional[Any] = None
 
     # -- graph nodes -----------------------------------------------------
@@ -243,6 +257,7 @@ class MergeAgent(ModelBacked):
                 stage="merge",
                 project=str(state.get("project") or ""),
             )
+            self._merge_tool_results = []
             text = run_role_loop(
                 self.model,
                 role=ROLE_NAME,
@@ -252,7 +267,7 @@ class MergeAgent(ModelBacked):
                 max_rounds=self._max_tool_rounds,
                 on_tool_call=self._log_tool_call,
             ).strip()
-            parsed = parse_merge_result(text)
+            parsed = parse_merge_result(text, self._merge_tool_results)
             results: Dict[str, Any] = {
                 "task_id": (state.get("task") or {}).get("id"),
                 "branch": state.get("branch"),
@@ -302,6 +317,8 @@ class MergeAgent(ModelBacked):
         return self._app
 
     def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
+        if name == "git_merge":
+            self._merge_tool_results.append(str(result))
         self._telemetry_log(
             "tool_call",
             tool=name,
