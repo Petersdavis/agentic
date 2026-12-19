@@ -23,7 +23,14 @@ from tools.bash_tools import execute_command
 from tools.docker_tools import docker_exec
 from tools.file_tools import build_file_tools
 from tools.cli_tools import DEFAULT_AGENT_ROLES
-from tools.git_tools import git_commit, git_diff, git_status
+from tools.git_tools import (
+    git_commit,
+    git_delete_branch,
+    git_diff,
+    git_merge,
+    git_remove_worktree,
+    git_status,
+)
 from tools.master_tools import build_master_tools
 from tools.todo_tools import todo_write
 
@@ -402,6 +409,15 @@ def resolve_role_tools(
             memory_tools_map["create_memory"],
             task_tools_map["update_task"],
             task_tools_map["set_task_status"],
+        ]
+    if key == "merge":
+        return [
+            git_status,
+            git_diff,
+            git_merge,
+            git_remove_worktree,
+            git_delete_branch,
+            execute_command,
         ]
     if key == "repo_ingestion":
         memory_tools_map = _build_memory_tools(resolved_store, embedder)

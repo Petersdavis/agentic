@@ -25,6 +25,7 @@ DEFAULT_PIPELINES: tuple[str, ...] = (
     "repo_ingestion",
     "worker_agent",
     "review_agent",
+    "merge_agent",
 )
 DEFAULT_AGENT_ROLES: tuple[str, ...] = (
     "task_manager",
@@ -35,6 +36,7 @@ DEFAULT_AGENT_ROLES: tuple[str, ...] = (
     "repo_ingestion",
     "orchestrator",
     "reviewer",
+    "merge",
 )
 DEFAULT_COMMAND_TIMEOUT = 600.0
 DEFAULT_MAX_OUTPUT_CHARS = 20_000
@@ -119,8 +121,8 @@ def build_cli_tools(
         "prompt. Allowed pipelines: "
         f"{', '.join(allowed_pipelines)}. task_groomer turns a request into "
         "worker-ready task JSON; repo_ingestion rebuilds file/folder memories "
-        "for a project; worker_agent and review_agent execute and validate a "
-        "task. Returns exit code and captured stdout/stderr."
+        "for a project; worker_agent, review_agent, and merge_agent execute, "
+        "validate, and merge a task. Returns exit code and captured stdout/stderr."
     )
     agent_description = (
         "Invoke a role through the generic role runner (src/exec_agent.py) "

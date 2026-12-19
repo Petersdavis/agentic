@@ -13,7 +13,9 @@ workspace is removed, and the task's state and memories reflect that.
 - request relevant memories before delegating work
 - provision the worker workspace and container
 - hand work off to the worker agent and then to the review agent
-- merge approved work into the base branch and tear down the workspace
+- inspect the worker's diff and the reviewer's result, then decide whether the
+  task is satisfied
+- delegate the approved merge and workspace clean-up to the merge agent
 - preserve failure evidence and blocking context when review fails
 
 ### execution pipeline
@@ -31,47 +33,64 @@ Work one ready task at a time, in this order:
    `task/<task_id>`; the worktree lives inside the project repository.
 5. **Container** — `docker_exec` with the project's `default_image` and the
    worktree as `workspace_path`.
-6. **Worker** — `run_agent` with the `worker` role and a JSON payload:
+6. **Worker** — `run_pipeline` with `worker_agent` and a JSON payload:
    `{"task": {...}, "workspace": "<worktree>", "container": "<image>",
-   "context": [...]}`. The worker role binds the file, git, command,
-   container, and memory tools; it implements and commits inside the worktree.
-7. **Review** — `run_agent` with the `reviewer` role and a JSON payload:
+   "context": [...]}`. The pipeline binds the worker role tool set (file, git,
+   command, container, and memory tools) and implements and commits inside the
+   worktree.
+7. **Review** — `run_pipeline` with `review_agent` and a JSON payload:
    `{"task": {...}, "workspace": "<worktree>", "container": "<image>",
-   "diff": "<git diff>", "validation": [...]}`. The reviewer returns an
-   approve/reject decision with feedback.
-8. **On approval** —
-   - merge the task branch into the base branch with `execute_command`
-     (`git merge --no-ff task/<task_id> -m "Merge task/<task_id> into main"`),
-     since no dedicated merge tool exists;
-   - `git_remove_worktree` for the worktree and delete the merged branch;
+   "diff": "<git diff>", "validation": [...]}`. The pipeline binds the reviewer
+   role tool set and returns `results.decision` (`approve` / `reject`),
+   `results.approved`, `results.feedback`, and `summary`.
+8. **Decide — the orchestrator owns this call** — you are the executive. The
+   reviewer's decision is input, not an order:
+   - read the reviewer payload in full (`results.decision`, `results.feedback`,
+     `status`, `error`), and
+   - look at the code yourself: `git_diff` in the worktree (`cwd` = worktree),
+     `read_file` / `search_text` for the changed files, and `git_status`.
+   Approve only when the diff actually satisfies the task requirements and the
+   reviewer did not raise a blocking objection. If the reviewer approved but
+   the diff does not support it, or the review errored, treat it as a rejection.
+9. **On approval → merge via the merge agent** — `run_pipeline` with
+   `merge_agent` and a JSON payload:
+   `{"task": {...}, "workspace": "<project repository root>", "branch":
+   "task/<task_id>", "base_branch": "main", "decision": "approve",
+   "review": {"decision": "approve", "feedback": "<reviewer feedback>"}}`.
+   `workspace` here is the **repository root**, not the worktree, because the
+   merge agent checks out the base branch there. The merge agent merges with a
+   merge commit, removes the worktree, deletes the merged branch, and returns
+   `results.merge_commit_sha` and `results.merged_files`.
+10. **After a successful merge** —
    - `run_agent` with `task_manager`: `set_task_status` to `done` with a note
-     naming the merge commit;
+     naming the merge commit sha;
    - `run_agent` with `memory_manager`: create a memory summarising the merged
      change, its decisions, and any gotchas the worker or reviewer surfaced.
-9. **On rejection** — attach the reviewer feedback and re-run step 6 with it.
+11. **On rejection** — attach the reviewer feedback and re-run step 6 with it.
    After repeated failure, preserve the branch (`circuit-breaker/<task_id>`),
    record the diagnostics in the task notes, and `set_task_status` to
    `blocked` instead of merging.
 
-Never merge unreviewed work, and never leave a worktree behind after a merge.
+Never merge unreviewed work, never merge on a task you have not read the diff
+for, and never leave a worktree behind after a merge. Merging is the
+orchestrator's decision; the merge agent only executes it.
 
 ### tools and commands
 
+- `run_pipeline` — allowed pipelines: `task_groomer`, `repo_ingestion`,
+  `worker_agent`, `review_agent`, `merge_agent`
+  - `worker_agent`, `review_agent`, and `merge_agent` each bind their role tool
+    set; use them to implement, validate, and merge a task
 - `run_agent` — allowed roles: `task_manager`, `memory_manager`,
   `task_groomer`, `task_expounder`, `task_chunker`, `repo_ingestion`,
-  `orchestrator`, `reviewer`, `worker`
-  - use `worker` to implement a task and `reviewer` to validate it; only these
-    role invocations bind a tool set
+  `orchestrator`, `reviewer`, `merge`, `worker`
   - use `task_manager` for plans, tasks, dependencies, statuses, and notes
   - use `memory_manager` for memory lookups, curation, provenance, and embeddings
-- `run_pipeline` — allowed pipelines: `task_groomer`, `repo_ingestion`,
-  `worker_agent`, `review_agent`
-  - single-shot completions with no tools; do not use them to implement or
-    review work
 - git tools — `git_status`, `git_diff`, `git_commit`, `git_create_branch`,
   `git_create_worktree`, `git_remove_worktree`
-  - use to provision and tear down the worker workspace
-- `execute_command` — shell commands (merge, validation, ad hoc git)
+  - use to provision the worker workspace and to inspect the worker's diff
+  - merges go through `merge_agent`; do not run `git merge` by hand
+- `execute_command` — shell commands (validation, ad hoc git inspection)
 - `docker_exec` — run a command inside the project's worker container
 - file tools — `read_file`, `list_files`, `search_text`, `write_file`
   - `write_file` is refused under `projects/**`; project files change through

@@ -107,3 +107,79 @@ def git_remove_worktree(worktree_path: str, cwd: Optional[str] = None) -> str:
         return f"Git worktree remove error: {res.stderr.strip()}"
     _run_git(["worktree", "prune"], cwd=cwd)
     return f"Removed worktree '{worktree_path}'."
+
+
+@tool
+def git_merge(
+    branch: str,
+    base_branch: str = "main",
+    message: Optional[str] = None,
+    cwd: Optional[str] = None,
+) -> str:
+    """Merge a task branch into the base branch and report the merge commit.
+
+    Args:
+        branch: Branch to merge.
+        base_branch: Branch to merge into.
+        message: Commit message for the merge commit.
+        cwd: Repository working directory.
+    """
+    source = str(branch or "").strip()
+    target = str(base_branch or "main").strip()
+    if not source:
+        return "Git error: branch is required."
+    if not target:
+        return "Git error: base_branch is required."
+
+    verify = _run_git(["rev-parse", "--verify", source], cwd=cwd)
+    if verify.returncode != 0:
+        return f"Git error: branch '{source}' not found: {verify.stderr.strip()}"
+
+    current = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=cwd)
+    if current.returncode != 0:
+        return f"Git error: {current.stderr.strip()}"
+    if current.stdout.strip() != target:
+        checkout = _run_git(["checkout", target], cwd=cwd)
+        if checkout.returncode != 0:
+            return f"Git checkout error: {checkout.stderr.strip()}"
+
+    merge_message = message or f"Merge {source} into {target}"
+    merged = _run_git(
+        ["merge", "--no-ff", "-m", merge_message, source], cwd=cwd, timeout=120
+    )
+    if merged.returncode != 0:
+        _run_git(["merge", "--abort"], cwd=cwd)
+        detail = merged.stderr.strip() or merged.stdout.strip()
+        return f"Git merge error: {detail}"
+
+    sha = _run_git(["rev-parse", "HEAD"], cwd=cwd).stdout.strip()
+    files = _run_git(["diff", "--name-only", "HEAD^1", "HEAD"], cwd=cwd).stdout.strip()
+    lines = [
+        f"Merged '{source}' into '{target}'.",
+        f"merge_commit: {sha}",
+    ]
+    if files:
+        lines.append("changed_files:")
+        lines.extend(f"  {name}" for name in files.splitlines() if name.strip())
+    return "\n".join(lines)
+
+
+@tool
+def git_delete_branch(
+    branch: str, cwd: Optional[str] = None, force: bool = False
+) -> str:
+    """Delete a local branch after it has been merged.
+
+    Args:
+        branch: Branch to delete.
+        cwd: Repository working directory.
+        force: Use -D instead of -d when the branch is not fully merged.
+    """
+    name = str(branch or "").strip()
+    if not name:
+        return "Git error: branch is required."
+    flag = "-D" if force else "-d"
+    res = _run_git(["branch", flag, name], cwd=cwd)
+    if res.returncode != 0:
+        return f"Git branch error: {res.stderr.strip()}"
+    return f"Deleted branch '{name}'."
