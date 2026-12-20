@@ -29,8 +29,10 @@ Work **one** ready task per orchestrate pass, in this order. Finish it (select t
    to the worker as `context`.
 3. **Clean start** — `git_status` / `git_diff`: if the tree is dirty, commit
    the pre-existing changes with `git_commit` before branching.
-4. **Workspace** — `git_create_worktree` at `worktrees/<task_id>` on branch
-   `task/<task_id>`; the worktree lives inside the project repository.
+4. **Workspace** — `git_create_worktree` at the plan-scoped path from
+   `task_worktree_path(plan_id, task_id)` on the branch from
+   `task_branch_name(plan_id, task_id)`; the worktree lives inside the project
+   repository. Never build these names by hand — see *Artifact names* below.
 5. **Container** — `docker_exec` with the project's `default_image` and the
    worktree as `workspace_path`.
 6. **Worker** — `run_pipeline` with `worker_agent` and a JSON payload:
@@ -55,7 +57,7 @@ Work **one** ready task per orchestrate pass, in this order. Finish it (select t
 9. **On approval → merge via the merge agent** — `run_pipeline` with
    `merge_agent` and a JSON payload:
    `{"task": {...}, "workspace": "<project repository root>", "branch":
-   "task/<task_id>", "base_branch": "main", "decision": "approve",
+   "task/<plan_id>/<task_id>", "base_branch": "main", "decision": "approve",
    "review": {"decision": "approve", "feedback": "<reviewer feedback>"}}`.
    `workspace` here is the **repository root**, not the worktree, because the
    merge agent checks out the base branch there. The merge agent merges with a
@@ -67,13 +69,47 @@ Work **one** ready task per orchestrate pass, in this order. Finish it (select t
    - `run_agent` with `memory_manager`: create a memory summarising the merged
      change, its decisions, and any gotchas the worker or reviewer surfaced.
 11. **On rejection** — attach the reviewer feedback and re-run step 6 with it.
-   After repeated failure, preserve the branch (`circuit-breaker/<task_id>`),
+   After repeated failure, preserve the branch from
+   `circuit_breaker_branch_name(plan_id, task_id)`,
    record the diagnostics in the task notes, and `set_task_status` to
    `blocked` instead of merging.
 
 Never merge unreviewed work, never merge on a task you have not read the diff
 for, and never leave a worktree behind after a merge. Merging is the
 orchestrator's decision; the merge agent only executes it.
+
+### identity and artifact names
+
+The authoritative contract is
+[`docs/decisions/0005-canonical-task-identity-and-child-references.md`](docs/decisions/0005-canonical-task-identity-and-child-references.md)
+and
+[`docs/decisions/0006-plan-completion-and-plan-scoped-artifact-names.md`](docs/decisions/0006-plan-completion-and-plan-scoped-artifact-names.md).
+
+- **`plan_id` is required context for every worker, reviewer, and merge task
+  you dispatch.** A task label (`task-001`) is unique only within a plan, so
+  `plan_id` is what makes dispatch, artifact names, and status updates
+  unambiguous.
+- **Every dispatched task payload carries the surrogate task id, the per-plan
+  label, and `plan_id`** — `task_key` (the surrogate `tasks.task_pk`), `task_id`
+  (the label) and `plan_id`. Pass the task record through unchanged; do not
+  invent or rewrite those three keys.
+- **Artifact names are plan-scoped**, produced only by the helpers in
+  `src/orchestrator_agent.py`:
+
+  | Artifact | Helper | Format |
+  |---|---|---|
+  | worktree path | `task_worktree_path(plan_id, task_id)` | `worktrees/<plan_id>/<task_id>` |
+  | task branch | `task_branch_name(plan_id, task_id)` | `task/<plan_id>/<task_id>` |
+  | circuit-breaker branch | `circuit_breaker_branch_name(plan_id, task_id)` | `circuit-breaker/<plan_id>/<task_id>` |
+
+  A missing `plan_id` raises. Never emit a label-only worktree path or branch
+  built from the task label alone: it would collide with another plan reusing
+  the same label.
+- **Plan completion is derived, never stored** (`plans` has no `status`
+  column): `PlanStore.plan_completion(plan_id)` /
+  `PlanStore.unfinished_plans()`, where only `done` counts as complete, a plan
+  with zero tasks is not complete, and an unknown status forces not-complete.
+  A pending-task count is not completion.
 
 ### tools and commands
 
