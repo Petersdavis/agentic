@@ -16,8 +16,12 @@ import sqlite3
 import struct
 import threading
 from pathlib import Path
-from typing import Callable, Iterator, List, Optional, Sequence
+from typing import Any, Callable, Iterator, List, Optional, Sequence
 
+from storage.connection import (
+    connect_enforced,
+    enable_foreign_keys as _enable_foreign_keys,
+)
 from storage.migrations import (
     BUILTIN_MIGRATIONS,
     SchemaMigration,
@@ -29,6 +33,19 @@ from storage.schema import DEFAULT_DB_RELATIVE_PATH
 ConnectionHook = Callable[[sqlite3.Connection], None]
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def connect(db_path: str | Path, **kwargs: Any) -> sqlite3.Connection:
+    """Open a connection with ``PRAGMA foreign_keys = ON`` enforced and verified.
+
+    Keyword arguments are forwarded to :func:`sqlite3.connect` unchanged.
+    """
+    return connect_enforced(db_path, **kwargs)
+
+
+def enable_foreign_keys(connection: sqlite3.Connection) -> sqlite3.Connection:
+    """Enable and verify ``PRAGMA foreign_keys`` on an open connection."""
+    return _enable_foreign_keys(connection)
 
 
 def resolve_db_path(
@@ -113,7 +130,6 @@ class SqliteStore:
 
     def _configure(self, connection: sqlite3.Connection) -> sqlite3.Connection:
         connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON;")
         connection.execute("PRAGMA busy_timeout = 5000;")
         if not self._is_memory:
             connection.execute("PRAGMA journal_mode = WAL;")
@@ -127,15 +143,13 @@ class SqliteStore:
         if self._is_memory:
             if self._memory_connection is None:
                 self._memory_connection = self._configure(
-                    sqlite3.connect(":memory:", check_same_thread=False)
+                    connect(":memory:", check_same_thread=False)
                 )
             return self._memory_connection
 
         assert isinstance(self.db_path, Path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(
-            str(self.db_path), timeout=5.0, check_same_thread=False
-        )
+        connection = connect(str(self.db_path), timeout=5.0, check_same_thread=False)
         return self._configure(connection)
 
     @contextlib.contextmanager

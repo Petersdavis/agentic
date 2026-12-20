@@ -14,6 +14,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from storage.migrations import BUILTIN_MIGRATIONS, apply_pending_migrations  # noqa: E402
+from storage.connection import connect_enforced  # noqa: E402
 from storage.memory_store import (  # noqa: E402
     DEFAULT_EMBEDDING_QUANTIZATION,
     MemoryStore,
@@ -22,9 +23,7 @@ from storage.sqlite import SqliteStore  # noqa: E402
 
 
 def _connection_at_version(version: int) -> sqlite3.Connection:
-    connection = sqlite3.connect(":memory:")
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON;")
+    connection = connect_enforced(":memory:")
     apply_pending_migrations(
         connection,
         [m for m in BUILTIN_MIGRATIONS if m.version <= version],
