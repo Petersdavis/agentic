@@ -13,6 +13,7 @@ from storage.projects import (
     infer_default_docker_image,
     slugify_project_id,
 )
+from storage.run_store import RunStore
 from storage.schema import (
     DEFAULT_DB_FILENAME,
     DEFAULT_DB_RELATIVE_PATH,
@@ -41,6 +42,7 @@ __all__ = [
     "MemoryStore",
     "PlanStore",
     "ProjectRepository",
+    "RunStore",
     "SchemaMigration",
     "SchemaMigrationError",
     "SqliteStore",
