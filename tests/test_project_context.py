@@ -16,7 +16,7 @@ import os
 import sys
 import textwrap
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Sequence, Tuple
 
 import pytest
 
@@ -48,16 +48,33 @@ from tools.role_tools import resolve_role_tools  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _clean_project_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test starts with no project or run context in ``os.environ``."""
-    for key in (
+def _clean_project_env() -> Iterator[None]:
+    """Every test starts *and ends* with no project or run context in ``os.environ``.
+
+    ``monkeypatch.delenv`` records nothing for a key that is already absent, so a
+    test that writes ``os.environ`` directly — as ``export_project_context`` does
+    on the live CLI path — would leak its ``AGENTIC_PROJECT_*`` values into every
+    later test in the session. Snapshotting the keys and restoring them in a
+    ``finally`` keeps the isolation independent of how the test wrote them.
+    """
+    keys = (
         ENV_PROJECT_ID,
         ENV_PROJECT_ROOT,
         ENV_PLAN_ID,
         ENV_RUN_ID,
         ENV_PARENT_RUN_ID,
-    ):
-        monkeypatch.delenv(key, raising=False)
+    )
+    saved = {key: os.environ.get(key) for key in keys}
+    for key in keys:
+        os.environ.pop(key, None)
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def _set_project_env(
