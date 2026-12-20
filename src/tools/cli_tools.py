@@ -116,13 +116,24 @@ def build_cli_tools(
     allowed_roles = tuple(roles)
     execute = runner or _run_command
 
+    pipeline_summaries = {
+        "task_groomer": "turns a request into worker-ready task JSON",
+        "repo_ingestion": "rebuilds file/folder memories for a project",
+        "worker_agent": "implements a task",
+        "review_agent": "validates a task",
+        "merge_agent": "merges a task",
+    }
+    allowed_summaries = "; ".join(
+        f"{name} {pipeline_summaries[name]}"
+        for name in allowed_pipelines
+        if name in pipeline_summaries
+    )
     pipeline_description = (
         "Run a repository pipeline CLI with a project id and optional stdin "
         "prompt. Allowed pipelines: "
-        f"{', '.join(allowed_pipelines)}. task_groomer turns a request into "
-        "worker-ready task JSON; repo_ingestion rebuilds file/folder memories "
-        "for a project; worker_agent, review_agent, and merge_agent execute, "
-        "validate, and merge a task. Returns exit code and captured stdout/stderr."
+        f"{', '.join(allowed_pipelines)}"
+        + (f". {allowed_summaries}" if allowed_summaries else "")
+        + ". Returns exit code and captured stdout/stderr."
     )
     agent_description = (
         "Invoke a role through the generic role runner (src/exec_agent.py) "
@@ -157,7 +168,7 @@ def build_cli_tools(
             dry_run or limit_files is not None or limit_folders is not None
         ):
             return (
-                f"dry_run, limit_files, and limit_folders only apply to "
+                "dry_run, limit_files, and limit_folders only apply to "
                 "repo_ingestion"
             )
 

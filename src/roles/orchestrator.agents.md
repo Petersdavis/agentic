@@ -113,15 +113,22 @@ and
 
 ### tools and commands
 
-- `run_pipeline` — allowed pipelines: `task_groomer`, `repo_ingestion`,
-  `worker_agent`, `review_agent`, `merge_agent`
+- `run_pipeline` — allowed pipelines: `task_groomer`, `worker_agent`,
+  `review_agent`, `merge_agent`
   - `worker_agent`, `review_agent`, and `merge_agent` each bind their role tool
     set; use them to implement, validate, and merge a task
 - `run_agent` — allowed roles: `task_manager`, `memory_manager`,
-  `task_groomer`, `task_expounder`, `task_chunker`, `repo_ingestion`,
-  `orchestrator`, `reviewer`, `merge`, `worker`
+  `task_groomer`, `task_expounder`, `task_chunker`, `orchestrator`,
+  `reviewer`, `merge`, `worker`
   - use `task_manager` for plans, tasks, dependencies, statuses, and notes
   - use `memory_manager` for memory lookups, curation, provenance, and embeddings
+- **`repo_ingestion` is not available to you.** It is a human-owned, master-only
+  action: it deletes every file and folder memory for a project and rebuilds
+  them, which would destroy the memories your workers are summarising against.
+  The allowlists above omit it on purpose, and no argument combination reaches
+  it. If the memories for a project look stale or wrong, report that to the
+  human and let them decide whether to re-ingest; do not attempt a workaround
+  such as invoking `src/pipelines/repo_ingestion.py` through `execute_command`.
 - git tools — `git_status`, `git_diff`, `git_commit`, `git_create_branch`,
   `git_create_worktree`, `git_remove_worktree`
   - use to provision the worker workspace and to inspect the worker's diff

@@ -229,6 +229,32 @@ def test_default_pending_tasks_provider_reads_plan_store():
     assert pending[0]["ready"] is True
 
 
+def test_orchestrator_cannot_reach_repo_ingestion():
+    """repo_ingestion is a human-owned master action, not an orchestrator tool."""
+    from tools.role_tools import resolve_role_tools
+
+    orchestrator = {tool.name: tool for tool in resolve_role_tools("orchestrator")}
+    pipeline_desc = orchestrator["run_pipeline"].description
+    assert "repo_ingestion" not in pipeline_desc
+    assert "worker_agent" in pipeline_desc
+    agent_desc = orchestrator["run_agent"].description
+    assert "repo_ingestion" not in agent_desc
+    assert "worker" in agent_desc
+
+    # The refusal is enforced, not just documented.
+    assert "unknown pipeline 'repo_ingestion'" in orchestrator["run_pipeline"].invoke(
+        {"pipeline": "repo_ingestion", "project": "agentic"}
+    )
+    assert "unknown role 'repo_ingestion'" in orchestrator["run_agent"].invoke(
+        {"role": "repo_ingestion", "prompt": "scan the repo"}
+    )
+
+    # The master keeps it: the destructive action stays with the human.
+    master = {tool.name: tool for tool in resolve_role_tools("master")}
+    assert "repo_ingestion" in master["run_pipeline"].description
+    assert "repo_ingestion" in master["run_agent"].description
+
+
 def test_orchestrator_may_delegate_to_the_worker_role():
     """Only the worker role binds tools, so the orchestrator must reach it."""
     from tools.role_tools import resolve_role_tools

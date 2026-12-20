@@ -22,7 +22,7 @@ from tools import memory_tools, task_tools
 from tools.bash_tools import execute_command
 from tools.docker_tools import docker_exec
 from tools.file_tools import build_file_tools
-from tools.cli_tools import DEFAULT_AGENT_ROLES
+from tools.cli_tools import DEFAULT_AGENT_ROLES, DEFAULT_PIPELINES
 from tools.git_tools import (
     git_commit,
     git_delete_branch,
@@ -38,6 +38,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 #: Roles whose agents.md files explicitly forbid tool use or file access.
 _NO_TOOL_ROLES = frozenset({"task_chunker", "task_groomer", "file_summary"})
+
+#: Repository ingestion deletes every file and folder memory and rebuilds them,
+#: so it stays a human-owned, master-only action. The orchestrator must never
+#: reach it: an ingestion triggered from inside a task loop would destroy the
+#: memories the workers are summarising against.
+_ORCHESTRATOR_EXCLUDED_PIPELINES = frozenset({"repo_ingestion"})
+_ORCHESTRATOR_EXCLUDED_ROLES = frozenset({"repo_ingestion"})
 
 
 def _json(payload: Any) -> str:
@@ -366,9 +373,23 @@ def resolve_role_tools(
     if key == "orchestrator":
         # The orchestrator delegates implementation through the worker role,
         # which is the only worker entrypoint that binds a tool set.
+        # repo_ingestion is deliberately absent from both allowlists: it stays
+        # a human-triggered master action (see _ORCHESTRATOR_EXCLUDED_*).
         return build_master_tools(
             root=resolved_root,
-            roles=(*DEFAULT_AGENT_ROLES, "worker"),
+            pipelines=tuple(
+                name
+                for name in DEFAULT_PIPELINES
+                if name not in _ORCHESTRATOR_EXCLUDED_PIPELINES
+            ),
+            roles=(
+                *(
+                    name
+                    for name in DEFAULT_AGENT_ROLES
+                    if name not in _ORCHESTRATOR_EXCLUDED_ROLES
+                ),
+                "worker",
+            ),
         )
 
     resolved_store = store or bootstrap_store(repo_root=resolved_root)
