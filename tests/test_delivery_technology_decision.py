@@ -10,11 +10,11 @@ Covered here: the five machine-read ``Decision summary`` fields exist and each
 names exactly one value; exactly one delivery technology is selected (no hybrid,
 conditional or deferred wording); the comparison covers every required criterion;
 the rejected alternative, host/display requirements, packaging impact and the
-consequences for the console tasks 008-013 are recorded; the named new runtime
-dependency is either ``none`` (in which case the selected package must already
-be declared and locked) or a package that really is declared in
-``[project].dependencies`` and present in ``pdm.lock`` under a consistent
-constraint.
+consequences for the console tasks ``task-031`` ... ``task-036`` are recorded;
+the named new runtime dependency is either ``none`` (in which case the selected
+package must already be declared and locked) or a package that really is
+declared in ``[project].dependencies`` and present in ``pdm.lock`` under a
+consistent constraint.
 """
 
 from __future__ import annotations
@@ -64,14 +64,24 @@ COMPARISON_CRITERIA = (
     "maintenance risk",
 )
 
-DOWNSTREAM_TASKS = (
-    "task-008",
-    "task-009",
-    "task-010",
-    "task-011",
-    "task-012",
-    "task-013",
+# The console feature's downstream tasks as the plan registry labels them, each
+# with the title the registry records. Labels are allocated by the plan registry
+# (``PlanStore.allocate_task_labels``); the brief's internal 008-013 sequence
+# numbers map onto these labels and are not labels themselves.
+CONSOLE_TASKS = (
+    ("task-031", "Build three-panel application shell and navigation"),
+    ("task-032", "Implement conversation panel and shared slash-command dispatcher"),
+    ("task-033", "Implement roles panel and role drill-down"),
+    ("task-034", "Implement instances panel and chronological run detail"),
+    ("task-035", "Wire configurable refresh and non-live mode into the console"),
+    ("task-036", "Add documented entrypoint and preserve compatibility paths"),
 )
+
+# Labels the plan registry already assigned to the previous feature. None of
+# them is the console's shell, a panel, the refresh loop or the entrypoint.
+PREVIOUS_FEATURE_TASKS = tuple(f"task-{number:03d}" for number in range(1, 24))
+
+CONSEQUENCES_HEADING = "## 6. Consequences for the console tasks"
 
 
 def _read_adr() -> str:
@@ -79,17 +89,22 @@ def _read_adr() -> str:
     return ADR_PATH.read_text(encoding="utf-8")
 
 
-def _summary_section(text: str) -> list[str]:
-    """Return the lines of the ``## Decision summary`` section, heading excluded."""
+def _section_lines(text: str, heading: str) -> list[str]:
+    """Return the lines of the ``heading`` section, heading excluded."""
     lines = text.splitlines()
-    assert SUMMARY_HEADING in lines, f"missing section heading: {SUMMARY_HEADING!r}"
-    start = lines.index(SUMMARY_HEADING)
+    assert heading in lines, f"missing section heading: {heading!r}"
+    start = lines.index(heading)
     rest = lines[start + 1 :]
     end = next(
         (index for index, line in enumerate(rest) if line.startswith("## ")),
         len(rest),
     )
     return rest[:end]
+
+
+def _summary_section(text: str) -> list[str]:
+    """Return the lines of the ``## Decision summary`` section, heading excluded."""
+    return _section_lines(text, SUMMARY_HEADING)
 
 
 def _summary_field_lines(text: str) -> dict[str, str]:
@@ -279,7 +294,7 @@ def test_host_and_display_requirements_and_packaging_impact_are_documented():
     for heading in (
         "## 3. Host and display requirements",
         "## 4. Packaging impact",
-        "## 6. Consequences for tasks 008\u2013013",
+        CONSEQUENCES_HEADING,
     ):
         assert heading in text.splitlines(), f"missing section: {heading!r}"
     assert "terminal only" in text.lower()
@@ -288,14 +303,60 @@ def test_host_and_display_requirements_and_packaging_impact_are_documented():
     assert "pyproject.toml" in text
 
 
-def test_consequences_cover_the_console_tasks_008_to_013():
+def test_consequences_cover_the_console_tasks_031_to_036():
     text = _read_adr()
-    for task in DOWNSTREAM_TASKS:
-        assert task in text, f"missing consequence for downstream {task}"
+    for label, title in CONSOLE_TASKS:
+        assert label in text, f"missing consequence for downstream {label}"
+        line = next(
+            (
+                item
+                for item in text.splitlines()
+                if item.startswith("|") and label in item
+            ),
+            None,
+        )
+        assert line is not None, (
+            f"{label} must have its own consequence row in the section that lists "
+            "what this decision fixes for each console task"
+        )
+        assert title in line, (
+            f"the {label} consequence must be keyed to that task's registry title "
+            f"{title!r}, got {line!r}"
+        )
+    section = "\n".join(_section_lines(text, CONSEQUENCES_HEADING))
     for unit in ("three-panel shell", "panels", "refresh loop", "entrypoint"):
-        assert unit in text, f"missing downstream unit of work: {unit!r}"
-    assert "pre_run" in text
-    assert "invalidate" in text
+        assert unit in section, f"missing downstream unit of work: {unit!r}"
+    assert "pre_run" in section
+    assert "invalidate" in section
+
+
+def test_consequences_do_not_point_at_the_previous_features_task_labels():
+    """Section 6 must not send the reader to an already-completed task.
+
+    The console tasks are labelled ``task-031`` ... ``task-036``; ``task-008``
+    ... ``task-023`` are completed tasks of the previous feature and no label
+    from that range may be offered as a console task anywhere in the record.
+    """
+    text = _read_adr()
+    section = "\n".join(_section_lines(text, CONSEQUENCES_HEADING))
+    stale = [
+        label
+        for label in re.findall(r"task-[0-9]{3}", section)
+        if label in PREVIOUS_FEATURE_TASKS
+    ]
+    assert not stale, (
+        "section 6 claims already-completed previous-feature labels as console "
+        f"tasks: {sorted(set(stale))}"
+    )
+    labels = set(re.findall(r"task-[0-9]{3}", text))
+    known = {label for label, _ in CONSOLE_TASKS} | {"task-024"}
+    assert labels <= known, (
+        f"the decision record names task labels that are not console tasks: "
+        f"{sorted(labels - known)}"
+    )
+    assert not labels & set(PREVIOUS_FEATURE_TASKS), (
+        "the decision record must not cite a previous-feature task label"
+    )
 
 
 def test_cross_references_name_existing_decision_records_only():
