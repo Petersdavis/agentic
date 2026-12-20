@@ -45,7 +45,7 @@ from tool_loop import execute_tool_calls  # noqa: E402
 
 ROLE_FILE = Path(__file__).resolve().parent / "roles" / "master.agents.md"
 DEFAULT_THREAD_ID = "master"
-DEFAULT_RECURSION_LIMIT = 80
+DEFAULT_RECURSION_LIMIT = 250
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are the master agent, the human-facing control plane for the "
