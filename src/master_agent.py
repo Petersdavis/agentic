@@ -47,6 +47,11 @@ ROLE_FILE = Path(__file__).resolve().parent / "roles" / "master.agents.md"
 DEFAULT_THREAD_ID = "master"
 DEFAULT_RECURSION_LIMIT = 250
 
+#: Prefix of the per-project conversation thread ids of ADR 0004
+#: (``master:<project_id>``; ``master:default`` for the no-project bucket).
+_CONVERSATION_THREAD_PREFIX = "master:"
+_CONVERSATION_DEFAULT_BUCKET = "default"
+
 DEFAULT_SYSTEM_PROMPT = (
     "You are the master agent, the human-facing control plane for the "
     "software factory. Keep answers concise, keep active context minimal, "
@@ -91,6 +96,21 @@ def default_tools() -> List[BaseTool]:
 def _default_model_name(provider: str) -> str:
     """Backwards-compatible alias for the shared default model lookup."""
     return default_model_name(provider)
+
+
+def _project_from_thread_id(thread_id: str) -> Optional[str]:
+    """Best-effort project attribution for telemetry from a conversation thread.
+
+    ADR 0004 names the per-project conversation threads ``master:<project_id>``,
+    so the suffix is the project id. The historical bare ``master`` thread and
+    the no-project bucket (``master:default``) carry no project.
+    """
+    if not thread_id.startswith(_CONVERSATION_THREAD_PREFIX):
+        return None
+    suffix = thread_id[len(_CONVERSATION_THREAD_PREFIX):].strip()
+    if not suffix or suffix == _CONVERSATION_DEFAULT_BUCKET:
+        return None
+    return suffix
 
 
 #: Factory configured with the master agent's environment fallbacks.
@@ -270,6 +290,8 @@ class MasterAgent:
                 "agent_turn",
                 agent="master",
                 stream="master",
+                project=_project_from_thread_id(target_thread),
+                thread_id=target_thread,
                 prompt=prompt[:1000],
                 **self._telemetry_fields(),
             )
@@ -284,6 +306,8 @@ class MasterAgent:
                 "agent_reply",
                 agent="master",
                 stream="master",
+                project=_project_from_thread_id(target_thread),
+                thread_id=target_thread,
                 reply=reply[:1000],
                 **self._telemetry_fields(),
             )
