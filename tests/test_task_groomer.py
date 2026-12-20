@@ -381,8 +381,22 @@ def test_cli_entrypoint_errors_when_stdin_empty():
     assert "no prompt" in payload["error"]
 
 
-def test_run_pipeline_commits_groomed_tasks_in_review_status():
+def _registered_store():
+    """Return an in-memory store with the ``proj-1`` project registered.
+
+    ``plans.project`` is a foreign key to ``projects(id)``
+    (docs/decisions/0007-plans-project-foreign-key.md), so the project must
+    exist before the groomer commits tasks to its plan.
+    """
+    from storage.projects import ProjectRepository
+
     store = SqliteStore(":memory:")
+    ProjectRepository(store).register_project("proj-1", ".")
+    return store
+
+
+def test_run_pipeline_commits_groomed_tasks_in_review_status():
+    store = _registered_store()
     model = _scripted_model()
     output = run_pipeline(
         "Add CSV export",
@@ -468,7 +482,7 @@ def test_groom_commits_each_task_as_it_returns():
     groomer = _TrackingGroomer(
         model=model,
         memory_manager_model=MemoryManagerStub(),
-        store=SqliteStore(":memory:"),
+        store=_registered_store(),
         events=events,
         gate=gate,
     )
@@ -572,7 +586,7 @@ def test_groom_processes_at_most_five_chunks_concurrently():
         "proj-1",
         model=model,
         memory_manager_model=MemoryManagerStub(),
-        store=SqliteStore(":memory:"),
+        store=_registered_store(),
     )
     assert output["ok"] is True
     assert len(output["results"]) == 8

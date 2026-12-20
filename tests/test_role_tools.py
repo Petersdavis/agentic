@@ -74,7 +74,10 @@ def test_memory_manager_tools_match_role_contract():
 
 
 def test_task_manager_can_persist_tasks():
+    from storage.projects import ProjectRepository
+
     store = bootstrap_store(":memory:")
+    ProjectRepository(store).register_project("agentic", ".")
     tools = {t.name: t for t in resolve_role_tools("task_manager", store=store)}
     result = tools["upsert_tasks"].invoke(
         {

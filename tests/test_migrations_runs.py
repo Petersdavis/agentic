@@ -21,6 +21,7 @@ from storage.schema import (  # noqa: E402
     EXPECTED_TABLES,
     MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL,
     MIGRATION_SQL_BY_VERSION,
+    V6_MIGRATION_SQL,
 )
 from storage.sqlite import SqliteStore  # noqa: E402
 
@@ -100,14 +101,20 @@ def _insert_event(
     )
 
 
-def test_migration_registry_gains_version_five_only() -> None:
-    assert sorted(MIGRATION_SQL_BY_VERSION) == [1, 2, 3, 4, 5]
+def test_migration_registry_is_contiguous_through_version_six() -> None:
+    # v6 (task identity) was added after the runs migration; the registry must
+    # stay contiguous and keep every pinned name/SQL pair stable.
+    assert sorted(MIGRATION_SQL_BY_VERSION) == [1, 2, 3, 4, 5, 6]
     assert MIGRATION_SQL_BY_VERSION[5] is MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL
-    assert sorted(m.version for m in BUILTIN_MIGRATIONS) == [1, 2, 3, 4, 5]
+    assert MIGRATION_SQL_BY_VERSION[6] is V6_MIGRATION_SQL
+    assert sorted(m.version for m in BUILTIN_MIGRATIONS) == [1, 2, 3, 4, 5, 6]
 
     by_version = {m.version: m for m in BUILTIN_MIGRATIONS}
     assert by_version[5].name == "005_runs_and_run_events"
     assert by_version[5].sql is MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL
+    assert by_version[6].name == "v6_task_identity"
+    assert by_version[6].sql is V6_MIGRATION_SQL
+    assert by_version[6].requires_foreign_keys_off is True
 
 
 def test_existing_migrations_one_to_four_are_pinned() -> None:

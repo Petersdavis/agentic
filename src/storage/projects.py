@@ -77,28 +77,25 @@ class ProjectRepository:
         plan_id = derive_plan_id(project_id)
         effective_description = description.strip()
 
-        self._plans.upsert_plan(
-            plan_id,
-            project=project_id,
-            description=effective_description,
-            source_path=str(project_path / "plan"),
-        )
-
         now = utc_now_iso()
+        # Insert order is significant: ``plans.project`` references
+        # ``projects(id)`` while ``projects.plan_id`` references ``plans(id)``
+        # (docs/decisions/0007-plans-project-foreign-key.md), so the project
+        # row is written first with a NULL plan_id, then the plan, then the
+        # link.
         with self._store.transaction() as connection:
             connection.execute(
                 """
                 INSERT INTO projects (
                     id, name, path, description, default_image,
                     plan_id, metadata_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name,
                     path = excluded.path,
                     description = CASE WHEN excluded.description != ''
                         THEN excluded.description ELSE projects.description END,
                     default_image = excluded.default_image,
-                    plan_id = excluded.plan_id,
                     metadata_json = excluded.metadata_json,
                     updated_at = excluded.updated_at;
                 """,
@@ -108,11 +105,23 @@ class ProjectRepository:
                     str(project_path),
                     effective_description,
                     image,
-                    plan_id,
                     json.dumps(metadata or {}),
                     now,
                     now,
                 ),
+            )
+
+        self._plans.upsert_plan(
+            plan_id,
+            project=project_id,
+            description=effective_description,
+            source_path=str(project_path / "plan"),
+        )
+
+        with self._store.transaction() as connection:
+            connection.execute(
+                "UPDATE projects SET plan_id = ?, updated_at = ? WHERE id = ?;",
+                (plan_id, now, project_id),
             )
         record = self.get_project(project_id)
         if record is None:  # pragma: no cover - defensive invariant
@@ -128,7 +137,7 @@ class ProjectRepository:
                     p.*,
                     COALESCE(SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_count,
                     COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0) AS done_count,
-                    COALESCE(COUNT(t.id), 0) AS total_tasks
+                    COALESCE(COUNT(t.task_pk), 0) AS total_tasks
                 FROM projects p
                 LEFT JOIN tasks t ON t.plan_id = p.plan_id
                 GROUP BY p.id
