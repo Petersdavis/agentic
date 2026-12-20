@@ -15,10 +15,27 @@ Plain text without a leading ``/`` is treated as a human prompt for the
 master agent. For now all handlers default to echoing the prompt back; real
 handlers (for example a stateful master-agent conversation) can be injected
 into :class:`Cli`.
+
+Besides the interactive slash-command loop this module owns the ``run-board``
+subcommand parser and dispatcher selected by
+``docs/decisions/0002-run-board-ui.md`` section 1::
+
+    agentic run-board [--db PATH] [--refresh-interval SECONDS]
+                      [--stale-after SECONDS] [--once]
+
+The parser is built by :func:`build_arg_parser` (never at import time) and
+:func:`main` dispatches ``run-board`` to
+``ui.run_board.run_run_board(db_path=..., refresh_interval=..., stale_after=...,
+once=...)``. The slash-command surface above is unchanged: no slash command is
+registered for the board.
 """
 
 from __future__ import annotations
 
+import argparse
+import math
+import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Callable, Literal, Optional
 
@@ -232,3 +249,110 @@ class Cli:
 def run_cli(cli: Optional[Cli] = None) -> int:
     """Convenience entrypoint that runs a :class:`Cli` instance."""
     return (cli or Cli()).run()
+
+
+# -- run-board subcommand (ADR 0002 section 1) --------------------------
+
+#: The subcommand token that dispatches to the read-only run board panel.
+RUN_BOARD_COMMAND = "run-board"
+
+
+def _positive_seconds(text_value: str) -> float:
+    """argparse type for ``--refresh-interval``: a positive number of seconds.
+
+    A non-positive value is a usage error (ADR 0002 section 1), so argparse
+    rejects it with exit code 2 instead of clamping it or spinning.
+    """
+    try:
+        value = float(text_value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid number of seconds: {text_value!r}"
+        ) from None
+    if math.isnan(value) or math.isinf(value) or value <= 0.0:
+        raise argparse.ArgumentTypeError(
+            f"must be a positive number of seconds: {text_value!r}"
+        )
+    return value
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Build the ``run-board`` command-line parser.
+
+    Built on demand, never at import time, so importing this module has no side
+    effects. The ``--db`` default is whatever
+    ``storage.sqlite.resolve_db_path()`` yields at parse time (explicit path,
+    then ``AGENTIC_DB_PATH``, then ``<repository root>/db/agentic.db``), so the
+    board and the writers can never disagree about which file is the registry.
+    """
+    from storage.sqlite import resolve_db_path
+    from ui.run_board_data import (
+        DEFAULT_REFRESH_INTERVAL_S,
+        STALE_RUNNING_AFTER_S,
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="agentic",
+        description=(
+            "agentic orchestrator command line. The interactive CLI is launched "
+            "without a subcommand; the read-only run board is 'run-board'."
+        ),
+    )
+    subparsers = parser.add_subparsers(dest="command", metavar="<command>")
+    board = subparsers.add_parser(
+        RUN_BOARD_COMMAND,
+        help="watch the run registry in a read-only live panel",
+        description=(
+            "Read-only run board over the SQLite run registry: board rows, the "
+            "selected run's detail pane, per-role counts and a live refresh."
+        ),
+    )
+    board.add_argument(
+        "--db",
+        default=str(resolve_db_path()),
+        metavar="PATH",
+        help="registry database to observe (default: the resolved registry path)",
+    )
+    board.add_argument(
+        "--refresh-interval",
+        type=_positive_seconds,
+        default=DEFAULT_REFRESH_INTERVAL_S,
+        metavar="SECONDS",
+        help=(
+            "repaint period in seconds, must be positive "
+            f"(default: {DEFAULT_REFRESH_INTERVAL_S})"
+        ),
+    )
+    board.add_argument(
+        "--stale-after",
+        type=float,
+        default=STALE_RUNNING_AFTER_S,
+        metavar="SECONDS",
+        help=(
+            "staleness threshold in seconds "
+            f"(default: {STALE_RUNNING_AFTER_S})"
+        ),
+    )
+    board.add_argument(
+        "--once",
+        action="store_true",
+        help="render one snapshot as plain text and exit 0",
+    )
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Parse a command line and dispatch it, returning the exit code."""
+    parser = build_arg_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.command == RUN_BOARD_COMMAND:
+        from ui import run_board
+
+        return run_board.run_run_board(
+            db_path=args.db,
+            refresh_interval=args.refresh_interval,
+            stale_after=args.stale_after,
+            once=args.once,
+        )
+    parser.print_usage(sys.stderr)
+    return 2
