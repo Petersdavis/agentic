@@ -320,12 +320,19 @@ class ModelBacked:
         agent: Optional[str] = None,
         stream: str = "orchestrator",
         project: Optional[str] = None,
+        role: Optional[str] = None,
     ) -> None:
-        """Inject a telemetry facade and bind the model wrapper agent label."""
+        """Inject a telemetry facade and bind the model wrapper agent label.
+
+        ``role`` overrides the role derived from the agent label so a pipeline
+        can attribute its model calls to a specific role (for example
+        ``worker_agent`` -> ``worker``).
+        """
         self._telemetry = telemetry
         self._telemetry_agent = agent
         self._telemetry_stream = stream
         self._telemetry_project = project
+        self._telemetry_role = role
 
     def _resolve_model(
         self, attr: str, factory: Optional[ModelFactory] = None
@@ -357,6 +364,7 @@ class ModelBacked:
             agent=agent,
             stream=getattr(self, "_telemetry_stream", "orchestrator"),
             project=getattr(self, "_telemetry_project", None),
+            role=getattr(self, "_telemetry_role", None),
         )
         setattr(self, cache_attr, wrapped)
         return wrapped

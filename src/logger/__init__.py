@@ -1,7 +1,14 @@
 """Telemetry package: tracer, metrics, Loki sink/client, token accounting, and facade."""
 
+from .invocation import (
+    ERROR_TYPES,
+    ROLE_VALUES,
+    InvocationContext,
+    classify_error,
+    normalize_role,
+)
 from .loki import LokiTelemetryLogger, build_loki_telemetry
-from .metrics import MetricsRecorder, shutdown_metrics
+from .metrics import MetricsRecorder, flush_metrics, shutdown_metrics
 from .sinks import (
     DEFAULT_APP_NAME,
     DEFAULT_LOKI_TIMEOUT,
@@ -38,10 +45,13 @@ __all__ = [
     "DEFAULT_PROMPT_CHAR_LIMIT",
     "DEFAULT_RESPONSE_CHAR_LIMIT",
     "DEFAULT_SERVICE_NAME",
+    "ERROR_TYPES",
     "InstrumentedModel",
+    "InvocationContext",
     "LokiSink",
     "LokiTelemetryLogger",
     "MetricsRecorder",
+    "ROLE_VALUES",
     "TRACEPARENT_ENV",
     "TelemetryLogger",
     "TelemetryRecord",
@@ -49,9 +59,12 @@ __all__ = [
     "TokenUsage",
     "Tracer",
     "build_loki_telemetry",
+    "classify_error",
     "extract_token_usage",
+    "flush_metrics",
     "model_identity",
     "new_conversation_id",
+    "normalize_role",
     "otel_enabled",
     "shutdown_metrics",
     "shutdown_tracing",

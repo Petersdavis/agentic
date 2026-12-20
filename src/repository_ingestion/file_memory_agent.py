@@ -73,18 +73,37 @@ def _call_model(
     if callable(invoke):
         try:
             if telemetry is not None:
-                response = telemetry.invoke_model(
-                    model,
-                    messages,
+                with telemetry.invocation(
+                    role="file_summary",
                     agent="file_summary",
                     stream=stream,
                     project=project,
-                    record_fields={"stage": stage},
-                )
+                    entrypoint=stream,
+                    stage=stage,
+                ):
+                    response = telemetry.invoke_model(
+                        model,
+                        messages,
+                        agent="file_summary",
+                        stream=stream,
+                        project=project,
+                        role="file_summary",
+                        record_fields={"stage": stage},
+                    )
             else:
                 response = invoke(messages)
             return message_text(response)
         except Exception:  # noqa: BLE001 - LLM failure degrades to fallback
+            if telemetry is not None:
+                telemetry.log(
+                    "llm_fallback",
+                    agent="file_summary",
+                    stream=stream,
+                    project=project,
+                    role="file_summary",
+                    stage=stage,
+                    reason="llm_error",
+                )
             try:
                 response = invoke(f"{system_prompt}\n\n{user_prompt}")
                 return message_text(response)

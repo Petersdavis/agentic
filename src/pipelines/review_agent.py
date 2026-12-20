@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import operator
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -231,11 +232,13 @@ class ReviewAgent(ModelBacked):
     def review_node(self, state: ReviewState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
             self._telemetry_log(
                 "stage_start",
                 stage="review",
-                project=str(state.get("project") or ""),
+                project=project,
             )
             text = run_role_loop(
                 self.model,
@@ -244,9 +247,24 @@ class ReviewAgent(ModelBacked):
                 user_prompt=build_review_prompt(state),
                 tools=self._resolve_tools(state),
                 max_rounds=self._max_tool_rounds,
-                on_tool_call=self._log_tool_call,
+                telemetry=self._telemetry,
+                agent=PIPELINE_NAME,
+                stream=PIPELINE_NAME,
+                project=project,
+                entrypoint=PIPELINE_NAME,
+                pipeline=PIPELINE_NAME,
+                stage="review",
             ).strip()
             parsed = parse_decision(text)
+            if self._telemetry is not None:
+                self._telemetry.record_review_decision(
+                    agent=PIPELINE_NAME,
+                    decision=parsed["decision"],
+                    role=ROLE_NAME,
+                    project=project,
+                    pipeline=PIPELINE_NAME,
+                )
+            self._record_stage(project, started, status="ok")
             results = {
                 "task_id": (state.get("task") or {}).get("id"),
                 "decision": parsed["decision"],
@@ -263,7 +281,20 @@ class ReviewAgent(ModelBacked):
                 "results": results,
             }
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, started, status="error")
             return {"errors": [f"review failed: {exc}"]}
+
+    def _record_stage(self, project: str, started: float, *, status: str) -> None:
+        if self._telemetry is None:
+            return
+        self._telemetry.record_stage_run(
+            pipeline=PIPELINE_NAME,
+            stage="review",
+            agent=PIPELINE_NAME,
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
+        )
 
     # -- graph assembly --------------------------------------------------
 
@@ -292,14 +323,6 @@ class ReviewAgent(ModelBacked):
         if self._app is None:
             self._app = self.build_graph()
         return self._app
-
-    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
-        self._telemetry_log(
-            "tool_call",
-            tool=name,
-            args=args,
-            result=str(result)[:1000],
-        )
 
     def _telemetry_log(self, event: str, **fields: Any) -> None:
         telemetry = getattr(self, "_telemetry", None)

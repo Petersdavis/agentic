@@ -368,45 +368,65 @@ def run_pipeline_cli(
     if _accepts_kwarg(runner, "telemetry"):
         runner_kwargs["telemetry"] = resolved_telemetry
     try:
-        result = runner(prompt, args.project, **runner_kwargs)
-    except Exception as exc:  # noqa: BLE001 - guarantee the output contract
+        try:
+            result = runner(prompt, args.project, **runner_kwargs)
+        except Exception as exc:  # noqa: BLE001 - guarantee the output contract
+            duration_ms = (_time.perf_counter() - started) * 1000
+            resolved_telemetry.log(
+                "pipeline_error",
+                agent=resolved_agent,
+                stream=resolved_stream,
+                entrypoint=resolved_agent,
+                project=args.project,
+                level="error",
+                error=str(exc),
+                duration_ms=duration_ms,
+            )
+            resolved_telemetry.record_pipeline_run(
+                pipeline=resolved_agent,
+                agent=resolved_agent,
+                project=args.project,
+                duration_ms=duration_ms,
+                status="error",
+            )
+            write_output(error_result(str(exc)), stdout, compact=compact)
+            return 1
+
+        duration_ms = (_time.perf_counter() - started) * 1000
+        ok = isinstance(result, dict) and bool(result.get("ok"))
         resolved_telemetry.log(
-            "pipeline_error",
+            "pipeline_complete",
             agent=resolved_agent,
             stream=resolved_stream,
             entrypoint=resolved_agent,
             project=args.project,
-            level="error",
-            error=str(exc),
-            duration_ms=(_time.perf_counter() - started) * 1000,
+            level="info" if ok else "error",
+            ok=ok,
+            duration_ms=duration_ms,
+            result_summary=_pipeline_result_summary(result),
         )
-        write_output(error_result(str(exc)), stdout, compact=compact)
-        return 1
-
-    duration_ms = (_time.perf_counter() - started) * 1000
-    ok = isinstance(result, dict) and bool(result.get("ok"))
-    resolved_telemetry.log(
-        "pipeline_complete",
-        agent=resolved_agent,
-        stream=resolved_stream,
-        entrypoint=resolved_agent,
-        project=args.project,
-        level="info" if ok else "error",
-        ok=ok,
-        duration_ms=duration_ms,
-        result_summary=_pipeline_result_summary(result),
-    )
-
-    if not isinstance(result, dict):
-        write_output(
-            error_result("pipeline returned a non-object result"),
-            stdout,
-            compact=compact,
+        resolved_telemetry.record_pipeline_run(
+            pipeline=resolved_agent,
+            agent=resolved_agent,
+            project=args.project,
+            duration_ms=duration_ms,
+            status="ok" if ok else "error",
         )
-        return 1
 
-    write_output(result, stdout, compact=compact)
-    return 0 if result.get("ok") else 1
+        if not isinstance(result, dict):
+            write_output(
+                error_result("pipeline returned a non-object result"),
+                stdout,
+                compact=compact,
+            )
+            return 1
+
+        write_output(result, stdout, compact=compact)
+        return 0 if result.get("ok") else 1
+    finally:
+        shutdown = getattr(resolved_telemetry, "shutdown", None)
+        if callable(shutdown):
+            shutdown()
 
 
 def _accepts_kwarg(func: Callable[..., Any], name: str) -> bool:

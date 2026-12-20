@@ -33,6 +33,7 @@ if str(_SRC_DIR) not in sys.path:
 from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
 from langchain_core.tools import BaseTool  # noqa: E402
 
+from logger.invocation import normalize_role  # noqa: E402
 from logger.loki import build_loki_telemetry  # noqa: E402
 from logger.telemetry import (  # noqa: E402
     TelemetryLogger,
@@ -99,6 +100,7 @@ def run_role(
     role_path = resolve_role_path(role)
     system_prompt = load_role_prompt_from_path(role_path)
     agent_label = role_path.name.removesuffix(".agents.md") or "exec_agent"
+    resolved_role = normalize_role(agent_label)
     resolved_telemetry = telemetry or build_loki_telemetry(
         default_agent=agent_label,
         default_stream="exec_agent",
@@ -114,53 +116,46 @@ def run_role(
     resolved_model_name = model_name or model_identity(model)
     model = bind_tools(model, resolved_tools)
     instrumented = resolved_telemetry.wrap_model(
-        model, agent=agent_label, stream="exec_agent"
+        model, agent=agent_label, stream="exec_agent", role=resolved_role
     )
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=prompt),
     ]
-    resolved_telemetry.log(
-        "agent_start",
+    with resolved_telemetry.invocation(
+        role=resolved_role,
         agent=agent_label,
         stream="exec_agent",
         entrypoint="exec_agent",
-        role=str(role_path.name),
-        provider=provider,
         model=resolved_model_name,
-        tools=[tool.name for tool in resolved_tools],
-        prompt=prompt[:2000],
-    )
-
-    def _log_tool_call(name: str, args: dict, result: Any) -> None:
+    ):
         resolved_telemetry.log(
-            "tool_call",
+            "agent_start",
             agent=agent_label,
             stream="exec_agent",
             entrypoint="exec_agent",
-            role=str(role_path.name),
-            tool=name,
-            args=args,
-            result=str(result)[:1000],
+            role=resolved_role,
+            provider=provider,
+            model=resolved_model_name,
+            tools=[tool.name for tool in resolved_tools],
+            prompt=prompt[:2000],
         )
-
-    response = run_tool_loop(
-        instrumented,
-        messages,
-        tools=resolved_tools,
-        max_rounds=max_tool_rounds,
-        on_tool_call=_log_tool_call,
-    )
-    reply = message_text(response)
-    resolved_telemetry.log(
-        "agent_complete",
-        agent=agent_label,
-        stream="exec_agent",
-        entrypoint="exec_agent",
-        role=str(role_path.name),
-        model=resolved_model_name,
-        reply=reply[:2000],
-    )
+        response = run_tool_loop(
+            instrumented,
+            messages,
+            tools=resolved_tools,
+            max_rounds=max_tool_rounds,
+        )
+        reply = message_text(response)
+        resolved_telemetry.log(
+            "agent_complete",
+            agent=agent_label,
+            stream="exec_agent",
+            entrypoint="exec_agent",
+            role=resolved_role,
+            model=resolved_model_name,
+            reply=reply[:2000],
+        )
     return reply
 
 
@@ -210,28 +205,33 @@ def main(
         default_stream="exec_agent",
     )
     try:
-        reply = run_role(
-            args.role,
-            prompt,
-            model=model,
-            provider=args.provider,
-            model_name=args.model_name,
-            telemetry=resolved_telemetry,
-            tools=tools,
-            store=store,
-        )
-    except Exception as exc:  # noqa: BLE001 - surface as a plain error line
-        resolved_telemetry.log(
-            "agent_error",
-            agent=str(args.role),
-            stream="exec_agent",
-            entrypoint="exec_agent",
-            level="error",
-            error=str(exc),
-        )
-        stdout.write(f"agent execution failed: {exc}\n")
-        stdout.flush()
-        return 1
+        try:
+            reply = run_role(
+                args.role,
+                prompt,
+                model=model,
+                provider=args.provider,
+                model_name=args.model_name,
+                telemetry=resolved_telemetry,
+                tools=tools,
+                store=store,
+            )
+        except Exception as exc:  # noqa: BLE001 - surface as a plain error line
+            resolved_telemetry.log(
+                "agent_error",
+                agent=str(args.role),
+                stream="exec_agent",
+                entrypoint="exec_agent",
+                level="error",
+                error=str(exc),
+            )
+            stdout.write(f"agent execution failed: {exc}\n")
+            stdout.flush()
+            return 1
+    finally:
+        shutdown = getattr(resolved_telemetry, "shutdown", None)
+        if callable(shutdown):
+            shutdown()
 
     stdout.write(reply if reply.endswith("\n") else reply + "\n")
     stdout.flush()

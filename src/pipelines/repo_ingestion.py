@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import operator
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -396,8 +397,9 @@ class RepoIngestionPipeline(ModelBacked):
     def file_memory_node(self, state: IngestionState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "default")
+        started = time.perf_counter()
         try:
-            project = str(state.get("project") or "default")
             root = Path(str(state.get("root") or ""))
             files = list(state.get("files") or [])
             groups = self._folder_file_groups(files)
@@ -423,9 +425,13 @@ class RepoIngestionPipeline(ModelBacked):
                 project=project,
                 file_count=len(ordered),
             )
+            self._record_ingestion_items(
+                project, "file_memory", "oversized", len(oversized_folders)
+            )
             agent = self._agent(project)
             file_chunks: Dict[str, dict] = {}
             created = 0
+            skipped = 0
 
             for item in ordered:
                 path = str(item.get("path") or "")
@@ -433,6 +439,7 @@ class RepoIngestionPipeline(ModelBacked):
                 try:
                     raw = absolute.read_bytes()
                 except OSError:
+                    skipped += 1
                     continue
                 binary = b"\x00" in raw[:4096]
                 text = "" if binary else raw.decode("utf-8", errors="replace")
@@ -441,6 +448,7 @@ class RepoIngestionPipeline(ModelBacked):
                         1 if text and not text.endswith("\n") else 0
                     )
                     if line_count > self._scan_config.max_file_lines:
+                        skipped += 1
                         continue
                 chunk = agent.author_file_memory(
                     path,
@@ -457,19 +465,52 @@ class RepoIngestionPipeline(ModelBacked):
                         {"type": "file_memory", "memory": chunk.to_dict()}
                     )
 
+            self._record_ingestion_items(project, "file_memory", "processed", created)
+            self._record_ingestion_items(project, "file_memory", "skipped", skipped)
+            self._record_stage(project, "file_memory", started, status="ok")
             return {
                 "file_chunks": file_chunks,
                 "oversized_folders": oversized_folders,
                 "created": int(state.get("created") or 0) + created,
             }
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "file_memory", started, status="error")
             return {"errors": [f"file_memory failed: {exc}"]}
+
+    def _record_stage(
+        self, project: str, stage: str, started: float, *, status: str
+    ) -> None:
+        if self._telemetry is None:
+            return
+        self._telemetry.record_stage_run(
+            pipeline=PIPELINE_NAME,
+            stage=stage,
+            agent=PIPELINE_NAME,
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
+        )
+
+    def _record_ingestion_items(
+        self, project: str, stage: str, outcome: str, count: int
+    ) -> None:
+        if self._telemetry is None or not count:
+            return
+        self._telemetry.record_ingestion_items(
+            agent=PIPELINE_NAME,
+            stage=stage,
+            outcome=outcome,
+            count=count,
+            project=project,
+            pipeline=PIPELINE_NAME,
+        )
 
     def folder_memory_node(self, state: IngestionState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "default")
+        started = time.perf_counter()
         try:
-            project = str(state.get("project") or "default")
             folders = list(state.get("folders") or [""])
             files = list(state.get("files") or [])
             groups = self._folder_file_groups(files)
@@ -536,11 +577,16 @@ class RepoIngestionPipeline(ModelBacked):
                         {"type": "folder_memory", "memory": chunk.to_dict()}
                     )
 
+            self._record_ingestion_items(
+                project, "folder_memory", "processed", created
+            )
+            self._record_stage(project, "folder_memory", started, status="ok")
             return {
                 "folder_chunks": folder_chunks,
                 "created": int(state.get("created") or 0) + created,
             }
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "folder_memory", started, status="error")
             return {"errors": [f"folder_memory failed: {exc}"]}
 
     # -- routing and graph assembly --------------------------------------

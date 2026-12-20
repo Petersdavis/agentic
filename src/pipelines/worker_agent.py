@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import operator
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -187,11 +188,13 @@ class WorkerAgent(ModelBacked):
     def execute_node(self, state: WorkerState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
             self._telemetry_log(
                 "stage_start",
                 stage="execute",
-                project=str(state.get("project") or ""),
+                project=project,
             )
             text = run_role_loop(
                 self.model,
@@ -200,8 +203,15 @@ class WorkerAgent(ModelBacked):
                 user_prompt=build_worker_prompt(state),
                 tools=self._resolve_tools(state),
                 max_rounds=self._max_tool_rounds,
-                on_tool_call=self._log_tool_call,
+                telemetry=self._telemetry,
+                agent=PIPELINE_NAME,
+                stream=PIPELINE_NAME,
+                project=project,
+                entrypoint=PIPELINE_NAME,
+                pipeline=PIPELINE_NAME,
+                stage="execute",
             ).strip()
+            self._record_stage(project, started, status="ok")
             results: Dict[str, Any] = {
                 "task_id": (state.get("task") or {}).get("id"),
                 "workspace": state.get("workspace"),
@@ -210,14 +220,19 @@ class WorkerAgent(ModelBacked):
             }
             return {"summary": _truncate(text), "results": results}
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, started, status="error")
             return {"errors": [f"execute failed: {exc}"]}
 
-    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
-        self._telemetry_log(
-            "tool_call",
-            tool=name,
-            args=args,
-            result=str(result)[:1000],
+    def _record_stage(self, project: str, started: float, *, status: str) -> None:
+        if self._telemetry is None:
+            return
+        self._telemetry.record_stage_run(
+            pipeline=PIPELINE_NAME,
+            stage="execute",
+            agent=PIPELINE_NAME,
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
         )
 
     # -- graph assembly --------------------------------------------------

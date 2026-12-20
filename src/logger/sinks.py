@@ -21,12 +21,16 @@ DEFAULT_LOKI_URL = "http://127.0.0.1:3100"
 DEFAULT_LOKI_TIMEOUT = 1.5
 
 #: Labels that Loki indexes. Everything else travels in the record body.
+#: ``role`` is a closed enum from :func:`logger.invocation.normalize_role`, so
+#: adding it stays bounded; ``invocation_id``, ``run_id``, tool args, and
+#: result text deliberately stay in the body only.
 LOKI_LABEL_KEYS = (
     "app",
     "component",
     "agent",
     "service_name",
     "project",
+    "role",
 )
 
 
@@ -93,6 +97,9 @@ class LokiSink(TelemetrySink):
             value = record.get(key)
             if value:
                 labels[key] = str(value)
+        role = record.get("role")
+        if role:
+            labels["role"] = str(role)
         return labels
 
     def emit(self, record: Dict[str, Any]) -> bool:

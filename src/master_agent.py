@@ -215,23 +215,7 @@ class MasterAgent:
     def _tool_node(self, state: MasterState) -> dict:
         last = state["messages"][-1]
         tool_calls = list(getattr(last, "tool_calls", None) or [])
-
-        def _log(name: str, args: dict, result: Any) -> None:
-            if self._telemetry is None:
-                return
-            self._telemetry.log(
-                "tool_call",
-                agent="master",
-                stream="master",
-                tool=name,
-                args=args,
-                result=str(result)[:1000],
-                **self._telemetry_fields(),
-            )
-
-        results = execute_tool_calls(
-            self._tool_map, tool_calls, on_tool_call=_log
-        )
+        results = execute_tool_calls(self._tool_map, tool_calls)
         return {"messages": results}
 
     @staticmethod
@@ -265,7 +249,7 @@ class MasterAgent:
                     model = model.bind_tools(self._tools)
                 if self._telemetry is not None:
                     model = self._telemetry.wrap_model(
-                        model, agent="master", stream="master"
+                        model, agent="master", stream="master", role="master"
                     )
                 self._app = self._build_graph(model)
             return self._app
@@ -281,36 +265,51 @@ class MasterAgent:
         """Send a user prompt and return the master agent's latest text reply."""
         app = self._ensure_app()
         target_thread = thread_id or self._thread_id
+        project = _project_from_thread_id(target_thread)
         config = {
             "configurable": {"thread_id": target_thread},
             "recursion_limit": self._recursion_limit,
         }
-        if self._telemetry is not None:
-            self._telemetry.log(
-                "agent_turn",
+        fields = self._telemetry_fields()
+        invocation = (
+            self._telemetry.invocation(
+                role="master",
                 agent="master",
                 stream="master",
-                project=_project_from_thread_id(target_thread),
-                thread_id=target_thread,
-                prompt=prompt[:1000],
-                **self._telemetry_fields(),
+                project=project,
+                entrypoint="main",
+                model=fields.get("model"),
             )
-        pending = self._unanswered_tool_messages(target_thread)
-        result = app.invoke(
-            {"messages": [*pending, HumanMessage(content=prompt)]},
-            config=config,
+            if self._telemetry is not None
+            else _null_context()
         )
-        reply = self._extract_reply(result.get("messages", []))
-        if self._telemetry is not None:
-            self._telemetry.log(
-                "agent_reply",
-                agent="master",
-                stream="master",
-                project=_project_from_thread_id(target_thread),
-                thread_id=target_thread,
-                reply=reply[:1000],
-                **self._telemetry_fields(),
+        with invocation:
+            if self._telemetry is not None:
+                self._telemetry.log(
+                    "agent_turn",
+                    agent="master",
+                    stream="master",
+                    project=project,
+                    thread_id=target_thread,
+                    prompt=prompt[:1000],
+                    **fields,
+                )
+            pending = self._unanswered_tool_messages(target_thread)
+            result = app.invoke(
+                {"messages": [*pending, HumanMessage(content=prompt)]},
+                config=config,
             )
+            reply = self._extract_reply(result.get("messages", []))
+            if self._telemetry is not None:
+                self._telemetry.log(
+                    "agent_reply",
+                    agent="master",
+                    stream="master",
+                    project=project,
+                    thread_id=target_thread,
+                    reply=reply[:1000],
+                    **fields,
+                )
         return reply
 
     def chat(self, prompt: str) -> str:

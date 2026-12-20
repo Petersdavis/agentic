@@ -30,6 +30,7 @@ import json
 import operator
 import re
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -315,12 +316,38 @@ class OrchestratorAgent(ModelBacked):
         *,
         stage: str = "orchestrate",
         use_tools: bool = False,
+        role: Optional[str] = None,
     ) -> str:
         messages = [
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_prompt),
         ]
         tools = self._resolve_tools() if use_tools else []
+        resolved_role = role or (
+            "orchestrator" if stage == "orchestrate" else "task_manager"
+        )
+        telemetry = getattr(self, "_telemetry", None)
+        invocation_factory = getattr(telemetry, "invocation", None)
+        if not callable(invocation_factory):
+            return self._run_invoke(model, messages, tools)
+
+        with invocation_factory(
+            role=resolved_role,
+            agent="orchestrator",
+            stream="orchestrator",
+            project=getattr(self, "_telemetry_project", None),
+            entrypoint="orchestrator",
+            pipeline="orchestrator",
+            stage=stage,
+        ):
+            return self._run_invoke(model, messages, tools)
+
+    def _run_invoke(
+        self,
+        model: Any,
+        messages: List[Any],
+        tools: List[BaseTool],
+    ) -> str:
         if not tools:
             return message_text(model.invoke(messages))
         response = run_tool_loop(
@@ -353,13 +380,58 @@ class OrchestratorAgent(ModelBacked):
         return self._tools
 
     def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
-        self._telemetry_log(
-            "tool_call",
-            tool=name,
-            args=args,
-            result=str(result)[:1000],
-        )
         self._emit(f"[orchestrate] tool={name} result={str(result)[:200]}")
+
+    def _record_stage(
+        self,
+        project: str,
+        stage: str,
+        started: float,
+        *,
+        status: str = "ok",
+    ) -> None:
+        telemetry = getattr(self, "_telemetry", None)
+        record_stage_run = getattr(telemetry, "record_stage_run", None)
+        if not callable(record_stage_run):
+            return
+        record_stage_run(
+            pipeline="orchestrator",
+            stage=stage,
+            agent="orchestrator",
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
+        )
+
+    def _record_run(
+        self,
+        project: str,
+        started: float,
+        *,
+        status: str,
+        output: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        telemetry = getattr(self, "_telemetry", None)
+        results = (output or {}).get("results") or {}
+        stop_reason = results.get("stop_reason")
+        if stop_reason is None and status is not None and status != "ok":
+            stop_reason = "error"
+        record_orchestrator_run = getattr(telemetry, "record_orchestrator_run", None)
+        if callable(record_orchestrator_run):
+            record_orchestrator_run(
+                project=project,
+                iterations=results.get("iterations"),
+                stop_reason=stop_reason,
+            )
+        record_pipeline_run = getattr(telemetry, "record_pipeline_run", None)
+        if callable(record_pipeline_run):
+            record_pipeline_run(
+                pipeline="orchestrator",
+                agent="orchestrator",
+                project=project,
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                status=status,
+            )
 
     def _fetch_pending_tasks(self, project: str) -> List[dict]:
         if self._pending_tasks_provider is not None:
@@ -376,8 +448,22 @@ class OrchestratorAgent(ModelBacked):
             load_role_prompt(TASK_MANAGER_ROLE_FILE),
             build_fetch_prompt(project),
             stage="fetch_tasks",
+            role="task_manager",
         )
-        return parse_pending_tasks(text)
+        try:
+            return parse_pending_tasks(text)
+        except Exception as exc:  # noqa: BLE001 - re-raised after telemetry
+            telemetry = getattr(self, "_telemetry", None)
+            record_parse_error = getattr(telemetry, "record_parse_error", None)
+            if callable(record_parse_error):
+                record_parse_error(
+                    agent="task_manager",
+                    error=exc,
+                    role="task_manager",
+                    stage="fetch_tasks",
+                    pipeline="orchestrator",
+                )
+            raise
 
     # -- graph nodes -----------------------------------------------------
 
@@ -386,13 +472,20 @@ class OrchestratorAgent(ModelBacked):
         iteration = int(state.get("iteration") or 0)
         previous = state.get("pending_count")
         self._emit(f"[fetch_tasks] project={project} iteration={iteration}")
+        started = time.perf_counter()
         try:
             tasks = self._fetch_pending_tasks(project)
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "fetch_tasks", started, status="error")
             self._emit(f"[fetch_tasks] error={exc}")
             return {"errors": [f"fetch_tasks failed: {exc}"]}
 
+        self._record_stage(project, "fetch_tasks", started, status="ok")
         self._emit(f"[fetch_tasks] pending={len(tasks)}")
+        telemetry = getattr(self, "_telemetry", None)
+        record_pending = getattr(telemetry, "record_pending_tasks", None)
+        if callable(record_pending):
+            record_pending(count=len(tasks), project=project)
         return {
             "pending_tasks": tasks,
             "pending_count": len(tasks),
@@ -412,6 +505,7 @@ class OrchestratorAgent(ModelBacked):
             pending_count=len(pending),
         )
         self._emit(f"[orchestrate] iteration={iteration + 1} tasks={len(pending)}")
+        started = time.perf_counter()
         try:
             text = self._invoke(
                 self.model,
@@ -429,6 +523,9 @@ class OrchestratorAgent(ModelBacked):
         except ToolLoopBudgetExceeded as exc:
             # Running out of tool rounds is a recoverable stop, not a failure:
             # partial progress is kept and the caller decides what to do next.
+            self._record_stage(
+                project, "orchestrate", started, status="budget_exceeded"
+            )
             notice = (
                 f"[orchestrate] halted: {exc}. Partial progress retained; "
                 "tasks left in_progress are released by the runner."
@@ -436,9 +533,11 @@ class OrchestratorAgent(ModelBacked):
             self._emit(notice)
             return {"outputs": [notice], "iteration": iteration + 1}
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "orchestrate", started, status="error")
             self._emit(f"[orchestrate] error={exc}")
             return {"errors": [f"orchestrate failed: {exc}"]}
 
+        self._record_stage(project, "orchestrate", started, status="ok")
         self._emit(text)
         return {"outputs": [text], "iteration": iteration + 1}
 
@@ -504,15 +603,27 @@ class OrchestratorAgent(ModelBacked):
             project=project,
             max_iterations=int(max_iterations),
         )
-        state = self.app.invoke(
-            {
-                "project": project,
-                "prompt": prompt or "",
-                "max_iterations": int(max_iterations),
-                "iteration": 0,
-            }
+        started = time.perf_counter()
+        try:
+            state = self.app.invoke(
+                {
+                    "project": project,
+                    "prompt": prompt or "",
+                    "max_iterations": int(max_iterations),
+                    "iteration": 0,
+                }
+            )
+            output = build_output(state)
+        except Exception:
+            self._record_run(project, started, status="error")
+            raise
+        self._record_run(
+            project,
+            started,
+            status="ok" if output.get("ok") else "error",
+            output=output,
         )
-        return build_output(state)
+        return output
 
 
 # ----------------------------------------------------------------------
@@ -703,61 +814,68 @@ def main(
         stdout.flush()
 
     try:
-        result = run_orchestrator(
-            prompt,
-            args.project,
-            model=model,
-            task_manager_model=task_manager_model,
-            pending_tasks_provider=(
-                pending_tasks_provider or default_pending_tasks_provider
-            ),
-            max_iterations=args.max_iterations,
-            max_tool_rounds=args.max_tool_rounds,
-            on_output=emit,
-            telemetry=resolved_telemetry,
-        )
-    except Exception as exc:  # noqa: BLE001 - surface as an error line
+        try:
+            result = run_orchestrator(
+                prompt,
+                args.project,
+                model=model,
+                task_manager_model=task_manager_model,
+                pending_tasks_provider=(
+                    pending_tasks_provider or default_pending_tasks_provider
+                ),
+                max_iterations=args.max_iterations,
+                max_tool_rounds=args.max_tool_rounds,
+                on_output=emit,
+                telemetry=resolved_telemetry,
+            )
+        except Exception as exc:  # noqa: BLE001 - surface as an error line
+            resolved_telemetry.log(
+                "agent_error",
+                agent="orchestrator",
+                stream="orchestrator",
+                entrypoint="orchestrator",
+                project=args.project,
+                level="error",
+                error=str(exc),
+            )
+            emit(_release_after_stop(args.project, str(exc)))
+            emit(f"[orchestrator] error: {exc}")
+            return 1
+
         resolved_telemetry.log(
-            "agent_error",
+            "agent_complete",
             agent="orchestrator",
             stream="orchestrator",
             entrypoint="orchestrator",
             project=args.project,
-            level="error",
-            error=str(exc),
+            level="info" if result.get("ok") else "error",
+            ok=bool(result.get("ok")),
+            summary=result.get("summary"),
         )
-        emit(_release_after_stop(args.project, str(exc)))
-        emit(f"[orchestrator] error: {exc}")
-        return 1
+        if result.get("ok"):
+            stop_reason = str(
+                (result.get("results") or {}).get("stop_reason") or "completed"
+            )
+            release_line = _release_after_stop(
+                args.project, f"orchestrator stopped ({stop_reason})"
+            )
+            if release_line:
+                emit(release_line)
+            emit(f"[orchestrator] {result.get('summary')}")
+            return 0
 
-    resolved_telemetry.log(
-        "agent_complete",
-        agent="orchestrator",
-        stream="orchestrator",
-        entrypoint="orchestrator",
-        project=args.project,
-        level="info" if result.get("ok") else "error",
-        ok=bool(result.get("ok")),
-        summary=result.get("summary"),
-    )
-    if result.get("ok"):
-        stop_reason = str((result.get("results") or {}).get("stop_reason") or "completed")
         release_line = _release_after_stop(
-            args.project, f"orchestrator stopped ({stop_reason})"
+            args.project,
+            str(result.get("error") or "orchestrator run stopped with an error"),
         )
         if release_line:
             emit(release_line)
-        emit(f"[orchestrator] {result.get('summary')}")
-        return 0
-
-    release_line = _release_after_stop(
-        args.project,
-        str(result.get("error") or "orchestrator run stopped with an error"),
-    )
-    if release_line:
-        emit(release_line)
-    emit(f"[orchestrator] error: {result.get('error')}")
-    return 1
+        emit(f"[orchestrator] error: {result.get('error')}")
+        return 1
+    finally:
+        shutdown = getattr(resolved_telemetry, "shutdown", None)
+        if callable(shutdown):
+            shutdown()
 
 
 if __name__ == "__main__":

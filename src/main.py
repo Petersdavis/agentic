@@ -393,9 +393,16 @@ def build_cli(
 
 def main() -> int:
     """Launch the interactive CLI with the real SQLite project registry wired."""
+    from pipelines.base import resolve_telemetry
     from storage.sqlite import bootstrap_store
 
-    return build_cli(project_store=bootstrap_store()).run()
+    telemetry = resolve_telemetry(default_agent="master", default_stream="master")
+    try:
+        return build_cli(project_store=bootstrap_store(), telemetry=telemetry).run()
+    finally:
+        shutdown = getattr(telemetry, "shutdown", None)
+        if callable(shutdown):
+            shutdown()
 
 
 if __name__ == "__main__":

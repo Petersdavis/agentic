@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import operator
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -626,30 +627,78 @@ class TaskGroomer(ModelBacked):
             "_memory_manager_model", self._memory_manager_model_factory
         )
 
-    def _invoke_model(self, model: Any, system_prompt: str, user_prompt: str) -> str:
-        response = model.invoke(
-            [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=user_prompt),
-            ]
-        )
+    def _invoke_model(
+        self,
+        model: Any,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        role: Optional[str] = None,
+        stage: Optional[str] = None,
+        project: Optional[str] = None,
+    ) -> str:
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_prompt),
+        ]
+        if self._telemetry is None:
+            return message_text(model.invoke(messages))
+        with self._telemetry.invocation(
+            role=role or "other",
+            agent=PIPELINE_NAME,
+            stream=PIPELINE_NAME,
+            project=project or self._telemetry_project,
+            entrypoint=PIPELINE_NAME,
+            pipeline=PIPELINE_NAME,
+            stage=stage,
+        ):
+            response = model.invoke(messages)
         return message_text(response)
 
-    def invoke(self, system_prompt: str, user_prompt: str) -> str:
-        return self._invoke_model(self.model, system_prompt, user_prompt)
+    def invoke(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        role: Optional[str] = None,
+        stage: Optional[str] = None,
+        project: Optional[str] = None,
+    ) -> str:
+        return self._invoke_model(
+            self.model,
+            system_prompt,
+            user_prompt,
+            role=role,
+            stage=stage,
+            project=project,
+        )
 
     def _invoke_groomer(
         self,
         system_prompt: str,
         memories: Sequence[dict],
         user_prompt: str,
+        *,
+        project: Optional[str] = None,
     ) -> str:
         messages: List[Any] = [SystemMessage(content=system_prompt)]
         memory_chunk = _format_memory_chunk(memories)
         if memory_chunk:
             messages.append(HumanMessage(content=memory_chunk))
         messages.append(HumanMessage(content=user_prompt))
-        response = self.model.invoke(messages)
+        if self._telemetry is None:
+            response = self.model.invoke(messages)
+            return message_text(response)
+        with self._telemetry.invocation(
+            role="task_groomer",
+            agent=PIPELINE_NAME,
+            stream=PIPELINE_NAME,
+            project=project or self._telemetry_project,
+            entrypoint=PIPELINE_NAME,
+            pipeline=PIPELINE_NAME,
+            stage="groom",
+        ):
+            response = self.model.invoke(messages)
         return message_text(response)
 
     def _invoke_memory_manager(
@@ -660,6 +709,9 @@ class TaskGroomer(ModelBacked):
                 self.memory_manager_model,
                 load_role_prompt(MEMORY_MANAGER_ROLE_FILE),
                 _memory_manager_user_prompt(project, chunk),
+                role="memory_manager",
+                stage="groom",
+                project=project,
             )
         except Exception:  # noqa: BLE001 - memory lookup is best-effort
             return []
@@ -678,8 +730,9 @@ class TaskGroomer(ModelBacked):
     def expound_node(self, state: GroomerState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
-            project = str(state.get("project") or "")
             prompt = str(state.get("prompt") or "").strip()
             if not prompt:
                 raise ValueError("no user prompt provided")
@@ -695,21 +748,27 @@ class TaskGroomer(ModelBacked):
             text = self.invoke(
                 load_role_prompt(EXPOUND_ROLE_FILE),
                 expound_user_prompt(project, prompt, memories),
+                role="task_expounder",
+                stage="expound",
+                project=project,
             )
             brief = parse_json_response(text, dict)
+            self._record_stage(project, "expound", started, status="ok")
             return {
                 "brief": brief,
                 "memories": memories,
                 "compact_memories": _compact_memories(memories),
             }
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "expound", started, status="error")
             return {"errors": [f"expound failed: {exc}"]}
 
     def chunk_node(self, state: GroomerState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
-            project = str(state.get("project") or "")
             brief = state.get("brief") or {}
             compact = state.get("compact_memories") or []
             self._telemetry_log("stage_start", stage="chunk", project=project)
@@ -726,7 +785,13 @@ class TaskGroomer(ModelBacked):
                         "with no prose, markdown fences, trailing commas, or "
                         "comments."
                     )
-                text = self.invoke(system_prompt, prompt)
+                text = self.invoke(
+                    system_prompt,
+                    prompt,
+                    role="task_chunker",
+                    stage="chunk",
+                    project=project,
+                )
                 try:
                     chunks = _parse_chunks(text)
                 except ValueError as exc:
@@ -738,14 +803,31 @@ class TaskGroomer(ModelBacked):
                         attempt=attempt,
                         error=str(exc),
                     )
+                    if self._telemetry is not None:
+                        self._telemetry.record_parse_error(
+                            agent=PIPELINE_NAME,
+                            error=exc,
+                            role="task_chunker",
+                            stage="chunk",
+                            pipeline=PIPELINE_NAME,
+                        )
+                        self._telemetry.record_retry(
+                            agent=PIPELINE_NAME,
+                            role="task_chunker",
+                            stage="chunk",
+                            pipeline=PIPELINE_NAME,
+                            reason="parse_error",
+                        )
                     continue
                 _validate_ordering(chunks, label="chunk")
+                self._record_stage(project, "chunk", started, status="ok")
                 return {"chunks": chunks}
             raise ValueError(
                 "chunker did not return valid JSON chunks after "
                 f"{_CHUNK_MAX_ATTEMPTS} attempts: {last_error}"
             )
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "chunk", started, status="error")
             return {"errors": [f"chunk failed: {exc}"]}
 
     def _fan_out_chunks(self, state: GroomerState) -> Any:
@@ -821,8 +903,9 @@ class TaskGroomer(ModelBacked):
     def groom_chunk_node(self, state: GroomerState) -> dict:
         chunk = state.get("chunk") or {}
         chunk_id = str(chunk.get("id") or "unknown")
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
-            project = str(state.get("project") or "")
             chunks = state.get("chunks") or []
             existing_tasks = state.get("existing_tasks") or []
             self._telemetry_log(
@@ -841,6 +924,7 @@ class TaskGroomer(ModelBacked):
                     chunks,
                     existing_tasks,
                 ),
+                project=project,
             )
             try:
                 groomed = parse_json_response(text, dict)
@@ -854,9 +938,25 @@ class TaskGroomer(ModelBacked):
             task["status"] = REVIEW_TASK_STATUS
             plan_id = str(state.get("plan_id") or project)
             self._commit_task(plan_id, task)
+            self._record_stage(project, "groom", started, status="ok")
             return {"tasks": [task]}
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, "groom", started, status="error")
             return {"errors": [f"groom failed for {chunk_id}: {exc}"]}
+
+    def _record_stage(
+        self, project: str, stage: str, started: float, *, status: str
+    ) -> None:
+        if self._telemetry is None:
+            return
+        self._telemetry.record_stage_run(
+            pipeline=PIPELINE_NAME,
+            stage=stage,
+            agent=PIPELINE_NAME,
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
+        )
 
     # -- graph assembly --------------------------------------------------
 

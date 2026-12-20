@@ -29,6 +29,7 @@ import json
 import operator
 import re
 import sys
+import time
 from pathlib import Path
 from typing import (
     Annotated,
@@ -253,11 +254,13 @@ class MergeAgent(ModelBacked):
     def merge_node(self, state: MergeState) -> dict:
         if state.get("errors"):
             return {}
+        project = str(state.get("project") or "")
+        started = time.perf_counter()
         try:
             self._telemetry_log(
                 "stage_start",
                 stage="merge",
-                project=str(state.get("project") or ""),
+                project=project,
             )
             self._merge_tool_results = []
             text = run_role_loop(
@@ -267,9 +270,24 @@ class MergeAgent(ModelBacked):
                 user_prompt=build_merge_prompt(state),
                 tools=self._resolve_tools(state),
                 max_rounds=self._max_tool_rounds,
-                on_tool_call=self._log_tool_call,
+                telemetry=self._telemetry,
+                agent=PIPELINE_NAME,
+                stream=PIPELINE_NAME,
+                project=project,
+                entrypoint=PIPELINE_NAME,
+                pipeline=PIPELINE_NAME,
+                stage="merge",
+                on_tool_call=self._capture_merge_tool,
             ).strip()
             parsed = parse_merge_result(text, self._merge_tool_results)
+            if self._telemetry is not None:
+                self._telemetry.record_merge_result(
+                    agent=PIPELINE_NAME,
+                    merged=parsed["merged"],
+                    role=ROLE_NAME,
+                    project=project,
+                    pipeline=PIPELINE_NAME,
+                )
             results: Dict[str, Any] = {
                 "task_id": (state.get("task") or {}).get("id"),
                 "branch": state.get("branch"),
@@ -281,14 +299,33 @@ class MergeAgent(ModelBacked):
                 "output": text,
             }
             if not parsed["merged"]:
+                self._record_stage(project, started, status="error")
                 return {
                     "errors": [
                         "merge failed: no merge commit reported by the merge agent"
                     ]
                 }
+            self._record_stage(project, started, status="ok")
             return {"summary": _truncate(text), "results": results}
         except Exception as exc:  # noqa: BLE001 - report through output contract
+            self._record_stage(project, started, status="error")
             return {"errors": [f"merge failed: {exc}"]}
+
+    def _capture_merge_tool(self, name: str, args: dict, result: Any) -> None:
+        if name == "git_merge":
+            self._merge_tool_results.append(str(result))
+
+    def _record_stage(self, project: str, started: float, *, status: str) -> None:
+        if self._telemetry is None:
+            return
+        self._telemetry.record_stage_run(
+            pipeline=PIPELINE_NAME,
+            stage="merge",
+            agent=PIPELINE_NAME,
+            project=project,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            status=status,
+        )
 
     # -- graph assembly --------------------------------------------------
 
@@ -317,16 +354,6 @@ class MergeAgent(ModelBacked):
         if self._app is None:
             self._app = self.build_graph()
         return self._app
-
-    def _log_tool_call(self, name: str, args: dict, result: Any) -> None:
-        if name == "git_merge":
-            self._merge_tool_results.append(str(result))
-        self._telemetry_log(
-            "tool_call",
-            tool=name,
-            args=args,
-            result=str(result)[:1000],
-        )
 
     def _telemetry_log(self, event: str, **fields: Any) -> None:
         telemetry = getattr(self, "_telemetry", None)

@@ -27,6 +27,16 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterator, Optional
 
+from logger.invocation import (
+    InvocationContext,
+    classify_error,
+    current_invocation,
+    current_run_id,
+    new_invocation_id,
+    normalize_role,
+    pop_invocation,
+    push_invocation,
+)
 from logger.metrics import MetricsRecorder
 from logger.tokens import TokenUsage, extract_token_usage
 from logger.tracer import Tracer, otel_enabled, shutdown_tracing
@@ -85,6 +95,27 @@ def _messages_summary(messages: Any, limit: int) -> Optional[str]:
     return _truncate_text("\n".join(parts), limit)
 
 
+def _invocation_span_attributes(
+    context: InvocationContext,
+    *,
+    duration_ms: float,
+    status: str,
+) -> Dict[str, Any]:
+    """Terminal attributes recorded on the ``agent.invocation`` span."""
+    return {
+        "agent.role": context.role,
+        "agent.invocation_id": context.invocation_id,
+        "agent.status": status,
+        "agent.duration_ms": round(duration_ms, 2),
+        "agent.llm_requests": context.llm_requests,
+        "agent.tool_calls": context.tool_calls,
+        "llm.usage.input_tokens": context.input_tokens,
+        "llm.usage.output_tokens": context.output_tokens,
+        "llm.usage.total_tokens": context.total_tokens,
+        "llm.usage.cached_tokens": context.cached_tokens,
+    }
+
+
 class TelemetryLogger(ABC):
     """Abstract structured telemetry facade with injectable tracing."""
 
@@ -139,12 +170,26 @@ class TelemetryLogger(ABC):
             return
         enriched = dict(record)
         enriched.setdefault("agent", self._default_agent)
+        enriched.setdefault("role", normalize_role(enriched.get("agent")))
         trace_id = self._tracer.current_trace_id()
         if trace_id:
             enriched["trace_id"] = trace_id
         span_id = self._tracer.current_span_id()
         if span_id:
             enriched["span_id"] = span_id
+        context = current_invocation()
+        if context is not None:
+            enriched.setdefault("invocation_id", context.invocation_id)
+            enriched.setdefault("role", context.role)
+            if context.pipeline:
+                enriched.setdefault("pipeline", context.pipeline)
+            if context.stage:
+                enriched.setdefault("stage", context.stage)
+            if context.project:
+                enriched.setdefault("project", context.project)
+        run_id = current_run_id()
+        if run_id:
+            enriched.setdefault("run_id", run_id)
         try:
             self.emit(enriched)
         except Exception:  # noqa: BLE001 - telemetry must never break callers
@@ -290,6 +335,533 @@ class TelemetryLogger(ABC):
         with self._tracer.span(name, kind=kind, attributes=attrs) as active:
             yield active
 
+    # -- invocations and tool calls --------------------------------------
+
+    @contextlib.contextmanager
+    def invocation(
+        self,
+        *,
+        role: Optional[str] = None,
+        agent: Optional[str] = None,
+        stream: Optional[str] = None,
+        project: Optional[str] = None,
+        entrypoint: Optional[str] = None,
+        pipeline: Optional[str] = None,
+        stage: Optional[str] = None,
+        model: Optional[str] = None,
+        attributes: Optional[Dict[str, Any]] = None,
+    ) -> Iterator[InvocationContext]:
+        """Run one logical role invocation, recording span, log, and metrics.
+
+        An invocation spans the whole tool loop of a role. LLM requests and
+        tool calls made inside it attach their metrics and log fields to this
+        invocation through the context-local invocation stack.
+        """
+        parent = current_invocation()
+        resolved_agent = agent or self._default_agent
+        resolved_role = normalize_role(role or resolved_agent)
+        context = InvocationContext(
+            invocation_id=new_invocation_id(),
+            role=resolved_role,
+            agent=resolved_agent,
+            pipeline=pipeline,
+            stage=stage,
+            project=project,
+            entrypoint=entrypoint,
+            model=model,
+            parent_invocation_id=parent.invocation_id if parent else None,
+            telemetry=self,
+        )
+        span_attrs: Dict[str, Any] = dict(attributes or {})
+        span_attrs.update(
+            {
+                "agent.name": resolved_agent,
+                "agent.role": resolved_role,
+                "agent.invocation_id": context.invocation_id,
+            }
+        )
+        if project:
+            span_attrs["project"] = project
+        if pipeline:
+            span_attrs["pipeline"] = pipeline
+        if stage:
+            span_attrs["stage"] = stage
+        if model:
+            span_attrs["llm.model"] = model
+        if parent is not None:
+            span_attrs["agent.parent_invocation_id"] = parent.invocation_id
+        started = time.perf_counter()
+        token = push_invocation(context)
+        status = "ok"
+        error: Optional[str] = None
+        duration_ms = 0.0
+        try:
+            with self.span(
+                "agent.invocation",
+                agent=resolved_agent,
+                attributes=span_attrs,
+            ) as active_span:
+                try:
+                    yield context
+                except Exception as exc:  # noqa: BLE001 - re-raised after recording
+                    status = "error"
+                    error = str(exc)
+                    raise
+                finally:
+                    duration_ms = (time.perf_counter() - started) * 1000.0
+                    self._tracer.set_attributes(
+                        active_span,
+                        _invocation_span_attributes(
+                            context,
+                            duration_ms=duration_ms,
+                            status=status,
+                        ),
+                    )
+        finally:
+            pop_invocation(token)
+            self._finish_invocation(
+                context,
+                duration_ms=duration_ms,
+                status=status,
+                error=error,
+            )
+
+    def _finish_invocation(
+        self,
+        context: InvocationContext,
+        *,
+        duration_ms: float,
+        status: str,
+        error: Optional[str],
+    ) -> None:
+        fields: Dict[str, Any] = {
+            "role": context.role,
+            "invocation_id": context.invocation_id,
+            "duration_ms": round(duration_ms, 2),
+            "status": status,
+            "llm_requests": context.llm_requests,
+            "tool_calls": context.tool_calls,
+            "input_tokens": context.input_tokens,
+            "output_tokens": context.output_tokens,
+            "cached_tokens": context.cached_tokens,
+            "total_tokens": context.total_tokens,
+        }
+        if context.pipeline:
+            fields["pipeline"] = context.pipeline
+        if context.stage:
+            fields["stage"] = context.stage
+        if context.parent_invocation_id:
+            fields["parent_invocation_id"] = context.parent_invocation_id
+        if error:
+            fields["error"] = error
+            fields["error_type"] = classify_error(error)
+        self.log(
+            "invocation_complete",
+            agent=context.agent,
+            stream=context.entrypoint,
+            project=context.project,
+            level="error" if error else "info",
+            **fields,
+        )
+        if self._metrics is not None:
+            self._metrics.record_invocation(
+                agent=context.agent,
+                role=context.role,
+                model=context.model,
+                stream=context.entrypoint,
+                project=context.project,
+                entrypoint=context.entrypoint,
+                pipeline=context.pipeline,
+                stage=context.stage,
+                duration_ms=duration_ms,
+                status=status,
+                llm_requests=context.llm_requests,
+                tool_calls=context.tool_calls,
+                input_tokens=context.input_tokens,
+                output_tokens=context.output_tokens,
+                cached_tokens=context.cached_tokens,
+                total_tokens=context.total_tokens,
+                error=error,
+            )
+    def set_span_attributes(
+        self,
+        span: Any,
+        attributes: Dict[str, Any],
+    ) -> None:
+        """Set non-null span attributes (best-effort)."""
+        self._tracer.set_attributes(
+            span,
+            {key: value for key, value in attributes.items() if value is not None},
+        )
+
+    def record_budget_exceeded(
+        self,
+        *,
+        agent: str,
+        role: Optional[str] = None,
+        project: Optional[str] = None,
+        entrypoint: Optional[str] = None,
+        pipeline: Optional[str] = None,
+    ) -> None:
+        """Record an invocation that exhausted its tool-round budget."""
+        context = current_invocation()
+        self.log(
+            "tool_loop_budget_exceeded",
+            agent=agent,
+            stream=context.entrypoint if context else self._default_stream,
+            project=project or (context.project if context else None),
+            level="error",
+            role=role or (context.role if context else normalize_role(agent)),
+            error_type="budget_exceeded",
+        )
+        if self._metrics is not None:
+            self._metrics.record_budget_exceeded(
+                agent=agent,
+                role=role or (context.role if context else normalize_role(agent)),
+                project=project or (context.project if context else None),
+                entrypoint=entrypoint,
+                pipeline=pipeline or (context.pipeline if context else None),
+            )
+
+    def record_tool_call(
+        self,
+        *,
+        agent: str,
+        tool: str,
+        args: Any = None,
+        result: Any = None,
+        duration_ms: Optional[float] = None,
+        status: str = "ok",
+        error: Optional[str] = None,
+        error_type: Optional[str] = None,
+        role: Optional[str] = None,
+        stream: Optional[str] = None,
+        project: Optional[str] = None,
+        entrypoint: Optional[str] = None,
+        pipeline: Optional[str] = None,
+        stage: Optional[str] = None,
+        round_index: Optional[int] = None,
+        call_index: Optional[int] = None,
+        sequence: Optional[int] = None,
+        **fields: Any,
+    ) -> None:
+        """Record one tool call with ordering, status, and result size.
+
+        ``invocation_id``, ``round_index``, and ``call_index`` form the
+        ordered tool-call view per LLM invocation; they stay in the log body
+        and never become metric or stream labels.
+        """
+        context = current_invocation()
+        resolved_role = role or (context.role if context else normalize_role(agent))
+        resolved_project = project or (context.project if context else None)
+        resolved_entrypoint = entrypoint or (
+            context.entrypoint if context else None
+        )
+        resolved_pipeline = pipeline or (context.pipeline if context else None)
+        resolved_stage = stage or (context.stage if context else None)
+        result_text = "" if result is None else str(result)
+        if context is not None:
+            context.note_tool_call()
+        record_fields: Dict[str, Any] = {
+            "role": resolved_role,
+            "tool": str(tool or "unknown"),
+            "args": args,
+            "result": result_text[:1000] or None,
+            "result_bytes": len(result_text.encode("utf-8")),
+            "duration_ms": round(duration_ms, 2) if duration_ms is not None else None,
+            "status": status,
+        }
+        if context is not None:
+            record_fields["invocation_id"] = context.invocation_id
+        if round_index is not None:
+            record_fields["round_index"] = round_index
+        if call_index is not None:
+            record_fields["call_index"] = call_index
+        if sequence is not None:
+            record_fields["sequence"] = sequence
+        if error:
+            record_fields["error"] = error
+            record_fields["error_type"] = error_type or classify_error(error)
+        elif error_type:
+            record_fields["error_type"] = error_type
+        record_fields.update(fields)
+        resolved_stream = stream or (context.entrypoint if context else None)
+        self.log(
+            "tool_call",
+            agent=agent,
+            stream=resolved_stream,
+            project=resolved_project,
+            level="error" if status != "ok" else "info",
+            **{
+                key: value
+                for key, value in record_fields.items()
+                if value is not None
+            },
+        )
+        if self._metrics is not None:
+            self._metrics.record_tool_call(
+                agent=agent,
+                tool=str(tool or "unknown"),
+                role=resolved_role,
+                stream=stream,
+                project=resolved_project,
+                entrypoint=resolved_entrypoint,
+                pipeline=resolved_pipeline,
+                stage=resolved_stage,
+                duration_ms=duration_ms,
+                status=status,
+                result_bytes=len(result_text.encode("utf-8")),
+                error=error,
+                error_type=error_type,
+            )
+
+    def record_retry(
+        self,
+        *,
+        agent: str,
+        role: Optional[str] = None,
+        stage: Optional[str] = None,
+        pipeline: Optional[str] = None,
+        reason: Optional[str] = None,
+        **fields: Any,
+    ) -> None:
+        """Record a retry attempt."""
+        context = current_invocation()
+        resolved_role = role or (context.role if context else normalize_role(agent))
+        resolved_pipeline = pipeline or (context.pipeline if context else None)
+        resolved_stage = stage or (context.stage if context else None)
+        self.log(
+            "retry",
+            agent=agent,
+            stream=context.entrypoint if context else self._default_stream,
+            level="warning",
+            role=resolved_role,
+            stage=resolved_stage,
+            pipeline=resolved_pipeline,
+            reason=reason,
+            **{key: value for key, value in fields.items() if value is not None},
+        )
+        if self._metrics is not None:
+            self._metrics.record_retry(
+                agent=agent,
+                role=resolved_role,
+                stage=resolved_stage,
+                pipeline=resolved_pipeline,
+                reason=reason,
+            )
+
+    def record_parse_error(
+        self,
+        *,
+        agent: str,
+        error: Any,
+        role: Optional[str] = None,
+        stage: Optional[str] = None,
+        pipeline: Optional[str] = None,
+        **fields: Any,
+    ) -> None:
+        """Record a structured-output parse failure."""
+        context = current_invocation()
+        resolved_role = role or (context.role if context else normalize_role(agent))
+        resolved_pipeline = pipeline or (context.pipeline if context else None)
+        resolved_stage = stage or (context.stage if context else None)
+        self.log(
+            "parse_error",
+            agent=agent,
+            stream=context.entrypoint if context else self._default_stream,
+            level="error",
+            role=resolved_role,
+            stage=resolved_stage,
+            pipeline=resolved_pipeline,
+            error=str(error),
+            error_type="parse_error",
+            **{key: value for key, value in fields.items() if value is not None},
+        )
+        if self._metrics is not None:
+            self._metrics.record_parse_error(
+                agent=agent,
+                role=resolved_role,
+                stage=resolved_stage,
+                pipeline=resolved_pipeline,
+            )
+
+    def record_review_decision(
+        self,
+        *,
+        agent: str,
+        decision: str,
+        role: Optional[str] = None,
+        model: Optional[str] = None,
+        project: Optional[str] = None,
+        pipeline: Optional[str] = None,
+    ) -> None:
+        """Record one reviewer decision for throughput and rework analysis."""
+        self.log(
+            "review_decision",
+            agent=agent,
+            stream=self._default_stream,
+            project=project,
+            role=role or "reviewer",
+            decision=decision,
+            model=model,
+            pipeline=pipeline,
+        )
+        if self._metrics is not None:
+            self._metrics.record_review_decision(
+                agent=agent,
+                decision=decision,
+                role=role or "reviewer",
+                model=model,
+                project=project,
+                pipeline=pipeline,
+            )
+
+    def record_merge_result(
+        self,
+        *,
+        agent: str,
+        merged: bool,
+        role: Optional[str] = None,
+        project: Optional[str] = None,
+        pipeline: Optional[str] = None,
+    ) -> None:
+        """Record one merge attempt outcome."""
+        self.log(
+            "merge_result",
+            agent=agent,
+            stream=self._default_stream,
+            project=project,
+            role=role or "merge",
+            merged=bool(merged),
+            pipeline=pipeline,
+        )
+        if self._metrics is not None:
+            self._metrics.record_merge_result(
+                agent=agent,
+                merged=bool(merged),
+                role=role or "merge",
+                project=project,
+                pipeline=pipeline,
+            )
+
+    def record_pipeline_run(
+        self,
+        *,
+        pipeline: str,
+        agent: Optional[str] = None,
+        project: Optional[str] = None,
+        duration_ms: Optional[float] = None,
+        status: str = "ok",
+    ) -> None:
+        """Record one completed pipeline run."""
+        if self._metrics is not None:
+            self._metrics.record_pipeline_run(
+                pipeline=pipeline,
+                agent=agent or pipeline,
+                project=project,
+                duration_ms=duration_ms,
+                status=status,
+            )
+
+    def record_stage_run(
+        self,
+        *,
+        pipeline: str,
+        stage: str,
+        agent: Optional[str] = None,
+        project: Optional[str] = None,
+        duration_ms: Optional[float] = None,
+        status: str = "ok",
+    ) -> None:
+        """Record one completed pipeline stage."""
+        if self._metrics is not None:
+            self._metrics.record_stage_run(
+                pipeline=pipeline,
+                stage=stage,
+                agent=agent or pipeline,
+                project=project,
+                duration_ms=duration_ms,
+                status=status,
+            )
+
+    def record_ingestion_items(
+        self,
+        *,
+        agent: str,
+        stage: str,
+        outcome: str,
+        count: int = 1,
+        project: Optional[str] = None,
+        pipeline: Optional[str] = None,
+    ) -> None:
+        """Record processed/skipped/oversized ingestion item counts."""
+        if self._metrics is not None:
+            self._metrics.record_ingestion_items(
+                agent=agent,
+                stage=stage,
+                outcome=outcome,
+                count=count,
+                project=project,
+                pipeline=pipeline,
+            )
+
+    def record_orchestrator_run(
+        self,
+        *,
+        project: Optional[str] = None,
+        iterations: Optional[int] = None,
+        stop_reason: Optional[str] = None,
+        agent: str = "orchestrator",
+    ) -> None:
+        """Record orchestrator loop depth and stop reason."""
+        self.log(
+            "orchestrator_run",
+            agent=agent,
+            stream="orchestrator",
+            project=project,
+            role="orchestrator",
+            iterations=iterations,
+            stop_reason=stop_reason,
+        )
+        if self._metrics is not None:
+            self._metrics.record_orchestrator_run(
+                project=project,
+                iterations=iterations,
+                stop_reason=stop_reason,
+                agent=agent,
+            )
+
+    def record_pending_tasks(
+        self,
+        *,
+        count: int,
+        project: Optional[str] = None,
+        agent: str = "orchestrator",
+    ) -> None:
+        """Record the pending task count observed in one orchestrator iteration."""
+        if self._metrics is not None:
+            self._metrics.record_pending_tasks(
+                count=count, project=project, agent=agent
+            )
+
+    # -- lifecycle -------------------------------------------------------
+
+    def flush(self) -> None:
+        """Force-flush metrics and spans (best-effort)."""
+        try:
+            if self._metrics is not None:
+                self._metrics.flush()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def shutdown(self) -> None:
+        """Flush and shut down telemetry exporters (best-effort)."""
+        self.flush()
+        try:
+            self._tracer.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+
     # -- LLM request capture ---------------------------------------------
 
     def record_llm_request(
@@ -310,9 +882,14 @@ class TelemetryLogger(ABC):
         resolved_usage = usage or extract_token_usage(response)
         model_name = resolved_usage.model or model_identity(model)
         text = _response_text(response)
+        context = current_invocation()
+        resolved_role = context.role if context else normalize_role(agent)
+        if context is not None:
+            context.note_llm_request(resolved_usage)
         record_fields: Dict[str, Any] = {
             "model": model_name,
             "provider": resolved_usage.provider,
+            "role": resolved_role,
             "input_tokens": resolved_usage.input_tokens,
             "output_tokens": resolved_usage.output_tokens,
             "total_tokens": resolved_usage.total_tokens,
@@ -322,7 +899,14 @@ class TelemetryLogger(ABC):
             "response": _truncate_text(text, self._response_char_limit),
             "error": error,
         }
+        if context is not None:
+            record_fields["invocation_id"] = context.invocation_id
+        if error:
+            record_fields["error_type"] = classify_error(error)
         record_fields.update(fields)
+        if context is not None:
+            stream = stream or context.entrypoint
+            project = project or context.project
         self.log(
             "llm_request",
             agent=agent,
@@ -343,10 +927,20 @@ class TelemetryLogger(ABC):
                 cached_tokens=resolved_usage.cached_tokens,
                 duration_ms=duration_ms,
                 status="error" if error else "ok",
+                role=resolved_role,
+                entrypoint=context.entrypoint if context else None,
+                pipeline=context.pipeline if context else None,
+                stage=context.stage if context else None,
+                error=error,
             )
         span = self._active_span()
         if span is not None:
-            attrs: Dict[str, Any] = {"llm.model": model_name}
+            attrs: Dict[str, Any] = {
+                "llm.model": model_name,
+                "agent.role": resolved_role,
+            }
+            if context is not None:
+                attrs["agent.invocation_id"] = context.invocation_id
             if resolved_usage.input_tokens:
                 attrs["llm.usage.input_tokens"] = resolved_usage.input_tokens
             if resolved_usage.output_tokens:
@@ -368,6 +962,7 @@ class TelemetryLogger(ABC):
         stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
+        role: Optional[str] = None,
     ) -> Any:
         """Wrap a model so every ``invoke`` records an LLM request event.
 
@@ -387,6 +982,7 @@ class TelemetryLogger(ABC):
             stream=stream,
             project=project,
             record_fields=record_fields,
+            role=role,
         )
 
     def invoke_model(
@@ -398,6 +994,7 @@ class TelemetryLogger(ABC):
         stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
+        role: Optional[str] = None,
         **invoke_kwargs: Any,
     ) -> Any:
         """Invoke ``model`` while recording the request and token usage.
@@ -411,6 +1008,7 @@ class TelemetryLogger(ABC):
             stream=stream,
             project=project,
             record_fields=record_fields,
+            role=role,
         )
         if wrapped is model:
             return model.invoke(messages, **invoke_kwargs)
@@ -429,12 +1027,14 @@ class InstrumentedModel:
         stream: Optional[str] = None,
         project: Optional[str] = None,
         record_fields: Optional[Dict[str, Any]] = None,
+        role: Optional[str] = None,
     ) -> None:
         self._model = model
         self._telemetry = telemetry
         self._agent = agent
         self._stream = stream
         self._project = project
+        self._role = role
         self._record_fields = dict(record_fields or {})
 
     def invoke(self, messages: Any, **kwargs: Any) -> Any:
@@ -443,6 +1043,8 @@ class InstrumentedModel:
         model_name = model_identity(self._model)
         if model_name:
             span_attributes["llm.model"] = model_name
+        if self._role:
+            span_attributes["agent.role"] = self._role
         try:
             with self._telemetry.span(
                 "llm.request",
@@ -460,6 +1062,7 @@ class InstrumentedModel:
                 stream=self._stream,
                 project=self._project,
                 error=str(exc),
+                **self._model_role_fields(),
                 **self._record_fields,
             )
             raise
@@ -471,9 +1074,13 @@ class InstrumentedModel:
             duration_ms=(time.perf_counter() - started) * 1000,
             stream=self._stream,
             project=self._project,
+            **self._model_role_fields(),
             **self._record_fields,
         )
         return response
+
+    def _model_role_fields(self) -> Dict[str, Any]:
+        return {"role": self._role} if self._role else {}
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
         """Bind tools while staying instrumented.
@@ -492,6 +1099,7 @@ class InstrumentedModel:
             stream=self._stream,
             project=self._project,
             record_fields=self._record_fields,
+            role=self._role,
         )
 
     def __getattr__(self, name: str) -> Any:
