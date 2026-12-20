@@ -2,12 +2,33 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-19
+- **Amended:** 2026-12-20 — see [Amendments](#amendments) for the shipped
+  `--refresh-interval` behaviour, which resolves the contradictory "clamped"
+  wording in §1.
 - **Scope:** agentic repository (run board UI delivery, CLI wiring, read-only
   SQLite access, refresh loop, elapsed-time and stale-running rules)
 - **Related:** `docs/decisions/0001-run-registry-contracts.md`,
   `src/cli/cli.py`, `src/main.py`, `src/storage/sqlite.py`,
   `src/storage/schema.py`, `src/storage/run_store.py`, `src/ui/run_board_data.py`,
   `src/ui/run_board.py`
+
+## Amendments
+
+### 2026-12-20 — `--refresh-interval` is a usage error, not a clamp
+
+§1 originally said both that `--refresh-interval` "is clamped to a positive
+value at the call site" and that "a non-positive value is a usage error
+(non-zero exit), not a busy loop" — two mutually exclusive behaviours in one
+sentence. Task-010 shipped the second: `--refresh-interval 0` is rejected with a
+usage error and **exit code 2**, in `src/cli/cli.py`'s argument parsing and
+again in `src/ui/run_board.py::run_run_board`, with no clamp anywhere. The
+bullet in §1 now states that behaviour.
+
+Deliberately left alone as a separate follow-up (documented in
+`docs/operations/run-observability.md` rather than fixed): `--stale-after` is
+echoed in the board header but does not reach the stale classification, which
+uses `STALE_RUNNING_AFTER_S`. That is a code gap, not a wording gap, and it
+needs a task-009-shaped change.
 
 ## Context
 
@@ -89,8 +110,9 @@ Subcommand name: **`run-board`**, dispatched from `src/cli/cli.py`.
 | `--stale-after SECONDS` | float | `120.0` | staleness threshold; overrides `STALE_RUNNING_AFTER_S` |
 | `--once` | flag | off | render a single snapshot and exit `0` |
 
-- `--refresh-interval` is clamped to a positive value at the call site; a
-  non-positive value is a usage error (non-zero exit), not a busy loop.
+- `--refresh-interval` must be positive; a non-positive value is a **usage
+  error** (non-zero exit), not a busy loop and not a silent clamp. See
+  [Amendments](#amendments).
 - `--once` runs exactly one read tick, prints the rendered snapshot (plain text
   is acceptable — no live screen required), and returns `0`. It is the CI- and
   script-friendly path, and the one the task-011 operator docs demonstrate.
