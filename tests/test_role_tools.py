@@ -51,9 +51,14 @@ def test_task_manager_tools_match_role_contract():
     assert "write_file" not in names
 
 
-def test_memory_manager_tools_match_role_contract():
+def test_memory_manager_tools_match_role_contract(fake_embedder):
     store = bootstrap_store(":memory:")
-    tools = {t.name: t for t in resolve_role_tools("memory_manager", store=store)}
+    tools = {
+        t.name: t
+        for t in resolve_role_tools(
+            "memory_manager", store=store, embedder=fake_embedder
+        )
+    }
     assert {
         "create_memory",
         "update_memory",

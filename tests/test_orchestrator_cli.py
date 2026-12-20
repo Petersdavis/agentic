@@ -22,7 +22,7 @@ class FakeAgent:
         return "summary text"
 
 
-def test_execute_pauses_master_and_summarizes_on_clean_exit():
+def test_execute_pauses_master_and_summarizes_on_clean_exit(telemetry):
     agent = FakeAgent()
     outputs = []
     calls = []
@@ -31,7 +31,12 @@ def test_execute_pauses_master_and_summarizes_on_clean_exit():
         calls.append((project, prompt))
         return OrchestratorRunResult(output="line1\nline2", returncode=0)
 
-    cli = build_cli(agent, output=outputs.append, run_orchestrator=fake_runner)
+    cli = build_cli(
+        agent,
+        output=outputs.append,
+        run_orchestrator=fake_runner,
+        telemetry=telemetry,
+    )
     cli.handle_input("/project demo")
     result = cli.handle_input("/run do the thing")
 
@@ -41,11 +46,12 @@ def test_execute_pauses_master_and_summarizes_on_clean_exit():
     assert "demo" in agent.prompts[0]
 
 
-def test_interrupted_orchestrator_does_not_prompt_master_summary():
+def test_interrupted_orchestrator_does_not_prompt_master_summary(telemetry):
     agent = FakeAgent()
     cli = build_cli(
         agent,
         output=lambda _: None,
+        telemetry=telemetry,
         run_orchestrator=lambda project, prompt: OrchestratorRunResult(
             output="partial", returncode=-2, interrupted=True
         ),
@@ -56,11 +62,12 @@ def test_interrupted_orchestrator_does_not_prompt_master_summary():
     assert agent.prompts == []
 
 
-def test_failed_orchestrator_reports_code_without_summary():
+def test_failed_orchestrator_reports_code_without_summary(telemetry):
     agent = FakeAgent()
     cli = build_cli(
         agent,
         output=lambda _: None,
+        telemetry=telemetry,
         run_orchestrator=lambda project, prompt: OrchestratorRunResult(
             output="boom", returncode=1
         ),

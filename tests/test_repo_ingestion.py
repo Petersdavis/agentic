@@ -280,7 +280,9 @@ def test_negative_limits_are_rejected(tmp_path):
         run_pipeline("prompt", "proj-1", store=store, limit_folders=-1)
 
 
-def test_cli_dry_run_and_limits_emit_ndjson_without_persisting(tmp_path):
+def test_cli_dry_run_and_limits_emit_ndjson_without_persisting(
+    tmp_path, telemetry
+):
     _make_repo(tmp_path)
     model = FakeModel()
     store = _registered_store(tmp_path, "agentic")
@@ -302,6 +304,7 @@ def test_cli_dry_run_and_limits_emit_ndjson_without_persisting(tmp_path):
         model=model,
         memory_store=memory_store,
         store=store,
+        telemetry=telemetry,
     )
 
     assert rc == 0
@@ -475,7 +478,7 @@ def test_build_file_memory_prompt_large_code_file_elides_indented_blocks():
     assert "return 1" not in body
 
 
-def test_cli_bails_when_project_not_registered(tmp_path):
+def test_cli_bails_when_project_not_registered(tmp_path, telemetry):
     store = SqliteStore(":memory:")
     stdout = io.StringIO()
     rc = main(
@@ -484,6 +487,7 @@ def test_cli_bails_when_project_not_registered(tmp_path):
         stdout=stdout,
         model=FakeModel(),
         store=store,
+        telemetry=telemetry,
     )
     assert rc == 1
     payload = json.loads(stdout.getvalue())
@@ -491,7 +495,7 @@ def test_cli_bails_when_project_not_registered(tmp_path):
     assert "No project matches" in payload["error"]
 
 
-def test_cli_bails_when_project_is_ambiguous(tmp_path):
+def test_cli_bails_when_project_is_ambiguous(tmp_path, telemetry):
     store = SqliteStore(":memory:")
     repository = ProjectRepository(store)
     (tmp_path / "a").mkdir()
@@ -512,6 +516,7 @@ def test_cli_bails_when_project_is_ambiguous(tmp_path):
         stdout=stdout,
         model=FakeModel(),
         store=store,
+        telemetry=telemetry,
     )
     assert rc == 1
     payload = json.loads(stdout.getvalue())

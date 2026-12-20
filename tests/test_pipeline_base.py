@@ -51,7 +51,7 @@ def test_resolve_model_settings_prefers_explicit_args(monkeypatch):
     assert model == "claude-x"
 
 
-def test_run_pipeline_cli_runs_runner_and_writes_ok_contract():
+def test_run_pipeline_cli_runs_runner_and_writes_ok_contract(telemetry):
     captured = {}
 
     def runner(prompt, project, *, model=None):
@@ -69,6 +69,7 @@ def test_run_pipeline_cli_runs_runner_and_writes_ok_contract():
         stdin=stdin,
         stdout=stdout,
         model="fake-model",
+        telemetry=telemetry,
     )
     assert rc == 0
     assert captured == {
@@ -82,7 +83,7 @@ def test_run_pipeline_cli_runs_runner_and_writes_ok_contract():
     }
 
 
-def test_run_pipeline_cli_exits_one_when_runner_reports_error():
+def test_run_pipeline_cli_exits_one_when_runner_reports_error(telemetry):
     def runner(prompt, project, *, model=None):
         return error_result("boom")
 
@@ -93,6 +94,7 @@ def test_run_pipeline_cli_exits_one_when_runner_reports_error():
         argv=["--project", "proj-1"],
         stdin=io.StringIO("prompt\n"),
         stdout=stdout,
+        telemetry=telemetry,
     )
     assert rc == 1
     assert json.loads(stdout.getvalue()) == {
@@ -102,7 +104,7 @@ def test_run_pipeline_cli_exits_one_when_runner_reports_error():
     }
 
 
-def test_run_pipeline_cli_catches_runner_exceptions():
+def test_run_pipeline_cli_catches_runner_exceptions(telemetry):
     def runner(prompt, project, *, model=None):
         raise RuntimeError("kaboom")
 
@@ -113,6 +115,7 @@ def test_run_pipeline_cli_catches_runner_exceptions():
         argv=["--project", "proj-1"],
         stdin=io.StringIO("prompt\n"),
         stdout=stdout,
+        telemetry=telemetry,
     )
     assert rc == 1
     payload = json.loads(stdout.getvalue())

@@ -352,7 +352,7 @@ def test_groom_stage_queries_memory_manager_and_injects_memories():
     assert "Current chunk:" in messages[2].content
 
 
-def test_cli_entrypoint_reads_stdin_and_writes_json():
+def test_cli_entrypoint_reads_stdin_and_writes_json(telemetry):
     model = _scripted_model(two_chunks=False)
     stdin = io.StringIO("Add CSV export\n")
     stdout = io.StringIO()
@@ -363,6 +363,7 @@ def test_cli_entrypoint_reads_stdin_and_writes_json():
         model=model,
         memory_manager_model=MemoryManagerStub(),
         persist_tasks=False,
+        telemetry=telemetry,
     )
     assert rc == 0
     payload = json.loads(stdout.getvalue())
