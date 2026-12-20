@@ -101,8 +101,9 @@ def test_reset_clears_thread_history():
     assert state.values.get("messages", []) == []
 
 
-def test_default_recursion_limit_is_80():
-    assert DEFAULT_RECURSION_LIMIT == 80
+def test_default_recursion_limit_is_250():
+    """Pinned to the bumped budget from f91592f ("bumped master agents tool calls")."""
+    assert DEFAULT_RECURSION_LIMIT == 250
 
 
 def test_aborted_tool_loop_is_repaired_before_next_turn():
