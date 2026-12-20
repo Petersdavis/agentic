@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import operator
+import re
 import sys
 from pathlib import Path
 from typing import (
@@ -88,6 +89,52 @@ TASK_MANAGER_PROVIDER_ENV = TASK_MANAGER_MODEL_CONFIG.provider_env
 TASK_MANAGER_MODEL_ENV = TASK_MANAGER_MODEL_CONFIG.model_env
 
 DEFAULT_MAX_ITERATIONS = 10
+
+#: Plan-scoped artifact name formats
+#: (docs/decisions/0006-plan-completion-and-plan-scoped-artifact-names.md).
+WORKTREE_PATH_FORMAT = "worktrees/{plan_id}/{task_id}"
+TASK_BRANCH_FORMAT = "task/{plan_id}/{task_id}"
+CIRCUIT_BREAKER_BRANCH_FORMAT = "circuit-breaker/{plan_id}/{task_id}"
+
+_ARTIFACT_SEGMENT_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def _artifact_segment(value: Any, *, kind: str, argument: str) -> str:
+    """Return ``value`` when it is a valid artifact path/ref segment."""
+    text = str(value or "").strip()
+    if not text or not _ARTIFACT_SEGMENT_PATTERN.match(text):
+        raise ValueError(
+            f"{kind} requires a valid {argument} segment matching "
+            f"{_ARTIFACT_SEGMENT_PATTERN.pattern}; got {value!r}."
+        )
+    return text
+
+
+def _artifact_name(template: str, plan_id: Any, task_id: Any, kind: str) -> str:
+    plan_segment = _artifact_segment(plan_id, kind=kind, argument="plan_id")
+    task_segment = _artifact_segment(task_id, kind=kind, argument="task_id")
+    return template.format(plan_id=plan_segment, task_id=task_segment)
+
+
+def task_worktree_path(plan_id: str, task_id: str) -> str:
+    """Return the plan-scoped worktree path for a task.
+
+    Relative to the project repository root. ``plan_id`` is required so two
+    plans reusing a task label never share a directory.
+    """
+    return _artifact_name(WORKTREE_PATH_FORMAT, plan_id, task_id, "task_worktree_path")
+
+
+def task_branch_name(plan_id: str, task_id: str) -> str:
+    """Return the plan-scoped branch name for a task."""
+    return _artifact_name(TASK_BRANCH_FORMAT, plan_id, task_id, "task_branch_name")
+
+
+def circuit_breaker_branch_name(plan_id: str, task_id: str) -> str:
+    """Return the plan-scoped preserved-failure branch name for a task."""
+    return _artifact_name(
+        CIRCUIT_BREAKER_BRANCH_FORMAT, plan_id, task_id, "circuit_breaker_branch_name"
+    )
 _HISTORY_CHAR_LIMIT = 8000
 _SUMMARY_CHAR_LIMIT = 350
 
@@ -124,6 +171,28 @@ def build_fetch_prompt(project: str) -> str:
     )
 
 
+def describe_task_artifacts(task: Dict[str, Any]) -> Dict[str, Any]:
+    """Return ``task`` annotated with its plan-scoped artifact names.
+
+    The names come from :func:`task_worktree_path`, :func:`task_branch_name`
+    and :func:`circuit_breaker_branch_name`, so the orchestrator never builds
+    them by hand. A task without ``plan_id`` gets no artifact names: a
+    label-only name would collide across plans.
+    """
+    described = dict(task)
+    plan_id = str(described.get("plan_id") or "").strip()
+    label = str(described.get("task_id") or described.get("id") or "").strip()
+    if not plan_id or not label:
+        return described
+    try:
+        described["worktree"] = task_worktree_path(plan_id, label)
+        described["branch"] = task_branch_name(plan_id, label)
+        described["circuit_breaker_branch"] = circuit_breaker_branch_name(plan_id, label)
+    except ValueError:
+        return described
+    return described
+
+
 def _format_history(outputs: Sequence[str]) -> str:
     joined = "\n\n---\n\n".join(
         str(item).strip() for item in outputs if str(item).strip()
@@ -146,7 +215,12 @@ def build_orchestrate_prompt(
     parts = [
         f"Project id: {project}",
         f"Iteration: {iteration + 1}",
-        f"Pending tasks:\n{json.dumps(list(pending_tasks), indent=2, default=str)}",
+        "Pending tasks:\n"
+        + json.dumps(
+            [describe_task_artifacts(dict(task)) for task in pending_tasks],
+            indent=2,
+            default=str,
+        ),
     ]
     if prompt.strip():
         parts.append(f"User instructions:\n{prompt.strip()}")
