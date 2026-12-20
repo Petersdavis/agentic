@@ -39,11 +39,16 @@ class EncodeResponse(BaseModel):
     embedding: list[float]
 
 
-def mean_pool(last_hidden_state: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-    mask = attention_mask.unsqueeze(-1).type_as(last_hidden_state)
-    summed = (last_hidden_state * mask).sum(dim=1)
-    counts = mask.sum(dim=1).clamp(min=1.0)
-    return summed / counts
+def last_token_pool(last_hidden_state: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+    """Pool the last non-padding token, as Qwen3-Embedding is trained to do."""
+    left_padding = attention_mask[:, -1].sum() == attention_mask.shape[0]
+    if left_padding:
+        return last_hidden_state[:, -1]
+    sequence_lengths = attention_mask.sum(dim=1) - 1
+    batch_size = last_hidden_state.shape[0]
+    return last_hidden_state[
+        torch.arange(batch_size, device=last_hidden_state.device), sequence_lengths
+    ]
 
 
 def ensure_model_available() -> Path:
@@ -103,7 +108,7 @@ def encode_text(text: str) -> list[float]:
 
     with torch.inference_mode():
         outputs = state.model(**inputs)
-        pooled = mean_pool(outputs.last_hidden_state, inputs["attention_mask"])
+        pooled = last_token_pool(outputs.last_hidden_state, inputs["attention_mask"])
         normalized = F.normalize(pooled, p=2, dim=1)
 
     embedding = normalized[0].detach().cpu().to(torch.float32).tolist()
