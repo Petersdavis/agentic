@@ -67,6 +67,7 @@ from role_loop import run_role_loop  # noqa: E402
 from storage.sqlite import SqliteStore, bootstrap_store  # noqa: E402
 from tool_loop import DEFAULT_MAX_TOOL_ROUNDS  # noqa: E402
 from tools.role_tools import resolve_role_tools  # noqa: E402
+from tools.task_tools import task_payload
 
 PIPELINE_NAME = "merge_agent"
 PIPELINE_DESCRIPTION = "Merge agent pipeline: merge approved task work and tear down"
@@ -197,6 +198,7 @@ class MergeAgent(ModelBacked):
             task = as_dict(first_present(payload, "task", "selected_task"))
             if not task:
                 raise ValueError("no task provided to merge agent")
+            task = task_payload(task)
             workspace = str(
                 first_present(payload, "workspace", "repo_root", "workspace_path") or ""
             ).strip()

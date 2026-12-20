@@ -65,6 +65,7 @@ from role_loop import run_role_loop  # noqa: E402
 from storage.sqlite import SqliteStore, bootstrap_store  # noqa: E402
 from tool_loop import DEFAULT_MAX_TOOL_ROUNDS  # noqa: E402
 from tools.role_tools import resolve_role_tools  # noqa: E402
+from tools.task_tools import task_payload
 
 PIPELINE_NAME = "worker_agent"
 PIPELINE_DESCRIPTION = "Worker agent pipeline: execute a task inside a workspace"
@@ -155,6 +156,7 @@ class WorkerAgent(ModelBacked):
                 task = {"title": "Work request", "description": payload["prompt"]}
             if not task:
                 raise ValueError("no task provided to worker agent")
+            task = task_payload(task)
             workspace = str(
                 first_present(payload, "workspace", "workspace_path") or ""
             ).strip()

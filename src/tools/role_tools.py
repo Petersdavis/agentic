@@ -107,7 +107,7 @@ def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
     @tool("update_task")
     def update_task(
         plan_id: str,
-        task_id: str,
+        task_ref: str,
         title: Optional[str] = None,
         phase: Optional[str] = None,
         status: Optional[str] = None,
@@ -132,26 +132,26 @@ def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
             }.items()
             if value is not None
         }
-        return _json(task_tools.update_task(plans, plan_id, task_id, **fields))
+        return _json(task_tools.update_task(plans, plan_id, task_ref, **fields))
 
     @tool("set_task_status")
     def set_task_status(
         plan_id: str,
-        task_id: str,
+        task_ref: str,
         status: Optional[str] = None,
         notes: Optional[str] = None,
     ) -> str:
         """Update task status and/or notes with note history."""
         return _json(
             task_tools.set_task_status(
-                plans, plan_id, task_id, status=status, notes=notes
+                plans, plan_id, task_ref, status=status, notes=notes
             )
         )
 
     @tool("delete_task")
-    def delete_task(plan_id: str, task_id: str) -> str:
+    def delete_task(plan_id: str, task_ref: str) -> str:
         """Delete a task and compact remaining positions."""
-        return _json(task_tools.delete_task(plans, plan_id, task_id))
+        return _json(task_tools.delete_task(plans, plan_id, task_ref))
 
     @tool("pending_tasks")
     def pending_tasks(plan_id: str, ready_only: bool = False) -> str:
