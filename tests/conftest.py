@@ -117,6 +117,20 @@ def _isolated_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENTIC_OTEL_ENABLED", "false")
     monkeypatch.delenv("TRACEPARENT", raising=False)
     monkeypatch.delenv("TRACESTATE", raising=False)
+    # Drop an inherited run/project context too. A shell that exported
+    # AGENTIC_PROJECT_ID (or ran a CLI session that did) makes tool results
+    # carry an `env_project=` header, which breaks the exact-equality
+    # assertions in tests/test_cli_tools_streaming.py - a test must not depend
+    # on what the parent process happened to export. Tests that need a context
+    # set it themselves.
+    for _key in (
+        "AGENTIC_PROJECT_ID",
+        "AGENTIC_PROJECT_ROOT",
+        "AGENTIC_PLAN_ID",
+        "AGENTIC_RUN_ID",
+        "AGENTIC_PARENT_RUN_ID",
+    ):
+        monkeypatch.delenv(_key, raising=False)
 
     def _build_in_memory(*args: Any, **kwargs: Any) -> RecordingTelemetry:
         # Honour an explicit ``enabled=False`` so callers that opt out keep
