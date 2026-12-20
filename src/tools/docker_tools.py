@@ -24,6 +24,11 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from langchain_core.tools import tool
 
+from runtime.project_context import (
+    ENV_PLAN_ID,
+    ENV_PROJECT_ID,
+    ENV_PROJECT_ROOT,
+)
 from runtime.run_context import (
     ENV_PARENT_RUN_ID,
     ENV_RUN_ID,
@@ -68,6 +73,9 @@ _FORWARDED_ENV_KEYS = (
     "TRACESTATE",
     ENV_RUN_ID,
     ENV_PARENT_RUN_ID,
+    ENV_PROJECT_ID,
+    ENV_PROJECT_ROOT,
+    ENV_PLAN_ID,
 )
 
 
@@ -103,7 +111,7 @@ def _ambient_project_id() -> Optional[str]:
     the process environment by the session that owns it. Unset leaves
     ``runs.project`` NULL.
     """
-    value = os.environ.get("AGENTIC_PROJECT_ID", "").strip()
+    value = os.environ.get(ENV_PROJECT_ID, "").strip()
     return value or None
 
 

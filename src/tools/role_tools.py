@@ -18,6 +18,7 @@ from embedding_client import EmbeddingCallable, default_embedder
 from storage.memory_store import MemoryStore
 from storage.sqlite import SqliteStore, bootstrap_store
 from storage.task_store import PlanStore
+from runtime.project_context import get_env_project_context
 from tools import memory_tools, task_tools
 from tools.bash_tools import execute_command
 from tools.docker_tools import docker_exec
@@ -76,13 +77,31 @@ def _embedding_text(content: str) -> str:
     return "\n".join(lines).strip()
 
 
-def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
+def _build_task_tools(
+    store: SqliteStore, plan_id: Optional[str] = None
+) -> Dict[str, BaseTool]:
+    """Build the task tools, pre-binding ``plan_id`` when one is known (ADR 0003).
+
+    Every plan-scoped tool accepts an OPTIONAL ``plan_id`` argument whose
+    explicit value wins over the bound one (for cross-plan calls); when neither
+    is available the call is delegated unchanged to :mod:`tools.task_tools`,
+    which reports a structured ``{"ok": false, ...}`` error through
+    ``_require_plan_id``/``_plan_error``. Parameters are ordered so required
+    arguments come first and every parameter after the optional ``plan_id`` has
+    a default, because LangChain derives the tool schema from the signature;
+    tools are invoked by keyword dictionaries.
+    """
     plans = PlanStore(store)
+    bound_plan_id = str(plan_id or "").strip() or None
+
+    def _resolve_plan_id(explicit: Optional[str]) -> Optional[str]:
+        text = str(explicit or "").strip()
+        return text or bound_plan_id
 
     @tool("get_plan")
-    def get_plan(plan_id: str) -> str:
+    def get_plan(plan_id: Optional[str] = None) -> str:
         """Fetch a plan with its ordered tasks."""
-        return _json(task_tools.get_plan(plans, plan_id))
+        return _json(task_tools.get_plan(plans, _resolve_plan_id(plan_id)))
 
     @tool("list_plans")
     def list_plans(project: Optional[str] = None) -> str:
@@ -91,7 +110,7 @@ def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
 
     @tool("upsert_plan")
     def upsert_plan(
-        plan_id: str,
+        plan_id: Optional[str] = None,
         project: Optional[str] = None,
         title: str = "",
         description: str = "",
@@ -100,21 +119,25 @@ def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
         fields: Dict[str, Any] = {"title": title, "description": description}
         if project is not None:
             fields["project"] = project
-        return _json(task_tools.upsert_plan(plans, plan_id, **fields))
+        return _json(task_tools.upsert_plan(plans, _resolve_plan_id(plan_id), **fields))
 
     @tool("upsert_tasks")
     def upsert_tasks(
-        plan_id: str,
         tasks: List[Dict[str, Any]],
+        plan_id: Optional[str] = None,
         author: str = "task_manager",
     ) -> str:
         """Replace a plan's full ordered task list atomically."""
-        return _json(task_tools.upsert_tasks(plans, plan_id, tasks, author=author))
+        return _json(
+            task_tools.upsert_tasks(
+                plans, _resolve_plan_id(plan_id), tasks, author=author
+            )
+        )
 
     @tool("update_task")
     def update_task(
-        plan_id: str,
         task_ref: str,
+        plan_id: Optional[str] = None,
         title: Optional[str] = None,
         phase: Optional[str] = None,
         status: Optional[str] = None,
@@ -139,36 +162,52 @@ def _build_task_tools(store: SqliteStore) -> Dict[str, BaseTool]:
             }.items()
             if value is not None
         }
-        return _json(task_tools.update_task(plans, plan_id, task_ref, **fields))
+        return _json(
+            task_tools.update_task(
+                plans, _resolve_plan_id(plan_id), task_ref, **fields
+            )
+        )
 
     @tool("set_task_status")
     def set_task_status(
-        plan_id: str,
         task_ref: str,
+        plan_id: Optional[str] = None,
         status: Optional[str] = None,
         notes: Optional[str] = None,
     ) -> str:
         """Update task status and/or notes with note history."""
         return _json(
             task_tools.set_task_status(
-                plans, plan_id, task_ref, status=status, notes=notes
+                plans,
+                _resolve_plan_id(plan_id),
+                task_ref,
+                status=status,
+                notes=notes,
             )
         )
 
     @tool("delete_task")
-    def delete_task(plan_id: str, task_ref: str) -> str:
+    def delete_task(task_ref: str, plan_id: Optional[str] = None) -> str:
         """Delete a task and compact remaining positions."""
-        return _json(task_tools.delete_task(plans, plan_id, task_ref))
+        return _json(
+            task_tools.delete_task(plans, _resolve_plan_id(plan_id), task_ref)
+        )
 
     @tool("pending_tasks")
-    def pending_tasks(plan_id: str, ready_only: bool = False) -> str:
+    def pending_tasks(
+        plan_id: Optional[str] = None, ready_only: bool = False
+    ) -> str:
         """Return pending tasks annotated with readiness."""
-        return _json(task_tools.pending_tasks(plans, plan_id, ready_only=ready_only))
+        return _json(
+            task_tools.pending_tasks(
+                plans, _resolve_plan_id(plan_id), ready_only=ready_only
+            )
+        )
 
     @tool("validate_plan")
-    def validate_plan(plan_id: str) -> str:
+    def validate_plan(plan_id: Optional[str] = None) -> str:
         """Validate plan ordering, ids, and dependency integrity."""
-        return _json(task_tools.validate(plans, plan_id))
+        return _json(task_tools.validate(plans, _resolve_plan_id(plan_id)))
 
     @tool("execute_sql")
     def execute_sql(sql: str, params: Optional[List[Any]] = None) -> str:
@@ -354,12 +393,19 @@ def resolve_role_tools(
     store: Optional[SqliteStore] = None,
     root: Optional[Path] = None,
     embedder: Optional[EmbeddingCallable] = None,
+    plan_id: Optional[str] = None,
 ) -> List[BaseTool]:
     """Return the tool set matching ``src/roles/<role>.agents.md``.
 
     Roles whose role prompt forbids tool use return an empty list. Roles that
     mutate plans or memories receive storage-backed tools bound to ``store`` (or
     the default SQLite store when omitted).
+
+    Plan-scoped task tools pre-bind ``plan_id`` at construction time (ADR 0003):
+    the explicit ``plan_id`` argument wins, otherwise ``AGENTIC_PLAN_ID`` from
+    the process environment is read through
+    :func:`runtime.project_context.get_env_project_context`. When both are
+    unset the tools stay unbound and each call needs an explicit ``plan_id``.
     """
     key = str(role or "").strip().lower()
     if key.endswith(".agents.md"):
@@ -393,12 +439,17 @@ def resolve_role_tools(
         )
 
     resolved_store = store or bootstrap_store(repo_root=resolved_root)
+    bound_plan_id = str(plan_id or "").strip() or None
+    if bound_plan_id is None:
+        env_context = get_env_project_context()
+        if env_context is not None:
+            bound_plan_id = env_context.plan_id
     file_tools = build_file_tools(root=resolved_root)
     read_only_files = [item for item in file_tools if item.name != "write_file"]
 
     if key == "task_manager":
         return [
-            *_build_task_tools(resolved_store).values(),
+            *_build_task_tools(resolved_store, plan_id=bound_plan_id).values(),
             *read_only_files,
         ]
     if key == "memory_manager":
@@ -420,7 +471,7 @@ def resolve_role_tools(
             todo_write,
         ]
     if key == "reviewer":
-        task_tools_map = _build_task_tools(resolved_store)
+        task_tools_map = _build_task_tools(resolved_store, plan_id=bound_plan_id)
         memory_tools_map = _build_memory_tools(resolved_store, embedder)
         return [
             *read_only_files,
