@@ -19,6 +19,8 @@ workspace is removed, and the task's state and memories reflect that.
 - inspect the worker's diff and the reviewer's result, then decide whether the
   task is satisfied
 - delegate the approved merge and workspace clean-up to the merge agent
+- curate the file memories of every file a task adds, modifies, or deletes, at
+  merge time
 - preserve failure evidence and blocking context when review fails
 
 ### task sync
@@ -46,6 +48,37 @@ nothing else in the system does it for you.
   pass, not a pass to clean up later.
 - **Completion stays derived.** Never invent a plan-level status while syncing:
   `plan_completion` is the only completion signal.
+
+### file memory curation
+
+A merge invalidates the file memory of every file it touches, and the
+orchestrator is the only agent that ever sees that file list — the merge agent
+removes the worktree as part of the merge, so the list must be captured before
+the merge runs (step 9) and carried into step 10.
+
+- **Added file (`A`) → hand it to the memory manager for file-memory
+  ingestion.** The path has no memory yet; request a `file` memory for it.
+- **Modified file (`M`) → request an update to its existing file memory.** The
+  stored content now describes code that no longer exists: supersede it and
+  bump the version instead of adding a second memory for the same path.
+- **Deleted (`D`) or renamed (`R`) file → retire the memory** for the old path.
+- **One `run_agent` call with `memory_manager` per pass**, carrying the whole
+  path list, the merge commit sha, and the task identity — not one call per
+  file, and not a later pass. Each orchestrate pass has a bounded tool-round
+  budget, and a memory that is only refreshed "next time" is never refreshed.
+- **Find the existing memory by `metadata.path` before creating one.** There is
+  exactly one active file memory per path per project; a second row for the
+  same path is a bug, not a duplicate.
+- **Match the repo-ingestion convention** so a later full re-ingest supersedes
+  what you created instead of duplicating it: `memory_type="file"`,
+  `category="file"`, `scope="project"`, `metadata={"kind": "file_memory",
+  "path": "<repo-relative path>", ...}`, tags `["file-memory", <language>,
+  <path>]`, and provenance `source_type="agent"` naming the task and the merge
+  sha.
+- **This is not `repo_ingestion`.** That pipeline stays banned for you (see
+  *tools and commands*): it deletes and rebuilds every file and folder memory
+  for the project. Per-file curation is a `memory_manager` request, never an
+  ingestion run.
 
 ### execution pipeline
 
@@ -94,12 +127,21 @@ Work **one** ready task per orchestrate pass, in this order. Finish it (select t
    merge agent checks out the base branch there. The merge agent merges with a
    merge commit, removes the worktree, deletes the merged branch, and returns
    `results.merge_commit_sha` and `results.merged_files`.
+
+   **Before dispatching it, capture the merge's file list**: `execute_command`
+   with `git -C <worktree> diff --name-status main...HEAD` (plus
+   `results.merged_files` from the merge agent) tells you which paths were
+   added, modified, or deleted, and you need that list in step 10. After the
+   merge the worktree is gone and the list with it.
 10. **After a successful merge** —
    - `run_agent` with `task_manager`: `set_task_status` to `done` with a note
      naming the merge commit sha, then read the row back to confirm it says
      `done` — the pass is not over until the sync is confirmed;
-   - `run_agent` with `memory_manager`: create a memory summarising the merged
-     change, its decisions, and any gotchas the worker or reviewer surfaced.
+   - `run_agent` with `memory_manager`, one call carrying both requests:
+     - curate the file memories for every path the merge added, modified, or
+       deleted, per *file memory curation* above; and
+     - create a memory summarising the merged change, its decisions, and any
+       gotchas the worker or reviewer surfaced.
 11. **On rejection** — attach the reviewer feedback and re-run step 6 with it.
    After repeated failure, preserve the branch from
    `circuit_breaker_branch_name(plan_id, task_id)`,
