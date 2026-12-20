@@ -4,11 +4,82 @@
 - **Date:** 2026-12-19
 - **Scope:** agentic repository (run registry schema, `RunStore`, run context,
   launcher lifecycle, streamed CLI output, read-only run board)
+- **Amended:** 2026-12-20 — see [Amendments](#amendments) for the shipped
+  `run_events` key design, which supersedes the `id` + `UNIQUE` + index shape
+  below.
 - **Related:** `docs/decisions/0003-project-context-env.md`,
   `docs/decisions/0004-project-conversation-registry.md`, `docs/SPEC.md`,
   `src/runtime/run_context.py`, `src/storage/run_store.py`,
   `src/storage/migrations.py`, `src/storage/schema.py`, `src/tools/cli_tools.py`,
   `src/logger/tracer.py`, `src/tools/docker_tools.py`
+
+## Amendments
+
+### 2026-12-20 — `run_events` key design superseded by the shipped migration
+
+Task-003 shipped migration v5 (`MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL`,
+`src/storage/schema.py`) with requirement 5 of that task treated as
+authoritative over the `run_events` shape in
+[`run_events` table and `seq` allocation](#run_events-table-and-seq-allocation)
+below. The shipped table is:
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `run_id` | `TEXT` | `NOT NULL` | `REFERENCES runs(run_id) ON DELETE CASCADE` |
+| `seq` | `INTEGER` | `NOT NULL` | per-run monotonic sequence, starts at 1 |
+| `ts` | `TEXT` | `NOT NULL` | UTC ISO-8601, millisecond precision |
+| `kind` | `TEXT` | `NOT NULL` | one of `EVENT_KINDS`; no `CHECK` constraint |
+| `payload_json` | `TEXT` | `NOT NULL` | compact JSON object; `<= 32768` UTF-8 bytes |
+
+with `PRIMARY KEY (run_id, seq)`.
+
+Consequences, which supersede the corresponding lines below:
+
+- There is **no `id` column** on `run_events`. The `INTEGER PRIMARY KEY
+  AUTOINCREMENT` insert-order column described in the table above was not
+  created.
+- There is **no separate `UNIQUE(run_id, seq)` constraint** and **no separate
+  index on `run_events(run_id, seq)`**. The composite `PRIMARY KEY (run_id, seq)`
+  supplies per-run uniqueness *and* the ordered-lookup index that the
+  "an index on `run_events(run_id, seq)` is part of the contract" bullet below
+  required. Ordering reads (`WHERE run_id = ? ORDER BY seq`) remain a range scan.
+- `seq` allocation is unchanged from this document: `COALESCE(MAX(seq), 0) + 1`
+  computed inside the same write transaction as the insert.
+- `ON DELETE CASCADE` on `run_events.run_id` is unchanged.
+
+Downstream tasks (`RunStore` in task-004, the recorder in task-006, the CLI
+streaming in task-008, the board in task-009/task-010) must not assume an `id`
+column exists on `run_events`, and must not assume a `created_at` column:
+`run_events` has `ts` only.
+
+### 2026-12-20 — `runs` gained columns beyond this document
+
+Task-003 requirement 3 added six columns to `runs` that the
+[`runs` table](#runs-table) section below does not list:
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `project` | `TEXT` | `NULL` | project id; named `project`, not `project_id`; unconstrained |
+| `conversation_id` | `TEXT` | `NULL` | conversation the run belongs to; unconstrained |
+| `workspace` | `TEXT` | `NULL` | worktree path the run executed in; unconstrained |
+| `branch` | `TEXT` | `NULL` | git branch the run executed on; unconstrained |
+| `model` | `TEXT` | `NULL` | model name, when the run made LLM calls; unconstrained |
+| `metadata` | `TEXT` | `NULL` | free-form JSON text; unconstrained |
+
+None of these six carries a `CHECK` constraint or a default. The `runs` table as
+shipped therefore has 21 `STRICT` columns, not the 15 listed below. Everything
+this document says about the 15 listed columns (types, nullability, the single
+`CHECK` on `status`, no `CHECK` on `role`/`pipeline`, no FK on `parent_run_id`,
+no SQLite timestamp defaults) is unchanged.
+
+`runs.host` *is* present as specified below, so pid + host staleness detection
+(ADR 0002) can rely on it.
+
+### 2026-12-20 — a third amendment follows from the two above
+
+`runs` has no `updated_at` and no heartbeat column, and `run_events` has no
+`created_at`. `runs.started_at` therefore remains the only timestamp basis for
+staleness, exactly as ADR 0002 requires — that ADR's rule needs no change.
 
 ## Context
 
@@ -133,6 +204,10 @@ it:
 
 ### `runs` table
 
+> **Extended — see [Amendments](#amendments).** The shipped migration v5 adds
+> `project`, `conversation_id`, `workspace`, `branch`, `model`, and `metadata`
+> to the columns below.
+
 Header row, one per run. Exact columns:
 
 | Column | Type | Null | Notes |
@@ -165,6 +240,11 @@ Header row, one per run. Exact columns:
   or cascading into, its children.
 
 ### `run_events` table and `seq` allocation
+
+> **Superseded in part — see [Amendments](#amendments).** The shipped
+> migration v5 uses `PRIMARY KEY (run_id, seq)` with no `id` column, no
+> separate `UNIQUE`, and no separate index. The table below is the original
+> design and is retained for the reasoning; do not implement it verbatim.
 
 Append-only. Exact columns:
 
