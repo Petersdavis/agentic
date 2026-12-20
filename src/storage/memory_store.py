@@ -17,6 +17,9 @@ from storage.sqlite import SqliteStore, pack_f32_vector, unpack_f32_vector
 
 DEFAULT_EMBEDDING_MODEL = "Qwen3-Embedding-0.6B"
 
+#: Vectors are stored as little-endian float32 (see ``pack_f32_vector``).
+DEFAULT_EMBEDDING_QUANTIZATION = "float32"
+
 _VALID_TYPES = frozenset({"file", "folder", "task", "project", "general"})
 _VALID_STATUSES = frozenset({"active", "superseded", "archived"})
 
@@ -55,7 +58,7 @@ class MemoryStore:
         metadata: Optional[Dict[str, Any]] = None,
         embedding: Optional[Sequence[float]] = None,
         model_name: str = DEFAULT_EMBEDDING_MODEL,
-        quantization: str = "int8",
+        quantization: str = DEFAULT_EMBEDDING_QUANTIZATION,
         provenance: Optional[Dict[str, Any]] = None,
         parent_memory_id: Optional[str] = None,
         reason: str = "Initial memory creation",
@@ -150,7 +153,7 @@ class MemoryStore:
         status: Optional[str] = None,
         embedding: Optional[Sequence[float]] = None,
         model_name: str = DEFAULT_EMBEDDING_MODEL,
-        quantization: str = "int8",
+        quantization: str = DEFAULT_EMBEDDING_QUANTIZATION,
         provenance: Optional[Dict[str, Any]] = None,
         operation: str = "update",
         parent_memory_id: Optional[str] = None,
@@ -392,7 +395,7 @@ class MemoryStore:
         memory_id: str,
         vector: Sequence[float],
         model_name: str = DEFAULT_EMBEDDING_MODEL,
-        quantization: str = "int8",
+        quantization: str = DEFAULT_EMBEDDING_QUANTIZATION,
     ) -> Dict[str, Any]:
         """Insert or update an embedding vector for a memory."""
         now = utc_now_iso()

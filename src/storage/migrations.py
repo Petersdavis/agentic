@@ -20,6 +20,7 @@ from storage.schema import (
     MIGRATION_001_CORE_MEMORY_SQL,
     MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL,
     MIGRATION_003_PROJECT_REGISTRY_SQL,
+    MIGRATION_004_EMBEDDING_QUANTIZATION_FLOAT32_SQL,
 )
 
 
@@ -61,6 +62,11 @@ BUILTIN_MIGRATIONS: List[SchemaMigration] = [
         version=3,
         name="003_project_registry_schema",
         sql=MIGRATION_003_PROJECT_REGISTRY_SQL,
+    ),
+    SchemaMigration(
+        version=4,
+        name="004_embedding_quantization_float32",
+        sql=MIGRATION_004_EMBEDDING_QUANTIZATION_FLOAT32_SQL,
     ),
 ]
 

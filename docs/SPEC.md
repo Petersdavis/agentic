@@ -524,6 +524,8 @@ The schema shall include:
 - the default Hugging Face embedding model shall be `Qwen3-Embedding-0.6B`
 - the embedder should run as a background Docker container when possible
 - semantic objects should be encoded with a locally available model before persistence
+- vectors are stored as L2-normalized little-endian float32 (`quantization = "float32"`,
+  `dimensions * 4` bytes per vector); no dimension truncation is applied
 
 ## Application file structure
 

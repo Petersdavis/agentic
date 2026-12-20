@@ -239,9 +239,45 @@ CREATE INDEX IF NOT EXISTS idx_projects_name
     ON projects(name ASC);
 """
 
+
+MIGRATION_004_EMBEDDING_QUANTIZATION_FLOAT32_SQL = """
+CREATE TABLE memory_embeddings_float32 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    memory_id TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+    model_name TEXT NOT NULL CHECK (length(trim(model_name)) > 0),
+    quantization TEXT NOT NULL DEFAULT 'float32' CHECK (length(trim(quantization)) > 0),
+    dimensions INTEGER NOT NULL CHECK (dimensions > 0),
+    vector_blob BLOB NOT NULL CHECK (length(vector_blob) = dimensions * 4),
+    vector_norm REAL NOT NULL DEFAULT 1.0 CHECK (vector_norm >= 0.0),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (memory_id, model_name)
+) STRICT;
+
+INSERT INTO memory_embeddings_float32 (
+    id, memory_id, model_name, quantization, dimensions,
+    vector_blob, vector_norm, created_at, updated_at
+)
+SELECT
+    id, memory_id, model_name,
+    CASE WHEN quantization = 'float32' THEN quantization ELSE 'float32' END,
+    dimensions, vector_blob, vector_norm, created_at, updated_at
+FROM memory_embeddings;
+
+DROP TABLE memory_embeddings;
+
+ALTER TABLE memory_embeddings_float32 RENAME TO memory_embeddings;
+
+CREATE INDEX IF NOT EXISTS idx_memory_embeddings_memory_id
+    ON memory_embeddings(memory_id);
+CREATE INDEX IF NOT EXISTS idx_memory_embeddings_model
+    ON memory_embeddings(model_name);
+"""
+
 #: Ordered DDL payloads keyed by migration version.
 MIGRATION_SQL_BY_VERSION: dict[int, str] = {
     1: MIGRATION_001_CORE_MEMORY_SQL,
     2: MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL,
     3: MIGRATION_003_PROJECT_REGISTRY_SQL,
+    4: MIGRATION_004_EMBEDDING_QUANTIZATION_FLOAT32_SQL,
 }
