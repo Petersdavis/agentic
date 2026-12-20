@@ -46,6 +46,8 @@ EXPECTED_TABLES: tuple[str, ...] = (
     "task_notes",
     "plan_migration_provenance",
     "projects",
+    "runs",
+    "run_events",
     "schema_migrations",
 )
 
@@ -274,10 +276,47 @@ CREATE INDEX IF NOT EXISTS idx_memory_embeddings_model
     ON memory_embeddings(model_name);
 """
 
+MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL = """
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    parent_run_id TEXT NULL,
+    role TEXT NOT NULL,
+    pipeline TEXT NULL,
+    task_id TEXT NULL,
+    attempt INTEGER NULL,
+    status TEXT NOT NULL
+        CHECK (status IN ('running', 'succeeded', 'failed', 'cancelled')),
+    started_at TEXT NOT NULL,
+    ended_at TEXT NULL,
+    pid INTEGER NULL,
+    host TEXT NULL,
+    project TEXT NULL,
+    conversation_id TEXT NULL,
+    workspace TEXT NULL,
+    branch TEXT NULL,
+    model TEXT NULL,
+    prompt TEXT NULL,
+    output TEXT NULL,
+    error TEXT NULL,
+    tokens INTEGER NULL,
+    metadata TEXT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS run_events (
+    run_id TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    ts TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    PRIMARY KEY (run_id, seq)
+) STRICT;
+"""
+
 #: Ordered DDL payloads keyed by migration version.
 MIGRATION_SQL_BY_VERSION: dict[int, str] = {
     1: MIGRATION_001_CORE_MEMORY_SQL,
     2: MIGRATION_002_UNIFIED_PLAN_SCHEMA_SQL,
     3: MIGRATION_003_PROJECT_REGISTRY_SQL,
     4: MIGRATION_004_EMBEDDING_QUANTIZATION_FLOAT32_SQL,
+    5: MIGRATION_005_RUNS_AND_RUN_EVENTS_SQL,
 }
