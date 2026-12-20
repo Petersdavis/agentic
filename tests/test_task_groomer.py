@@ -420,6 +420,56 @@ def test_run_pipeline_commits_groomed_tasks_in_review_status():
     ]
 
 
+def test_grooming_a_plan_twice_does_not_overwrite_the_first_pass():
+    """Regression: labels are allocated from the plan, never restarted at 001.
+
+    The chunker numbers its chunks from ``task-001``, and a second grooming
+    pass into the same plan used to reuse those labels and overwrite the tasks
+    the first pass had already committed.
+    """
+    store = _registered_store()
+    first = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=_scripted_model(),
+        memory_manager_model=MemoryManagerStub(),
+        store=store,
+    )
+    assert first["ok"] is True
+    assert [task["id"] for task in first["results"]] == ["task-001", "task-002"]
+
+    second = run_pipeline(
+        "Add CSV export",
+        "proj-1",
+        model=_scripted_model(),
+        memory_manager_model=MemoryManagerStub(),
+        store=store,
+    )
+    assert second["ok"] is True
+    assert [task["id"] for task in second["results"]] == ["task-003", "task-004"]
+
+    stored = PlanStore(store).list_tasks("proj-1")
+    assert [task["id"] for task in stored] == [
+        "task-001",
+        "task-002",
+        "task-003",
+        "task-004",
+    ]
+    # The second pass's task depends on a task from the second pass, not on
+    # the same-labelled task from the first.
+    second_pair = {task["id"]: task for task in stored}
+    assert second_pair["task-004"]["depends_on"] == ["task-003"]
+    assert second_pair["task-002"]["depends_on"] == ["task-001"]
+    # Appended, not interleaved with the first pass's positions.
+    assert [task["position"] for task in stored] == [0, 1, 2, 3]
+
+
+def test_merge_task_without_a_label_map_keeps_the_chunk_handle():
+    """persist_tasks=False has no plan store, so the chunk handle is the id."""
+    task = merge_task(CHUNK_ONE, None)
+    assert task["id"] == "task-001"
+
+
 def test_run_pipeline_rejects_nonpositive_concurrency():
     with pytest.raises(ValueError):
         run_pipeline(

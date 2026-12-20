@@ -108,6 +108,7 @@ class GroomerState(TypedDict, total=False):
     brief: Dict[str, Any]
     chunks: List[dict]
     chunk: Dict[str, Any]
+    label_map: Dict[str, str]
     tasks: Annotated[List[dict], operator.add]
     errors: Annotated[List[str], operator.add]
 
@@ -524,6 +525,38 @@ def merge_task(chunk: Dict[str, Any], groomed: Optional[Dict[str, Any]]) -> dict
     return merged
 
 
+def relabel_task(task: Dict[str, Any], label_map: Dict[str, str]) -> Dict[str, Any]:
+    """Rewrite a task's chunk-local handles into the labels the plan reserved.
+
+    Chunk ids are pipeline-local: the chunker numbers them from ``task-001``,
+    which says nothing about the plan the tasks land in. :meth:`_fan_out_chunks`
+    asks the plan store which labels this run owns, and every reference to a
+    chunk handle — the task's own id, its ``depends_on`` entries, and the
+    ``from_task`` of its input links — is rewritten here so a second grooming
+    pass can never reuse a label that already names a task.
+    """
+    if not label_map:
+        return task
+    relabelled = dict(task)
+    task_id = str(task.get("id") or "")
+    if task_id:
+        relabelled["id"] = label_map.get(task_id, task_id)
+    relabelled["depends_on"] = [
+        label_map.get(str(dependency), dependency)
+        for dependency in ensure_list(task.get("depends_on"))
+    ]
+    for field in ("inputs", "outputs"):
+        links = []
+        for item in ensure_list(task.get(field)):
+            if isinstance(item, dict) and item.get("from_task"):
+                item = dict(item)
+                from_task = str(item["from_task"])
+                item["from_task"] = label_map.get(from_task, from_task)
+            links.append(item)
+        relabelled[field] = links
+    return relabelled
+
+
 def _task_sort_key(task: Dict[str, Any]) -> tuple:
     try:
         order = int(task.get("order") or 0)
@@ -571,6 +604,9 @@ class TaskGroomer(ModelBacked):
         self._persist_tasks = persist_tasks
         self._max_concurrency = resolved_concurrency
         self._plan_store: Optional[PlanStore] = None
+        #: Position the next run's first task is committed at, so a second
+        #: grooming pass appends after the tasks already in the plan.
+        self._position_base: Optional[int] = None
         self._app: Optional[Any] = None
 
     @property
@@ -722,14 +758,32 @@ class TaskGroomer(ModelBacked):
         existing_tasks = _safe_load_existing_tasks(
             self._existing_tasks_provider, project
         )
+        plan_id = self._resolve_plan_id(project)
         common = {
             "project": project,
-            "plan_id": self._resolve_plan_id(project),
+            "plan_id": plan_id,
             "chunks": chunks,
             "existing_tasks": existing_tasks,
             "compact_memories": state.get("compact_memories") or [],
+            "label_map": self._reserve_labels(plan_id, chunks),
         }
         return [Send("groom_chunk", {**common, "chunk": chunk}) for chunk in chunks]
+
+    def _reserve_labels(self, plan_id: str, chunks: Sequence[dict]) -> Dict[str, str]:
+        """Ask the plan store which labels this run's chunks will be given.
+
+        The labels are reserved once, before the fan-out, so every chunk knows
+        the label of every other chunk while the graph is still linear; the
+        groom nodes then relabel their task before it is committed.
+        """
+        plan_store = self.plan_store
+        if plan_store is None:
+            return {}
+        labels = plan_store.allocate_task_labels(plan_id, len(chunks))
+        self._position_base = plan_store.next_position(plan_id)
+        return {
+            str(chunk.get("id")): label for chunk, label in zip(chunks, labels)
+        }
 
     def _resolve_plan_id(self, project: str) -> str:
         plan_store = self.plan_store
@@ -748,7 +802,8 @@ class TaskGroomer(ModelBacked):
         except (TypeError, ValueError):
             order = 0
         if order > 0:
-            position = order - 1
+            base = getattr(self, "_position_base", None)
+            position = (int(base) if base is not None else 0) + order - 1
         saved = plan_store.upsert_task(
             plan_id,
             task,
@@ -795,6 +850,7 @@ class TaskGroomer(ModelBacked):
                     raise
                 groomed = raw[0]
             task = merge_task(chunk, groomed)
+            task = relabel_task(task, state.get("label_map") or {})
             task["status"] = REVIEW_TASK_STATUS
             plan_id = str(state.get("plan_id") or project)
             self._commit_task(plan_id, task)

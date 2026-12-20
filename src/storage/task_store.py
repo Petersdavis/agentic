@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from storage.migrations import utc_now_iso
 from storage.schema import TASK_STATUSES
@@ -67,12 +67,35 @@ def derive_plan_id(project_name: Optional[str] = None) -> str:
     return "default"
 
 
+#: Shape of a plan-scoped task label. Labels are allocated here, never
+#: invented by a caller: the groomer used to number its tasks from
+#: ``task-001``, so grooming a second feature into a plan overwrote the tasks
+#: that already owned those labels.
+_TASK_LABEL_RE = re.compile(r"^task-(\d+)$")
+
+
+def _optional_task_label(task: Dict[str, Any]) -> Optional[str]:
+    """Return the task label when the dictionary carries one, else ``None``."""
+    label = str(task.get("task_id") or task.get("id") or "").strip()
+    return label or None
+
+
 def _task_label(task: Dict[str, Any]) -> str:
     """Return the human-facing label of an incoming task dictionary."""
-    label = str(task.get("task_id") or task.get("id") or "").strip()
+    label = _optional_task_label(task)
     if not label:
         raise ValueError("Task dictionary requires a non-empty 'id' or 'task_id'.")
     return label
+
+
+def _next_task_label(taken: Iterable[str]) -> str:
+    """Return the next free ``task-NNN`` label after every label in ``taken``."""
+    highest = 0
+    for label in taken:
+        match = _TASK_LABEL_RE.match(str(label))
+        if match:
+            highest = max(highest, int(match.group(1)))
+    return f"task-{highest + 1:03d}"
 
 
 def _supplied_surrogate(task: Dict[str, Any]) -> Optional[int]:
@@ -93,6 +116,44 @@ class PlanStore:
     @property
     def store(self) -> SqliteStore:
         return self._store
+
+    # -- label allocation ------------------------------------------------
+
+    def allocate_task_labels(
+        self, plan_id: str, count: int, *, reserved: Sequence[str] = ()
+    ) -> List[str]:
+        """Reserve ``count`` fresh ``task-NNN`` labels for ``plan_id``.
+
+        The label a task gets is the plan registry's decision, not the
+        caller's: labels continue after the highest label already in the plan,
+        so grooming a second feature into a plan never reuses — and therefore
+        never overwrites — a task that is already there.
+        """
+        wanted = int(count)
+        if wanted < 1:
+            return []
+        with self._store.transaction() as connection:
+            rows = connection.execute(
+                "SELECT task_id FROM tasks WHERE plan_id = ?;", (plan_id,)
+            ).fetchall()
+            taken = [str(row["task_id"]) for row in rows]
+            taken.extend(str(item) for item in reserved)
+            labels: List[str] = []
+            for _ in range(wanted):
+                label = _next_task_label(taken)
+                labels.append(label)
+                taken.append(label)
+        return labels
+
+    def next_position(self, plan_id: str) -> int:
+        """Return the position that appends after every task in ``plan_id``."""
+        with self._store.connection() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(position), -1) AS max_position "
+                "FROM tasks WHERE plan_id = ?;",
+                (plan_id,),
+            ).fetchone()
+        return int(row["max_position"]) + 1
 
     # -- plans -----------------------------------------------------------
 
@@ -465,9 +526,17 @@ class PlanStore:
         position: Optional[int] = None,
         author: str = "orchestrator",
     ) -> Dict[str, Any]:
-        """Create or update a task, auto-creating its plan when missing."""
+        """Create or update a task, auto-creating its plan when missing.
+
+        A task dictionary without ``id``/``task_id`` is assigned the next free
+        plan label (:meth:`allocate_task_labels`); a labelled one is upserted
+        under that label, which is how an existing task is updated.
+        """
         now = utc_now_iso()
-        label = _task_label(task)
+        label = _optional_task_label(task)
+        if label is None:
+            label = self.allocate_task_labels(plan_id, 1)[0]
+            task = {**task, "id": label}
         with self._store.transaction() as connection:
             self._ensure_plan_exists_in_tx(connection, plan_id, now)
             if position is None:
