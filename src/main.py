@@ -24,10 +24,23 @@ context with no signature change to ``run_orchestrator_stream(project,
 prompt)``. ``build_cli`` itself does NOT default to a real registry: a
 ``build_cli(...)`` call with no ``project_store`` leaves ``/project`` with its
 legacy accept-anything behaviour and writes no environment variables.
+
+Project conversations (``docs/decisions/0004-project-conversation-registry.md``):
+:func:`build_cli` builds EXACTLY ONE in-memory
+:class:`cli.conversations.ConversationRegistry` for the session and injects it
+into the :class:`cli.cli.Cli` (``Cli(conversations=registry)``). ``handle_prompt``
+and the post-orchestrator summary in ``handle_execute`` then send the master
+agent's turn with the active project's thread id
+(``cli.active_thread_id`` -> ``master:<project_id>``, or ``master:default``
+while no project is selected) instead of the single shared ``master`` thread.
+The registry is reachable through the ``cli_ref['cli']`` seam, so both handlers
+see the same session instance. A ``reset_thread`` hook ties the registry's
+per-project reset to ``MasterAgent.reset(thread_id=...)``.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -38,6 +51,10 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from cli.cli import Cli  # noqa: E402
+from cli.conversations import (  # noqa: E402
+    DEFAULT_THREAD_ID,
+    ConversationRegistry,
+)
 from cli.orchestrator_runner import (  # noqa: E402
     OrchestratorRunResult,
     run_orchestrator_stream,
@@ -75,6 +92,49 @@ def build_summary_prompt(project: str, orchestrator_stdout: str) -> str:
         "Give a brief 1-paragraph summary of the work completed by the "
         "orchestrator based on this output. Do not call tools."
     )
+
+
+# ----------------------------------------------------------------------
+# Thread-scoped master-agent calls (ADR 0004)
+# ----------------------------------------------------------------------
+
+
+def _accepts_thread_id(function: Callable[..., Any]) -> bool:
+    """True when ``function`` takes a ``thread_id`` argument."""
+    try:
+        parameters = inspect.signature(function).parameters
+    except (TypeError, ValueError):  # no introspectable signature
+        return False
+    return "thread_id" in parameters
+
+
+def _send_master_turn(agent: Any, prompt: str, thread_id: str) -> str:
+    """Send one master-agent turn on ``thread_id``.
+
+    A real :class:`MasterAgent` takes the thread-scoped ``send(prompt,
+    thread_id=...)`` path, so each project's turns land in that project's
+    conversation. A chat-only double (``chat(prompt)`` and nothing else, as the
+    orchestrator CLI and project-context fakes are) keeps working through
+    ``chat`` instead of raising ``AttributeError``.
+    """
+    send = getattr(agent, "send", None)
+    if callable(send) and _accepts_thread_id(send):
+        return send(prompt, thread_id=thread_id)
+    return agent.chat(prompt)
+
+
+def _reset_agent_thread(agent: Any, thread_id: str) -> None:
+    """Drop the agent's stored history for ``thread_id`` when it supports it."""
+    reset = getattr(agent, "reset", None)
+    if callable(reset) and _accepts_thread_id(reset):
+        reset(thread_id=thread_id)
+
+
+def _conversation_thread_id(cli: Optional[Cli]) -> str:
+    """The active project's conversation thread id (default bucket if unset)."""
+    if cli is None:
+        return DEFAULT_THREAD_ID
+    return cli.active_thread_id
 
 
 # ----------------------------------------------------------------------
@@ -206,15 +266,20 @@ def build_cli(
     def handle_prompt(prompt: str) -> str:
         if not prompt.strip():
             return ""
+        cli = cli_ref.get("cli")
+        project = getattr(cli, "active_project", None)
+        thread_id = _conversation_thread_id(cli)
         telemetry.log(
             "cli_prompt",
             agent="master",
             stream="master",
             entrypoint="main",
+            project=project,
+            thread_id=thread_id,
             prompt=prompt[:2000],
         )
         try:
-            return agent.chat(prompt)
+            return _send_master_turn(agent, prompt, thread_id)
         except KeyboardInterrupt:
             raise
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
@@ -223,6 +288,7 @@ def build_cli(
                 agent="master",
                 stream="master",
                 entrypoint="main",
+                project=project,
                 level="error",
                 error=str(exc),
             )
@@ -276,8 +342,13 @@ def build_cli(
             )
             return f"orchestrator exited with code {result.returncode}"
 
+        # The summary is recorded in the active project's conversation, not in
+        # a shared history, so a later switch back resumes this project's thread.
+        thread_id = _conversation_thread_id(cli)
         try:
-            return agent.chat(build_summary_prompt(project, result.output))
+            return _send_master_turn(
+                agent, build_summary_prompt(project, result.output), thread_id
+            )
         except Exception as exc:  # noqa: BLE001 - keep the CLI interactive
             return f"master agent error: {exc}"
 
@@ -299,6 +370,14 @@ def build_cli(
         else:
             project_repository = ProjectRepository(project_store)
 
+    # One registry for the whole session (ADR 0004). ``handle_prompt`` and
+    # ``handle_execute`` reach the same instance through the ``cli_ref['cli']``
+    # seam, and the registry's ``reset_thread`` hook clears the matching
+    # master-agent checkpoint so a per-project reset drops that project's
+    # history and nothing else.
+    conversations = ConversationRegistry(
+        reset_thread=lambda thread_id: _reset_agent_thread(agent, thread_id)
+    )
     cli = Cli(
         on_prompt=handle_prompt,
         on_agent=resolved_agent_handler,
@@ -306,6 +385,7 @@ def build_cli(
         on_execute=handle_execute,
         output=emit,
         project_repository=project_repository,
+        conversations=conversations,
     )
     cli_ref["cli"] = cli
     return cli

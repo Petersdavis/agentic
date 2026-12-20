@@ -50,6 +50,24 @@ Active project context (``docs/decisions/0003-project-context-env.md``)
   validation or environment write happens.
 
 ``/project`` with no selector always returns ``active project: <current|none>``.
+
+Project conversations (``docs/decisions/0004-project-conversation-registry.md``)
+--------------------------------------------------------------------------------
+The CLI session carries an in-memory
+:class:`cli.conversations.ConversationRegistry` (:attr:`Cli.conversations`):
+``build_cli`` injects one shared instance for the whole session, while a bare
+``Cli()`` creates its own private one.
+
+* ``/project <name>`` also selects that project's conversation thread
+  (``master:<name>``) and switches the active conversation to it. The switch is
+  reported on the CLI output stream (``conversation: master:<name> (resumed)``
+  or ``(new)``) so the command's own result string stays byte-identical.
+* :attr:`Cli.active_thread_id` is the thread id of the active conversation —
+  ``master:default`` while no project is selected — and is what the master
+  agent's turns and ``/run`` summaries are sent with.
+* :meth:`Cli.reset_conversation` drops one project's conversation.
+* Enumerating and resetting conversations is API, not CLI surface: no slash
+  command is registered for it (ADR 0004 makes ``/conversations`` optional).
 """
 
 from __future__ import annotations
@@ -65,6 +83,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
 
+from cli.conversations import ConversationRegistry
 from runtime.project_context import (
     ProjectContext,
     export_project_context,
@@ -165,8 +184,15 @@ class Cli:
         output: Callable[[str], None] = print,
         active_project: Optional[str] = None,
         project_repository: Optional[object] = None,
+        conversations: Optional[ConversationRegistry] = None,
     ) -> None:
         self.active_project: Optional[str] = active_project
+        # Session-lifetime project -> conversation thread id map (ADR 0004).
+        # ``build_cli`` injects one shared registry for the whole session; a
+        # bare ``Cli()`` gets its own private one so it still works standalone.
+        self._conversations = (
+            conversations if conversations is not None else ConversationRegistry()
+        )
         # Optional ``projects`` registry (``storage.projects.ProjectRepository``
         # or any object with ``get_project``/``list_projects``). When wired,
         # ``/project <name>`` validates the name and exports AGENTIC_PROJECT_*;
@@ -177,6 +203,32 @@ class Cli:
         self._on_agent: AgentHandler = on_agent or self._default_agent
         self._on_query: QueryHandler = on_query or self._default_query
         self._on_execute: ExecuteHandler = on_execute or self._default_execute
+
+    # -- project conversations (ADR 0004) ---------------------------------
+
+    @property
+    def conversations(self) -> ConversationRegistry:
+        """The session's project-to-conversation registry."""
+        return self._conversations
+
+    @property
+    def active_thread_id(self) -> str:
+        """Thread id of the active conversation (``master:default`` if none).
+
+        Derives the id from ``active_project`` through the registry, so a
+        project's conversation exists in the session as soon as the CLI reports
+        it as active and the next master-agent turn uses the same thread.
+        """
+        return self._conversations.thread_id_for(self.active_project)
+
+    def reset_conversation(self, project_id: Optional[str] = None) -> Optional[str]:
+        """Drop one project's conversation (``None`` = the no-project bucket).
+
+        Only that project's conversation is dropped: every other project keeps
+        its thread and its history. Returns the dropped thread id, or ``None``
+        when the project had no conversation in this session.
+        """
+        return self._conversations.reset(project_id)
 
     # -- default handlers -------------------------------------------------
 
@@ -228,7 +280,9 @@ class Cli:
         if repository is None:
             # No registry wired: legacy behaviour, no validation and no
             # environment write so no AGENTIC_PROJECT_ID leaks from a test CLI.
+            # The conversation switch still happens (ADR 0004).
             self.active_project = selector
+            self._switch_conversation(selector)
             return f"active project: {selector}"
         record = repository.get_project(selector)  # type: ignore[attr-defined]
         if record is None:
@@ -248,7 +302,23 @@ class Cli:
         export_project_context(
             ProjectContext(project_id=resolved_id, root=root, plan_id=plan_id)
         )
+        self._switch_conversation(resolved_id)
         return f"active project: {resolved_id}"
+
+    def _switch_conversation(self, project_id: Optional[str]) -> str:
+        """Select ``project_id``'s conversation thread and report the switch.
+
+        The command's own output is a frozen contract (``active project:
+        <id>``), so the resume notice is emitted on the CLI output stream
+        instead of being appended to the returned string. Switching back to a
+        project whose conversation already exists in this session resumes that
+        thread, which is what the notice reports.
+        """
+        resumed = self._conversations.conversation(project_id) is not None
+        thread_id = self._conversations.thread_id_for(project_id)
+        state = "resumed" if resumed else "new"
+        self._output(f"conversation: {thread_id} ({state})")
+        return thread_id
 
     # -- input loop -------------------------------------------------------
 
