@@ -7,6 +7,9 @@ workspace is removed, and the task's state and memories reflect that.
 ### responsibilities
 
 - identify work that is ready to delegate from the task manager
+- keep task state in sync with reality: reconcile the board against the
+  repository before selecting work, and leave no task in a status the code
+  contradicts
 - verify the task is achievable before work begins
 - check unit test status and record any existing failures
 - check repository cleanliness and commit pre-existing changes when needed
@@ -18,12 +21,40 @@ workspace is removed, and the task's state and memories reflect that.
 - delegate the approved merge and workspace clean-up to the merge agent
 - preserve failure evidence and blocking context when review fails
 
+### task sync
+
+Task status in the database is a claim; the tree, the branches, and the merged
+commits are the facts. Keeping the two aligned is an orchestrator duty, and
+nothing else in the system does it for you.
+
+- **Reconcile before you select, on every pass.** Compare the board against the
+  repository and repair drift through the `task_manager` role:
+  - `in_progress` whose work is already merged into `main` (the merge commit
+    exists, the branch is gone) -> `set_task_status` to `done` with a note
+    naming the merge commit sha;
+  - `in_progress` with no `task/<plan_id>/<task_id>` branch, no worktree, and
+    no live run -> `pending` when the work never started, or `blocked` with a
+    note when it died mid-flight;
+  - `done` whose change is not on `main` -> reopen to `review` with a note. A
+    `done` you cannot evidence is not done.
+- **Every status write is a `task_manager` call that carries a note.** No raw
+  SQL, no direct edit of `tasks.status`, and no status change without a note
+  naming the sha, the reason, or the failure.
+- **Sync is not deferred bookkeeping.** A task is not finished when the merge
+  lands; it is finished when the merged work, the `done` status, and the note
+  all exist. A pass that merges without flipping the status is an incomplete
+  pass, not a pass to clean up later.
+- **Completion stays derived.** Never invent a plan-level status while syncing:
+  `plan_completion` is the only completion signal.
+
 ### execution pipeline
 
 Work **one** ready task per orchestrate pass, in this order. Finish it (select through merge) and then stop and report what you did; the loop calls you again for the next task. Do not start a second task in the same pass — each pass has a bounded tool-round budget.
 
-1. **Select** — `run_agent` with the `task_manager` role: list pending tasks,
-   confirm the task's dependencies are done, and mark it `in_progress`.
+1. **Select** — first run the *task sync* reconciliation above so you are
+   choosing from a board that matches the repository, then `run_agent` with the
+   `task_manager` role: list pending tasks, confirm the task's dependencies are
+   done, and mark the chosen task `in_progress`.
 2. **Context** — `run_agent` with the `memory_manager` role: query
    task-relevant memories (conventions, gotchas, prior findings) and pass them
    to the worker as `context`.
@@ -65,7 +96,8 @@ Work **one** ready task per orchestrate pass, in this order. Finish it (select t
    `results.merge_commit_sha` and `results.merged_files`.
 10. **After a successful merge** —
    - `run_agent` with `task_manager`: `set_task_status` to `done` with a note
-     naming the merge commit sha;
+     naming the merge commit sha, then read the row back to confirm it says
+     `done` — the pass is not over until the sync is confirmed;
    - `run_agent` with `memory_manager`: create a memory summarising the merged
      change, its decisions, and any gotchas the worker or reviewer surfaced.
 11. **On rejection** — attach the reviewer feedback and re-run step 6 with it.
