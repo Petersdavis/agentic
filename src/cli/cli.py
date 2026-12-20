@@ -28,6 +28,28 @@ The parser is built by :func:`build_arg_parser` (never at import time) and
 ``ui.run_board.run_run_board(db_path=..., refresh_interval=..., stale_after=...,
 once=...)``. The slash-command surface above is unchanged: no slash command is
 registered for the board.
+
+Active project context (``docs/decisions/0003-project-context-env.md``)
+-----------------------------------------------------------------------
+``/project <name>`` is the session owner's project switch. The exact rule
+(orchestrator ruling R1), relied on by the project-to-conversation registry:
+
+* **With a ``project_repository`` wired** (``build_cli(project_store=...)``,
+  which ``src/main.py::main()`` wires to the real SQLite registry): the name is
+  resolved through the registry. An unknown name returns an error string listing
+  the valid project ids and leaves BOTH ``Cli.active_project`` and the process
+  environment untouched. A known name sets ``Cli.active_project`` to the
+  resolved project id, exports ``AGENTIC_PROJECT_ID`` /
+  ``AGENTIC_PROJECT_ROOT`` (``projects.path``) / ``AGENTIC_PLAN_ID``
+  (``projects.plan_id``) into ``os.environ`` through
+  :func:`runtime.project_context.export_project_context` (the single writer of
+  those variables), and returns EXACTLY ``"active project: <resolved id>"``.
+* **Without a registry wired** (a bare ``Cli()`` or a ``build_cli`` call with no
+  ``project_store``): behaviour is unchanged — the name is accepted verbatim,
+  ``Cli.active_project`` is set, ``active project: <name>`` is returned, and NO
+  validation or environment write happens.
+
+``/project`` with no selector always returns ``active project: <current|none>``.
 """
 
 from __future__ import annotations
@@ -42,6 +64,11 @@ from typing import Callable, Literal, Optional
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
+
+from runtime.project_context import (
+    ProjectContext,
+    export_project_context,
+)
 
 CommandKind = Literal["agent", "project", "query", "execute", "exit", "prompt"]
 
@@ -137,8 +164,14 @@ class Cli:
         on_execute: Optional[ExecuteHandler] = None,
         output: Callable[[str], None] = print,
         active_project: Optional[str] = None,
+        project_repository: Optional[object] = None,
     ) -> None:
         self.active_project: Optional[str] = active_project
+        # Optional ``projects`` registry (``storage.projects.ProjectRepository``
+        # or any object with ``get_project``/``list_projects``). When wired,
+        # ``/project <name>`` validates the name and exports AGENTIC_PROJECT_*;
+        # when ``None`` the CLI keeps its legacy accept-anything behaviour.
+        self._project_repository = project_repository
         self._output = output
         self._on_prompt: PromptHandler = on_prompt or echo_prompt
         self._on_agent: AgentHandler = on_agent or self._default_agent
@@ -186,12 +219,36 @@ class Cli:
         return CliResult(output=self._on_prompt(command.prompt))
 
     def _handle_project(self, command: Command) -> str:
+        """Handle ``/project [<name>]``; see the module docstring for the rule."""
         selector = command.target
         if not selector:
             current = self.active_project or "<none>"
             return f"active project: {current}"
-        self.active_project = selector
-        return f"active project: {selector}"
+        repository = self._project_repository
+        if repository is None:
+            # No registry wired: legacy behaviour, no validation and no
+            # environment write so no AGENTIC_PROJECT_ID leaks from a test CLI.
+            self.active_project = selector
+            return f"active project: {selector}"
+        record = repository.get_project(selector)  # type: ignore[attr-defined]
+        if record is None:
+            valid = sorted(
+                str(row["id"])
+                for row in repository.list_projects()  # type: ignore[attr-defined]
+                if row.get("id")
+            )
+            valid_text = ", ".join(valid) if valid else "(none registered)"
+            return (
+                f"unknown project '{selector}'; valid project ids: {valid_text}"
+            )
+        resolved_id = str(record.get("id") or selector)
+        root = str(record.get("path") or "").strip() or None
+        plan_id = str(record.get("plan_id") or "").strip() or None
+        self.active_project = resolved_id
+        export_project_context(
+            ProjectContext(project_id=resolved_id, root=root, plan_id=plan_id)
+        )
+        return f"active project: {resolved_id}"
 
     # -- input loop -------------------------------------------------------
 

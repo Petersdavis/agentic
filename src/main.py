@@ -11,6 +11,19 @@ constant while the underlying implementations remain swappable:
 
 * ``/<agent> <prompt>`` — direct sub-agent invocation via :mod:`exec_agent`.
 * ``/query <task_id | memory> <prompt>`` — read task or memory state.
+
+Active project context (``docs/decisions/0003-project-context-env.md``):
+:func:`main` wires the real SQLite ``projects`` registry into the CLI
+(``build_cli(project_store=bootstrap_store())``), so ``/project <name>``
+validates the project and exports ``AGENTIC_PROJECT_ID`` /
+``AGENTIC_PROJECT_ROOT`` / ``AGENTIC_PLAN_ID`` into the CLI process
+environment. That environment is snapshotted explicitly by
+``cli.orchestrator_runner._prepare_child_run`` (``Popen(..., env=child.env)``)
+when ``/run`` spawns the orchestrator, so the child receives the project
+context with no signature change to ``run_orchestrator_stream(project,
+prompt)``. ``build_cli`` itself does NOT default to a real registry: a
+``build_cli(...)`` call with no ``project_store`` leaves ``/project`` with its
+legacy accept-anything behaviour and writes no environment variables.
 """
 
 from __future__ import annotations
@@ -168,8 +181,16 @@ def build_cli(
     memory_store: Optional[Any] = None,
     telemetry: Optional[Any] = None,
     run_role_fn: Optional[Callable[..., str]] = None,
+    project_store: Optional[Any] = None,
 ) -> Cli:
-    """Build a CLI session wired to the master agent and orchestrator runner."""
+    """Build a CLI session wired to the master agent and orchestrator runner.
+
+    ``project_store`` optionally wires the ``projects`` registry used by
+    ``/project <name>`` to validate the name and export the
+    ``AGENTIC_PROJECT_*`` process environment (ADR 0003). It accepts a
+    ``ProjectRepository`` or a ``SqliteStore``-like (wrapped lazily). When
+    omitted, no registry is wired and ``/project`` keeps its legacy behaviour.
+    """
     if telemetry is None:
         from pipelines.base import resolve_telemetry
 
@@ -212,6 +233,10 @@ def build_cli(
         project = getattr(cli, "active_project", None)
         if not project:
             return "no active project; use /project <name> first"
+        # The AGENTIC_PROJECT_* environment exported by /project is inherited
+        # by the orchestrator child: orchestrator_runner._prepare_child_run
+        # snapshots os.environ and passes it explicitly as Popen(env=...), so
+        # the pinned (project, prompt) runner signature needs no change.
 
         telemetry.log(
             "cli_execute",
@@ -265,20 +290,32 @@ def build_cli(
         store=store, memory_store=memory_store
     )
 
+    project_repository: Optional[Any] = None
+    if project_store is not None:
+        from storage.projects import ProjectRepository
+
+        if isinstance(project_store, ProjectRepository):
+            project_repository = project_store
+        else:
+            project_repository = ProjectRepository(project_store)
+
     cli = Cli(
         on_prompt=handle_prompt,
         on_agent=resolved_agent_handler,
         on_query=resolved_query_handler,
         on_execute=handle_execute,
         output=emit,
+        project_repository=project_repository,
     )
     cli_ref["cli"] = cli
     return cli
 
 
 def main() -> int:
-    """Launch the interactive CLI."""
-    return build_cli().run()
+    """Launch the interactive CLI with the real SQLite project registry wired."""
+    from storage.sqlite import bootstrap_store
+
+    return build_cli(project_store=bootstrap_store()).run()
 
 
 if __name__ == "__main__":
